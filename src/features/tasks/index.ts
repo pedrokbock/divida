@@ -47,6 +47,11 @@ export function useDebt(): { hasDebt: boolean; overdue: TaskView[] } {
   return { hasDebt: false, overdue: [] };
 }
 
+/** Tarefas abertas sem hook (pra notificações e serviços, fora de componente). */
+export function listOpenTasks(): Promise<Task[]> {
+  return Promise.resolve([]);
+}
+
 // ---------- Escrita (cada uma grava, registra em task_events e recompila o snapshot) ----------
 
 const pending = <T>(): Promise<Result<T>> =>

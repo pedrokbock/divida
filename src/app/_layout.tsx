@@ -5,6 +5,7 @@ import { Text, useColorScheme, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { db } from '@/data/db';
+import { useAppBootstrap } from '@/features/bootstrap';
 import migrations from '../../drizzle/migrations';
 
 SplashScreen.preventAutoHideAsync();
@@ -14,7 +15,7 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   // Aplica as migrações pendentes do SQLite antes de mostrar o app.
-  const { error } = useMigrations(db, migrations);
+  const { success, error } = useMigrations(db, migrations);
 
   if (error) {
     return (
@@ -24,18 +25,27 @@ export default function RootLayout() {
     );
   }
 
+  // Nada consulta o banco antes das migrações terminarem.
+  if (!success) return null;
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="tarefa/nova"
-          options={{ title: 'Nova tarefa', presentation: 'modal' }}
-        />
-        <Stack.Screen name="tarefa/[id]" options={{ title: 'Tarefa' }} />
-        <Stack.Screen name="permissoes" options={{ title: 'Permissões' }} />
-      </Stack>
+      <AppStack />
     </ThemeProvider>
+  );
+}
+
+function AppStack() {
+  // Snapshot do bloqueio, eventos nativos e notificações (só depois das migrações).
+  useAppBootstrap();
+
+  return (
+    <Stack>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="tarefa/nova" options={{ title: 'Nova tarefa', presentation: 'modal' }} />
+      <Stack.Screen name="tarefa/[id]" options={{ title: 'Tarefa' }} />
+      <Stack.Screen name="permissoes" options={{ title: 'Permissões' }} />
+    </Stack>
   );
 }
