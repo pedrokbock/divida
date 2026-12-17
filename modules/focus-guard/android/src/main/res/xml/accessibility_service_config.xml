@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuração do serviço de Accessibility que barra Reels e Shorts.
+  - packageNames: o sistema só manda eventos do Instagram e do YouTube.
+  - eventos: troca de janela (abriu outra tela) e mudança de conteúdo.
+  - flagReportViewIds: sem isso os nós vêm sem id e os detectores ficam cegos.
+  - flagIncludeNotImportantViews: inclui contêineres (o pager de Reels pode ser um).
+  - notificationTimeout baixo: o sistema junta eventos em até 100 ms.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+  android:description="@string/focus_guard_accessibility_description"
+  android:packageNames="com.instagram.android,com.google.android.youtube"
+  android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+  android:accessibilityFeedbackType="feedbackGeneric"
+  android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews"
+  android:canRetrieveWindowContent="true"
+  android:notificationTimeout="100" />
