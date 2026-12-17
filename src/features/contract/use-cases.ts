@@ -1,6 +1,7 @@
 // Casos de uso do contrato: lê o histórico, pede a decisão ao rules-engine,
 // grava e recompila o snapshot do bloqueio. A regra em si fica no rules-engine.
 import {
+  activeContract,
   planContractChange,
   type Contract,
   type ContractChange,
@@ -11,17 +12,12 @@ import { newId } from '@/lib/id';
 import { now as clockNow } from '@/lib/clock';
 
 import { hasAnyTarget, normalizeChange } from './mapping';
-import { readAllContracts, saveContractReplacingPending } from './repository';
+import { insertContract, readAllContracts } from './repository';
 
 /**
- * Só os contratos que já valem em `now`. Agendados (effectiveAt no futuro) ficam
- * de fora: a mudança nova é decidida sobre o que vale agora e substitui o pedido
- * pendente (ver saveContractReplacingPending).
+ * O histórico vai inteiro pro rules-engine: ele decide o que já vale, o que está
+ * agendado e o que um pedido novo cancela. O banco é só de inserção.
  */
-function effectiveHistory(contracts: readonly Contract[], now: number): Contract[] {
-  return contracts.filter((c) => c.effectiveAt <= now);
-}
-
 function plan(
   contracts: readonly Contract[],
   change: ContractChange,
@@ -29,11 +25,10 @@ function plan(
   now: number,
 ): Result<Contract> {
   const normalized = normalizeChange(change);
-  const history = effectiveHistory(contracts, now);
-  if (history.length === 0 && !hasAnyTarget(normalized)) {
+  if (activeContract(contracts, now) === null && !hasAnyTarget(normalized)) {
     return { ok: false, error: 'Escolha pelo menos um alvo pra assinar o contrato.' };
   }
-  return planContractChange(history, normalized, id, now);
+  return planContractChange(contracts, normalized, id, now);
 }
 
 export async function loadContracts(): Promise<Contract[]> {
@@ -60,7 +55,7 @@ async function doApply(change: ContractChange): Promise<Result<Contract>> {
   const planned = plan(contracts, change, newId(), now);
   if (!planned.ok) return planned;
   try {
-    await saveContractReplacingPending(planned.value, now);
+    await insertContract(planned.value);
   } catch (e) {
     console.warn('[contrato] falha ao gravar o contrato', e);
     return { ok: false, error: 'Não foi possível gravar o contrato. Tente de novo.' };

@@ -4,11 +4,10 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { activeContract, type Contract } from '@/core/rules-engine';
+import { activeContract, pendingContract, type Contract } from '@/core/rules-engine';
 import { now as clockNow } from '@/lib/clock';
 
 import { rowsToContracts } from './mapping';
-import { nextChangeAt, scheduledContract } from './schedule';
 import { selectAllContractsQuery } from './repository';
 
 /** Maior atraso aceito pelo setTimeout (cerca de 24,8 dias). */
@@ -23,10 +22,12 @@ export function useContractStateImpl(): { active: Contract | null; scheduled: Co
   const state = useMemo(() => {
     void tick;
     const now = clockNow();
+    // Só existe um agendamento não cancelado por vez; é ele que muda o estado depois.
+    const scheduled = pendingContract(contracts, now);
     return {
       active: activeContract(contracts, now),
-      scheduled: scheduledContract(contracts, now),
-      next: nextChangeAt(contracts, now),
+      scheduled,
+      next: scheduled?.effectiveAt ?? null,
     };
   }, [contracts, tick]);
 

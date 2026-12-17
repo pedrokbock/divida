@@ -14,22 +14,16 @@ import { applyContractChange, loadContracts, previewContractChange } from './use
 
 // ---------- Mocks ----------
 
-// Banco falso: select().from() devolve as linhas; a transação registra o que fez.
+// Banco falso: select().from() devolve as linhas; insert() registra o que gravou.
 const mockDb = {
   rows: [] as ContractRow[],
-  deletes: [] as unknown[],
   inserts: [] as ContractRow[],
   failInsert: false,
 };
 
-jest.mock('@/data/db', () => {
-  const tx = {
-    delete: () => ({
-      where: (cond: unknown) => {
-        mockDb.deletes.push(cond);
-        return Promise.resolve();
-      },
-    }),
+jest.mock('@/data/db', () => ({
+  db: {
+    select: () => ({ from: () => Promise.resolve(mockDb.rows) }),
     insert: () => ({
       values: (row: ContractRow) => {
         if (mockDb.failInsert) return Promise.reject(new Error('disco cheio'));
@@ -37,14 +31,8 @@ jest.mock('@/data/db', () => {
         return Promise.resolve();
       },
     }),
-  };
-  return {
-    db: {
-      select: () => ({ from: () => Promise.resolve(mockDb.rows) }),
-      transaction: (cb: (t: typeof tx) => Promise<void>) => cb(tx),
-    },
-  };
-});
+  },
+}));
 
 jest.mock('@/core/rules-engine', () => ({
   ...jest.requireActual('@/core/rules-engine'),
@@ -76,7 +64,6 @@ const ok = (c: Contract): Result<Contract> => ({ ok: true, value: c });
 
 beforeEach(() => {
   mockDb.rows = [];
-  mockDb.deletes = [];
   mockDb.inserts = [];
   mockDb.failInsert = false;
   plan.mockReset();
@@ -100,7 +87,7 @@ describe('loadContracts', () => {
 });
 
 describe('previewContractChange', () => {
-  it('chama a regra só com o histórico que já vale e não grava nada', async () => {
+  it('chama a regra com o histórico inteiro (agendados inclusos) e não grava nada', async () => {
     const vigente = contract({ id: 'vigente' });
     const agendado = contract({ id: 'agendado', effectiveAt: NOW + DAY, createdAt: NOW - 10 });
     mockDb.rows = [contractToRow(vigente), contractToRow(agendado)];
@@ -111,7 +98,12 @@ describe('previewContractChange', () => {
     const res = await previewContractChange(change);
 
     expect(res).toEqual(ok(planned));
-    expect(plan).toHaveBeenCalledWith([vigente], { apps: ['tiktok'], content: [] }, 'preview', NOW);
+    expect(plan).toHaveBeenCalledWith(
+      [vigente, agendado],
+      { apps: ['tiktok'], content: [] },
+      'preview',
+      NOW,
+    );
     expect(mockDb.inserts).toHaveLength(0);
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -130,7 +122,7 @@ describe('previewContractChange', () => {
 });
 
 describe('applyContractChange', () => {
-  it('grava o contrato devolvido pela regra, troca o agendado e recompila o snapshot', async () => {
+  it('grava o contrato devolvido pela regra sem apagar nada e recompila o snapshot', async () => {
     const planned = contract({ id: 'novo-id', effectiveAt: NOW, lockedUntil: NOW + 21 * DAY });
     plan.mockReturnValue(ok(planned));
 
@@ -138,7 +130,6 @@ describe('applyContractChange', () => {
 
     expect(res).toEqual(ok(planned));
     expect(plan.mock.calls[0][2]).toBe('novo-id');
-    expect(mockDb.deletes).toHaveLength(1);
     expect(mockDb.inserts).toEqual([contractToRow(planned)]);
     expect(refresh).toHaveBeenCalledTimes(1);
   });

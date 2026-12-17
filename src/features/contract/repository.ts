@@ -1,6 +1,4 @@
 // Acesso à tabela `contract`. Só este arquivo fala com o banco nesta frente.
-import { gt } from 'drizzle-orm';
-
 import type { Contract } from '@/core/rules-engine';
 import { db } from '@/data/db';
 import { contract } from '@/data/schema';
@@ -19,13 +17,9 @@ export async function readAllContracts(): Promise<Contract[]> {
 }
 
 /**
- * Grava o contrato novo e, na mesma transação, apaga os agendados que ainda não
- * valem em `now` (só pode haver um afrouxamento pendente; qualquer mudança nova
- * substitui o pedido anterior).
+ * Grava o contrato novo. O histórico é só de inserção: um agendamento substituído
+ * continua no banco e o rules-engine o ignora (ver effectiveHistory em contract.ts).
  */
-export async function saveContractReplacingPending(c: Contract, now: number): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.delete(contract).where(gt(contract.effectiveAt, now));
-    await tx.insert(contract).values(contractToRow(c));
-  });
+export async function insertContract(c: Contract): Promise<void> {
+  await db.insert(contract).values(contractToRow(c));
 }
