@@ -1,6 +1,7 @@
 package dev.pedro.divida.focusguard.timeline
 
 import android.content.Context
+import android.os.SystemClock
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.guard.GuardFiles
 import org.json.JSONObject
@@ -13,6 +14,9 @@ import org.json.JSONObject
  * - Falha aberta: arquivo ausente, inválido ou de schema desconhecido devolve
  *   null (nada bloqueado) e registra timeline_missing / timeline_invalid, mas só
  *   quando o estado muda, pra não inundar o log.
+ * - Tolerância à troca do arquivo: o JS apaga o destino e renomeia o temporário,
+ *   então o arquivo some por um instante. Se ele sumir logo depois de um snapshot
+ *   bom, o último lido continua valendo por [MISSING_GRACE_MS] antes de falhar aberto.
  */
 object TimelineStore {
   private enum class State { UNKNOWN, LOADED, MISSING, INVALID }
@@ -22,6 +26,10 @@ object TimelineStore {
   private var cachedLength = -1L
   private var forceReload = true
   private var state = State.UNKNOWN
+  private var missingSince = -1L
+
+  /** Quanto tempo o último snapshot bom vale com o arquivo sumido (troca em andamento). */
+  private const val MISSING_GRACE_MS = 3_000L
 
   @Synchronized
   fun currentEntry(context: Context, nowWall: Long = System.currentTimeMillis()): TimelineEntry? {
@@ -42,12 +50,19 @@ object TimelineStore {
   private fun load(context: Context): Timeline? {
     val file = GuardFiles.timeline(context)
     if (!file.exists()) {
+      val now = SystemClock.elapsedRealtime()
+      if (missingSince < 0) missingSince = now
+      if (state == State.LOADED && cached != null && now - missingSince < MISSING_GRACE_MS) {
+        forceReload = true
+        return cached
+      }
       cached = null
       cachedModified = -1L
       cachedLength = -1L
       changeState(context, State.MISSING, null)
       return null
     }
+    missingSince = -1L
 
     val modified = file.lastModified()
     val length = file.length()
