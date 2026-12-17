@@ -1,62 +1,127 @@
-import { StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale/pt-BR';
+import { router } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
-import { getDeviceInfoSafe } from '@/features/guard/device-info';
+import { Button } from '@/components/button';
+import { EmptyState } from '@/components/empty-state';
+import { capitalize } from '@/components/format';
+import { Notice } from '@/components/notice';
+import { Screen } from '@/components/screen';
+import { Section } from '@/components/section';
+import { groupOpenTasks, plural } from '@/components/task-groups';
+import { TaskRow } from '@/components/task-row';
+import { useDebt, useOpenTasks, type TaskView } from '@/features/tasks';
+import { useGuardStatus, type GuardStatus } from '@/hooks/use-guard-status';
+import { useNow } from '@/hooks/use-now';
+import { useTheme } from '@/hooks/use-theme';
 
-export default function HomeScreen() {
-  const result = getDeviceInfoSafe();
+/** Aviso do bloqueio: módulo ausente, permissão faltando ou serviço parado. */
+function guardWarning(guard: GuardStatus): { title: string; body: string } | null {
+  if (!guard.available) {
+    return {
+      title: 'Bloqueio indisponível neste build',
+      body: 'O módulo nativo não foi encontrado. Sem ele, nada é bloqueado.',
+    };
+  }
+  if (guard.missing.length > 0) {
+    return {
+      title: 'O bloqueio precisa de permissões',
+      body: `${guard.missing.length === 1 ? 'Falta 1 permissão' : `Faltam ${guard.missing.length} permissões`}. Sem elas, os vídeos curtos não são bloqueados.`,
+    };
+  }
+  if (!guard.serviceRunning) {
+    return {
+      title: 'O serviço de bloqueio está parado',
+      body: 'As permissões estão certas, mas o serviço não está rodando.',
+    };
+  }
+  return null;
+}
+
+export default function TodayScreen() {
+  const theme = useTheme();
+  const now = useNow();
+  const tasks = useOpenTasks();
+  const debt = useDebt();
+  const guard = useGuardStatus();
+  const { overdue, today, upcoming } = groupOpenTasks(tasks, now);
+  const warning = guardWarning(guard);
+
+  const open = (task: TaskView) =>
+    router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
+  const newTask = () => router.push('/tarefa/nova');
+
+  const renderRows = (list: TaskView[]) =>
+    list.map((t) => <TaskRow key={t.id} task={t} now={now} onPress={() => open(t)} />);
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.title}>
-          Dívida
-        </ThemedText>
-        <ThemedText type="small">Fase 1: teste do módulo nativo focus-guard</ThemedText>
+    <Screen tab>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+          Hoje
+        </Text>
+        <Text style={[styles.date, { color: theme.textSecondary }]}>
+          {capitalize(format(now, "EEEE, d 'de' MMMM", { locale: ptBR }))}
+        </Text>
+      </View>
 
-        <ThemedView type="backgroundElement" style={styles.card}>
-          {result.ok ? (
-            <>
-              <ThemedText>Fabricante: {result.info.manufacturer}</ThemedText>
-              <ThemedText>Modelo: {result.info.model}</ThemedText>
-              <ThemedText>
-                Android {result.info.release} (API {result.info.sdk})
-              </ThemedText>
-            </>
-          ) : (
-            <ThemedText>Módulo nativo indisponível: {result.error}</ThemedText>
-          )}
-        </ThemedView>
-      </SafeAreaView>
-    </ThemedView>
+      {debt.hasDebt ? (
+        <Notice tone="danger" strong title="Vídeos curtos bloqueados">
+          {`${plural(debt.overdue.length, 'tarefa atrasada', 'tarefas atrasadas')}. Conclua ou arquive com justificativa pra destravar Reels, Shorts, TikTok e Kwai.`}
+        </Notice>
+      ) : null}
+
+      {warning ? (
+        <Notice
+          tone="warning"
+          title={warning.title}
+          onPress={() => router.push('/permissoes')}
+          actionLabel="Ver permissões"
+        >
+          {warning.body}
+        </Notice>
+      ) : null}
+
+      <Button label="+ Nova tarefa" onPress={newTask} />
+
+      {tasks.length === 0 ? (
+        <EmptyState
+          title="Nenhuma tarefa aberta"
+          message="Prometa a si mesmo o que vai fazer hoje. Se vencer sem estar feita, os vídeos curtos travam até você resolver."
+        >
+          <Button label="Criar a primeira tarefa" variant="secondary" onPress={newTask} />
+        </EmptyState>
+      ) : null}
+
+      {overdue.length > 0 ? (
+        <Section
+          title="Atrasadas"
+          count={overdue.length}
+          tone="danger"
+          hint="Conclua ou arquive com justificativa pra destravar."
+        >
+          {renderRows(overdue)}
+        </Section>
+      ) : null}
+
+      {today.length > 0 ? (
+        <Section title="Hoje" count={today.length}>
+          {renderRows(today)}
+        </Section>
+      ) : null}
+
+      {upcoming.length > 0 ? (
+        <Section title="Próximas" count={upcoming.length}>
+          {renderRows(upcoming)}
+        </Section>
+      ) : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  card: {
-    gap: Spacing.two,
-    alignSelf: 'stretch',
-    padding: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  header: { gap: 2 },
+  title: { fontSize: 34, fontWeight: 700, lineHeight: 40 },
+  date: { fontSize: 15, fontWeight: 500 },
 });
