@@ -4,6 +4,8 @@ import { openDatabaseSync } from 'expo-sqlite';
 
 import * as schema from './schema';
 
-const sqlite = openDatabaseSync('divida.db');
+// enableChangeListener: o SQLite avisa quando uma tabela muda, e o useLiveQuery
+// do Drizzle usa esse aviso pra atualizar as telas sozinho.
+const sqlite = openDatabaseSync('divida.db', { enableChangeListener: true });
 
 export const db = drizzle(sqlite, { schema });
