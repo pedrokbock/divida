@@ -1,0 +1,85 @@
+# Repositório PÚBLICO: nada de segredo aqui. Na dúvida, ignore.
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# generated native folders (Continuous Native Generation)
+/ios
+/android
+
+# Native / Gradle / Kotlin
+.kotlin/
+.gradle/
+build/
+local.properties
+*.orig.*
+*.apk
+*.aab
+*.hprof
+.cxx/
+.externalNativeBuild/
+captures/
+
+# ---- Segredos e assinatura (NUNCA commitar) ----
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+!debug.keystore
+keystore.properties
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+credentials.json
+service-account*.json
+*-credentials.json
+secrets.*
+gradle.properties.local
+
+# EAS (credenciais locais)
+credentials/
+
+# Banco local e backups exportados
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+backup-*.json
+
+# Metro
+.metro-health-check*
+
+# Testes
+coverage/
+
+# debug / logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# TypeScript
+*.tsbuildinfo
+
+# Editores e SO
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code (config local da máquina)
+.claude/settings.local.json
+
+example
