@@ -12,7 +12,8 @@ module.exports = {
     {
       displayName: 'features',
       preset: 'jest-expo/node',
-      testMatch: ['<rootDir>/src/{features,data}/**/*.test.ts'],
+      // Dois padrões em vez de chaves {features,data}, que não casam no Windows.
+      testMatch: ['<rootDir>/src/features/**/*.test.ts', '<rootDir>/src/data/**/*.test.ts'],
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',
         '^focus-guard$': '<rootDir>/modules/focus-guard',
