@@ -1,95 +1,23 @@
 // API pública do rules-engine. Quem está fora da pasta importa só daqui.
 // Assinaturas fixadas no início da fase 2; as implementações marcadas com
 // notImplemented são do agente do rules-engine.
-import type {
-  Contract,
-  ContentTarget,
-  AppTarget,
-  NewTaskInput,
-  Result,
-  Task,
-  TaskPhase,
-  Timeline,
-  UtcOffsetMinutes,
-} from './types';
+import type { AppTarget, ContentTarget, Contract, Result, Task, Timeline } from './types';
 
 export * from './types';
 export { isOverdue } from './overdue';
+export {
+  computeDueAt,
+  taskPhase,
+  canEdit,
+  canDelete,
+  completeTask,
+  archiveOverdue,
+  rescheduleTask,
+  hasDebt,
+} from './task';
 
 function notImplemented(name: string): never {
   throw new Error(`rules-engine: ${name} ainda não implementada`);
-}
-
-// ---------- Tarefas ----------
-
-/**
- * Vencimento de uma tarefa nova. Fim do dia: 23h59min59.999s local do dia de `now`;
- * se criada a partir das 23h (local), vale o fim do dia seguinte.
- * Com horário: o `dueAt` informado, que precisa ser depois de `now` + 1h de rascunho.
- */
-export function computeDueAt(
-  input: NewTaskInput,
-  now: number,
-  offset: UtcOffsetMinutes,
-): Result<number> {
-  void input;
-  void now;
-  void offset;
-  return notImplemented('computeDueAt');
-}
-
-/** Fase da tarefa no instante `now`. */
-export function taskPhase(task: Task, now: number): TaskPhase {
-  void task;
-  void now;
-  return notImplemented('taskPhase');
-}
-
-/** Editar título/tipo/prazo: só no rascunho (primeira hora). */
-export function canEdit(task: Task, now: number): Result {
-  void task;
-  void now;
-  return notImplemented('canEdit');
-}
-
-/** Apagar: só no rascunho. Tarefa travada não se apaga. */
-export function canDelete(task: Task, now: number): Result {
-  void task;
-  void now;
-  return notImplemented('canDelete');
-}
-
-/** Concluir: qualquer tarefa aberta (rascunho, travada ou atrasada). Devolve a tarefa concluída. */
-export function completeTask(task: Task, now: number): Result<Task> {
-  void task;
-  void now;
-  return notImplemented('completeTask');
-}
-
-/** Arquivar: só tarefa atrasada, com justificativa de pelo menos ARCHIVE_REASON_MIN_LENGTH (sem contar espaços nas pontas). */
-export function archiveOverdue(task: Task, reason: string, now: number): Result<Task> {
-  void task;
-  void reason;
-  void now;
-  return notImplemented('archiveOverdue');
-}
-
-/**
- * Reagendar: só travada e antes de vencer, no máximo MAX_RESCHEDULES vezes,
- * novo prazo depois do atual. (No rascunho, muda o prazo editando.)
- */
-export function rescheduleTask(task: Task, newDueAt: number, now: number): Result<Task> {
-  void task;
-  void newDueAt;
-  void now;
-  return notImplemented('rescheduleTask');
-}
-
-/** Existe alguma tarefa atrasada em `now`? (um degrau só: qualquer uma bloqueia) */
-export function hasDebt(tasks: readonly Task[], now: number): boolean {
-  void tasks;
-  void now;
-  return notImplemented('hasDebt');
 }
 
 // ---------- Contrato ----------
