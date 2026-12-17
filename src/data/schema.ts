@@ -1,0 +1,57 @@
+// Schema do SQLite local (PROJETO.md, seção 4.4). Só o JS acessa o banco; o Kotlin lê o snapshot.
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+
+export const tasks = sqliteTable('tasks', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  /** 'end_of_day' (vence 23h59) ou 'timed' (vence na hora marcada). */
+  kind: text('kind', { enum: ['end_of_day', 'timed'] }).notNull(),
+  dueAt: integer('due_at').notNull(),
+  status: text('status', { enum: ['open', 'done', 'archived'] })
+    .notNull()
+    .default('open'),
+  doneAt: integer('done_at'),
+  archivedAt: integer('archived_at'),
+  archiveReason: text('archive_reason'),
+  reschedules: integer('reschedules').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const taskEvents = sqliteTable('task_events', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id')
+    .notNull()
+    .references(() => tasks.id),
+  /** criada, reagendada, concluída, vencida, arquivada */
+  type: text('type').notNull(),
+  at: integer('at').notNull(),
+  meta: text('meta'),
+});
+
+export const contract = sqliteTable('contract', {
+  id: text('id').primaryKey(),
+  blockedJson: text('blocked_json').notNull(),
+  exemptJson: text('exempt_json').notNull(),
+  lockedUntil: integer('locked_until').notNull(),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const guardEvents = sqliteTable('guard_events', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  at: integer('at').notNull(),
+  meta: text('meta'),
+});
+
+export const usageDaily = sqliteTable('usage_daily', {
+  day: text('day').notNull(),
+  package: text('package').notNull(),
+  foregroundMs: integer('foreground_ms').notNull().default(0),
+  opens: integer('opens').notNull().default(0),
+  blockedOpens: integer('blocked_opens').notNull().default(0),
+});
+
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
