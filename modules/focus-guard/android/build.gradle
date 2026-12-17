@@ -16,3 +16,8 @@ android {
     abortOnError false
   }
 }
+
+dependencies {
+  // Testes JVM dos detectores do Accessibility (spike 2B).
+  testImplementation 'junit:junit:4.13.2'
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Nome do serviço em Ajustes > Acessibilidade. -->
+  <string name="focus_guard_accessibility_label">Dívida: bloqueio de Reels e Shorts</string>
+  <!-- Texto que o Android mostra ao ligar o serviço. -->
+  <string name="focus_guard_accessibility_description">O Dívida usa a acessibilidade só para reconhecer as telas de Reels do Instagram e de Shorts do YouTube e bloqueá-las quando você tem tarefa atrasada. Ele olha apenas esses dois apps, não lê suas mensagens e não envia nada para fora do aparelho. O feed, o direct e os vídeos normais continuam livres.</string>
+</resources>
