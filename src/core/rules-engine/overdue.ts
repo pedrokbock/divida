@@ -1,6 +1,7 @@
 // TypeScript puro: nenhum import de React Native, Expo ou Node (ver eslint.config.js).
+import type { TaskStatus } from './types';
 
-export type TaskStatus = 'open' | 'done' | 'archived';
+export type { TaskStatus };
 
 export interface OverdueInput {
   status: TaskStatus;

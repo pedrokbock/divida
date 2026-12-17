@@ -28,10 +28,14 @@ export const taskEvents = sqliteTable('task_events', {
   meta: text('meta'),
 });
 
+/** Histórico de contratos: vale o mais recente com effective_at <= agora (ver rules-engine). */
 export const contract = sqliteTable('contract', {
   id: text('id').primaryKey(),
-  blockedJson: text('blocked_json').notNull(),
-  exemptJson: text('exempt_json').notNull(),
+  /** JSON de AppTarget[] (ex.: ["tiktok","kwai"]). */
+  appsJson: text('apps_json').notNull(),
+  /** JSON de ContentTarget[] (ex.: ["instagram_reels"]). */
+  contentJson: text('content_json').notNull(),
+  effectiveAt: integer('effective_at').notNull(),
   lockedUntil: integer('locked_until').notNull(),
   createdAt: integer('created_at').notNull(),
 });

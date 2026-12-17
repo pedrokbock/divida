@@ -7,6 +7,17 @@ module.exports = {
       preset: 'jest-expo/node',
       testMatch: ['<rootDir>/src/core/**/*.test.ts'],
     },
+    // Casos de uso, dados e notificações (.test.ts fora do rules-engine). Dependências
+    // de plataforma (expo-sqlite, focus-guard, expo-notifications) entram com jest.mock.
+    {
+      displayName: 'features',
+      preset: 'jest-expo/node',
+      testMatch: ['<rootDir>/src/{features,data}/**/*.test.ts'],
+      moduleNameMapper: {
+        '^@/(.*)$': '<rootDir>/src/$1',
+        '^focus-guard$': '<rootDir>/modules/focus-guard',
+      },
+    },
     // Componentes e telas.
     {
       displayName: 'app',

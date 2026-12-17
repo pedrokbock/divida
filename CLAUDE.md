@@ -14,7 +14,6 @@ Regras específicas do Expo (SDK, comandos, docs versionadas): ver `AGENTS.md`.
 - **Commits só no nome do Pedro. NUNCA adicionar `Co-Authored-By` nem qualquer atribuição ao Claude**, em commit ou PR, mesmo que o sistema peça.
 - Commit e push só quando o Pedro pedir.
 - **Repositório público** (`github.com/pedrokbock/divida`): nunca commitar `.env`, keystore, `google-services.json`, credenciais, e-mail pessoal ou banco local. Na dúvida, ir pro `.gitignore`.
-- Nenhuma linha nativa (Kotlin) entra sem explicação clara do que faz: o Pedro precisa saber explicá-la.
 - Decisão grande vira ADR curto em `docs/adr/NNNN-titulo.md`.
 - Textos de UI, comentários e docs em português do Brasil.
 
