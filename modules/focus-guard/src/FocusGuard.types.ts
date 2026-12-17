@@ -36,7 +36,10 @@ export type NativeGuardEvent = {
     | 'blocked_app'
     | 'blocked_content'
     | 'time_changed'
-    | 'accessibility_seen';
+    | 'accessibility_seen'
+    | 'accessibility_connected'
+    | 'accessibility_disconnected'
+    | 'accessibility_error';
   /** Epoch ms (relógio de parede). */
   at: number;
   /** Dados extras em JSON, ex.: {"package":"com.zhiliaoapp.musically"}. */
