@@ -1,2 +1,63 @@
-<manifest>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manifesto do módulo focus-guard. O Gradle junta este arquivo ao manifesto do app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- "Acesso ao uso": saber qual app está na frente. Permissão de sistema concedida nos ajustes. -->
+  <uses-permission
+      android:name="android.permission.PACKAGE_USAGE_STATS"
+      tools:ignore="ProtectedPermissions" />
+  <!-- "Sobrepor a outros apps": exceção que deixa o serviço abrir a tela de bloqueio (Android 10+). -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+  <application>
+    <!-- Serviço em primeiro plano que vigia o app da frente e aplica a timeline. -->
+    <service
+        android:name="dev.pedro.divida.focusguard.service.FocusGuardService"
+        android:exported="false"
+        android:foregroundServiceType="specialUse">
+      <property
+          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="Bloqueio de foco escolhido pelo usuário: verifica o app em primeiro plano a cada meio segundo e cobre apps de vídeo curto com uma tela de bloqueio enquanto houver tarefas atrasadas." />
+    </service>
+
+    <!-- Tela de bloqueio: tarefa própria, fora dos recentes, uma cópia só. -->
+    <activity
+        android:name="dev.pedro.divida.focusguard.block.BlockActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleTask"
+        android:taskAffinity="dev.pedro.divida.focusguard.block"
+        android:screenOrientation="portrait"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        tools:targetApi="34" />
+
+    <!-- Religa o serviço depois de ligar o celular ou atualizar o app. -->
+    <receiver
+        android:name="dev.pedro.divida.focusguard.service.BootReceiver"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Registra mudança de hora ou de fuso (detecção de trapaça). -->
+    <receiver
+        android:name="dev.pedro.divida.focusguard.guard.TimeChangeReceiver"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- O serviço de Accessibility (Reels e Shorts) é declarado aqui pela frente de Accessibility. -->
+  </application>
 </manifest>
