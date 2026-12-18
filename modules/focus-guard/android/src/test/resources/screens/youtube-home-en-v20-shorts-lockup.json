@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "name": "youtube-home-en-v20-shorts-lockup",
+  "description": "Variação de versão: a prateleira de Shorts da página inicial com ids shorts_lockup_* (sem 'shelf' nem 'thumbnail'). Nunca bloqueia.",
+  "package": "com.google.android.youtube",
+  "appVersion": "20.x (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "home",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/results", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.google.android.youtube:id/shorts_lockup_view", "cls": "android.view.ViewGroup", "desc": "Some short, 1.2M views"},
+    {"depth": 2, "id": "com.google.android.youtube:id/shorts_lockup_view", "cls": "android.view.ViewGroup"},
+    {"depth": 1, "id": "com.google.android.youtube:id/pivot_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Home", "selected": true},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Shorts"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Subscriptions"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "You"}
+  ]
+}

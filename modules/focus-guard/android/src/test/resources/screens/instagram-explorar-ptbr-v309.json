@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "instagram-explorar-ptbr-v309",
+  "description": "Explorar (aba de busca) com a grade misturando fotos e miniaturas de Reels. Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "309.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "explorar",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/action_bar_search_edit_text", "cls": "android.widget.EditText", "text": "Pesquisar"},
+    {"depth": 1, "id": "com.instagram.android:id/recycler_view", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.instagram.android:id/image_button", "cls": "android.widget.ImageView", "desc": "Foto de usuario.exemplo"},
+    {"depth": 2, "id": "com.instagram.android:id/image_button", "cls": "android.widget.ImageView", "desc": "Reel de outra.conta"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_icon", "cls": "android.widget.ImageView", "desc": "Reel"},
+    {"depth": 1, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Página inicial"},
+    {"depth": 2, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Pesquisar e explorar", "selected": true},
+    {"depth": 2, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Perfil"}
+  ]
+}

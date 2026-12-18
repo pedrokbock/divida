@@ -3,6 +3,8 @@ import {
   compileTimeline,
   CONTRACT_LOCK_MS,
   completeTask,
+  FRICTION_DELAY_MS,
+  FRICTION_GRACE_MS,
   planContractChange,
   TIMELINE_SCHEMA_VERSION,
   type Contract,
@@ -51,8 +53,14 @@ function value<T>(result: Result<T>): T {
   return result.value;
 }
 
-const free = (at: number, overdue: TimelineEntry['overdue'] = []): TimelineEntry => ({
+/** Entrada sem bloqueio. `watched`: apps do contrato ativo (padrão: o contrato cheio). */
+const free = (
+  at: number,
+  overdue: TimelineEntry['overdue'] = [],
+  watched: string[] = [TIKTOK, KWAI],
+): TimelineEntry => ({
   at,
+  watchedPackages: watched,
   blockedPackages: [],
   blockedContent: [],
   overdue,
@@ -60,6 +68,7 @@ const free = (at: number, overdue: TimelineEntry['overdue'] = []): TimelineEntry
 
 const blockedAll = (at: number, overdue: TimelineEntry['overdue']): TimelineEntry => ({
   at,
+  watchedPackages: [TIKTOK, KWAI],
   blockedPackages: [TIKTOK, KWAI],
   blockedContent: ['instagram_reels', 'youtube_shorts'],
   overdue,
@@ -68,18 +77,42 @@ const blockedAll = (at: number, overdue: TimelineEntry['overdue']): TimelineEntr
 const ref = (t: Task) => ({ id: t.id, title: t.title, dueAt: t.dueAt });
 
 describe('compileTimeline: cabeçalho', () => {
-  it('leva schemaVersion, version e generatedAtWall', () => {
+  it('leva schemaVersion, version, generatedAtWall e os parâmetros do atrito', () => {
     const timeline = compileTimeline([], [], now, 42);
     expect(timeline).toEqual({
       schemaVersion: TIMELINE_SCHEMA_VERSION,
       version: 42,
       generatedAtWall: now,
-      entries: [free(now)],
+      friction: { delayMs: FRICTION_DELAY_MS, graceMs: FRICTION_GRACE_MS },
+      entries: [free(now, [], [])],
     });
   });
 
   it('sempre tem a entrada de agora, mesmo sem tarefa nem contrato', () => {
     expect(compileTimeline([], [contract()], now, 1).entries).toEqual([free(now)]);
+  });
+});
+
+describe('compileTimeline: apps vigiados (camada de atrito)', () => {
+  it('sem dívida, os apps do contrato ficam vigiados mas não bloqueados', () => {
+    const [entry] = compileTimeline([], [contract({ apps: ['kwai'] })], now, 1).entries;
+    expect(entry.watchedPackages).toEqual([KWAI]);
+    expect(entry.blockedPackages).toEqual([]);
+  });
+
+  it('com dívida, vigiados e bloqueados são os mesmos apps', () => {
+    const [entry] = compileTimeline([task('a', now - HOUR)], [contract()], now, 1).entries;
+    expect(entry.watchedPackages).toEqual([TIKTOK, KWAI]);
+    expect(entry.blockedPackages).toEqual([TIKTOK, KWAI]);
+  });
+
+  it('sem contrato ativo, nada é vigiado', () => {
+    expect(compileTimeline([], [], now, 1).entries[0].watchedPackages).toEqual([]);
+  });
+
+  it('Reels e Shorts não entram nos vigiados (atrito só em app inteiro)', () => {
+    const [entry] = compileTimeline([], [contract({ apps: [] })], now, 1).entries;
+    expect(entry.watchedPackages).toEqual([]);
   });
 });
 
@@ -155,7 +188,7 @@ describe('compileTimeline: tarefas', () => {
 describe('compileTimeline: contratos', () => {
   it('sem contrato ativo nada é bloqueado, mas as atrasadas continuam listadas', () => {
     const late = task('a', now - HOUR);
-    expect(compileTimeline([late], [], now, 1).entries).toEqual([free(now, [ref(late)])]);
+    expect(compileTimeline([late], [], now, 1).entries).toEqual([free(now, [ref(late)], [])]);
   });
 
   it('bloqueia só os alvos do contrato, na ordem canônica', () => {
@@ -164,6 +197,7 @@ describe('compileTimeline: contratos', () => {
     expect(compileTimeline([late], [c], now, 1).entries).toEqual([
       {
         at: now,
+        watchedPackages: [KWAI],
         blockedPackages: [KWAI],
         blockedContent: ['youtube_shorts'],
         overdue: [ref(late)],
@@ -174,7 +208,7 @@ describe('compileTimeline: contratos', () => {
   it('contrato com nada bloqueado não bloqueia', () => {
     const late = task('a', now - HOUR);
     const empty = contract({ apps: [], content: [] });
-    expect(compileTimeline([late], [empty], now, 1).entries).toEqual([free(now, [ref(late)])]);
+    expect(compileTimeline([late], [empty], now, 1).entries).toEqual([free(now, [ref(late)], [])]);
   });
 
   it('afrouxamento agendado entra como mudança futura', () => {
@@ -186,6 +220,7 @@ describe('compileTimeline: contratos', () => {
       blockedAll(now, [ref(late)]),
       {
         at: loosen.effectiveAt,
+        watchedPackages: [TIKTOK],
         blockedPackages: [TIKTOK],
         blockedContent: [],
         overdue: [ref(late)],
@@ -197,15 +232,27 @@ describe('compileTimeline: contratos', () => {
     const late = task('a', now - HOUR);
     const future = contract({ effectiveAt: now + DAY, createdAt: now - HOUR });
     expect(compileTimeline([late], [future], now, 1).entries).toEqual([
-      free(now, [ref(late)]),
+      free(now, [ref(late)], []),
       blockedAll(now + DAY, [ref(late)]),
     ]);
   });
 
-  it('contrato futuro sem tarefa atrasada não gera entrada (estado igual se junta)', () => {
+  it('contrato futuro sem tarefa atrasada muda só os vigiados', () => {
     const base = contract();
     const loosen = value(planContractChange([base], { apps: [], content: [] }, 'c2', now));
-    expect(compileTimeline([], [base, loosen], now, 1).entries).toEqual([free(now)]);
+    expect(compileTimeline([], [base, loosen], now, 1).entries).toEqual([
+      free(now),
+      free(loosen.effectiveAt, [], []),
+    ]);
+  });
+
+  it('contrato futuro com os mesmos apps e sem dívida não gera entrada (estado igual se junta)', () => {
+    const base = contract();
+    const sameApps = value(
+      planContractChange([base], { apps: ['tiktok', 'kwai'], content: [] }, 'c2', now),
+    );
+    expect(sameApps.effectiveAt).toBeGreaterThan(now);
+    expect(compileTimeline([], [base, sameApps], now, 1).entries).toEqual([free(now)]);
   });
 
   it('afrouxamento cancelado não aparece na timeline', () => {
@@ -218,7 +265,13 @@ describe('compileTimeline: contratos', () => {
     );
     const at = askAt + 2 * HOUR;
     expect(compileTimeline([late], [base, loosen, cancel], at, 1).entries).toEqual([
-      { at, blockedPackages: [TIKTOK], blockedContent: [], overdue: [ref(late)] },
+      {
+        at,
+        watchedPackages: [TIKTOK],
+        blockedPackages: [TIKTOK],
+        blockedContent: [],
+        overdue: [ref(late)],
+      },
     ]);
   });
 
@@ -233,7 +286,7 @@ describe('compileTimeline: contratos', () => {
     });
     const t = task('a', at - 1);
     expect(compileTimeline([t], [base, harden], now, 1).entries).toEqual([
-      free(now),
+      free(now, [], [TIKTOK]),
       blockedAll(at, [ref(t)]),
     ]);
   });

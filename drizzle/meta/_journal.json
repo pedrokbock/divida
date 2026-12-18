@@ -15,6 +15,13 @@
       "when": 1797479420424,
       "tag": "0001_contrato_alvos",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797544151400,
+      "tag": "0002_ausencia",
+      "breakpoints": true
     }
   ]
 }

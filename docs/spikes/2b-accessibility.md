@@ -65,7 +65,7 @@ Risco conhecido: boa parte da interface do YouTube é desenhada com Litho e pode
 3. Se o Android disser que a configuração é **restrita** (apps instalados fora da loja, Android 13+): Ajustes > Apps > Dívida > menu de três pontos > **Permitir configurações restritas**, e repetir o passo 2.
 4. Na Samsung, colocar o Dívida como "Não otimizado" em Bateria, senão o sistema pode desligar o serviço. Conferir depois de reiniciar se o serviço continua ligado.
 
-Para ver os eventos sem a tela do app pronta: `adb logcat -s GuardEventLog` enquanto o stub estiver valendo; depois do merge, pelo `drainGuardEvents()` do agente 5.
+Para ver os eventos: ao vivo com `adb logcat -s DividaGuard`; no app, o `drainGuardEvents()` copia os eventos nativos para a tabela `guard_events` (`src/features/guard/events-sync.ts`) ao abrir e ao voltar pro primeiro plano.
 
 ## Roteiro de calibração
 
@@ -74,7 +74,7 @@ Fazer com o modo diagnóstico ligado (padrão) e sem tarefa atrasada (pra só ob
 1. **Instagram, cada tela por uns 10 s**, anotando a hora: feed rolando (com um Reel aparecendo no meio), stories, direct (lista e uma conversa), um Reel recebido no direct, aba Reels (rolar uns 3), aba Reels do perfil, busca/explorar.
 2. **YouTube**: página inicial com a prateleira de Shorts, aba Shorts (rolar uns 3), Short aberto pela prateleira, vídeo normal (tela cheia e retrato), busca, miniplayer.
 3. **Ler os `accessibility_seen`** de cada tela. Cada um traz `summary` (ids e content-descriptions visíveis, `*` = selecionado), `detected` e `signals`. Para cada tela, conferir: telas de Reels/Shorts com `detected=true`; todas as outras com `detected=false`.
-4. **Ajustar**: trocar os ids das hipóteses pelos reais, colar os resumos reais como casos de teste em `DetectorsTest.kt` (um teste por tela, as que bloqueiam e as que não) e rodar `./gradlew.bat :focus-guard:testDebugUnitTest`.
+4. **Ajustar**: trocar os ids das hipóteses pelos reais. Os casos de teste agora são capturas da tela em JSON (fixtures em `src/test/resources/screens/`), ver `docs/manutencao-accessibility.md`; rodar `./gradlew.bat :focus-guard:testDebugUnitTest`.
 5. **Testar com bloqueio**: criar uma tarefa que vence em 2 minutos e deixar vencer. Abrir Reels e Shorts (deve voltar e abrir a tela de bloqueio); abrir feed, direct, stories e vídeo normal (não pode acontecer nada). Conferir os `blocked_content`.
 6. Repetir 1 a 5 depois de cada atualização do Instagram ou do YouTube.
 
@@ -89,7 +89,7 @@ Fazer com o modo diagnóstico ligado (padrão) e sem tarefa atrasada (pra só ob
 - **Os apps mudam a interface**: ids somem ou mudam de nome a cada versão. Mitigação: modo diagnóstico, testes com resumos reais, regras com sinais fortes e médios.
 - **Política da Play**: esse uso de Accessibility não é aceito. Fica só no build pessoal, instalado por adb.
 - **Falso positivo** é pior que falso negativo (bloquear o direct faria o Pedro desligar o serviço). Por isso a regra de dúvida é não bloquear.
-- **Desligar o serviço** é fácil em Ajustes. Sem root nada é inviolável; o `accessibility_disconnected` fica registrado e o agente 5 pode checar se o serviço está ligado pelo nome da classe.
+- **Desligar o serviço** é fácil em Ajustes. Sem root nada é inviolável; o `accessibility_disconnected` fica registrado e o `getPermissionStatus()` confere se o serviço está ligado pelo nome da classe (`Permissions.kt`).
 - **Privacidade**: o resumo do diagnóstico não inclui o texto dos nós (no direct seria o conteúdo das mensagens), só ids e content-descriptions cortados em 30 caracteres. Content-descriptions podem conter nomes de usuário; tudo fica só no aparelho. Desligar o diagnóstico depois da calibração.
 - **Custo**: leitura limitada a 400 nós e no máximo ~2 por segundo, só nos dois apps. Sem bloqueio ativo e sem diagnóstico, a árvore nem é lida.
 - **Voltar pode não sair da tela** (ex.: Reels é a primeira tela do app). A tela de bloqueio cobre por cima; ao voltar pro app, o serviço detecta de novo depois do debounce de 2 s.

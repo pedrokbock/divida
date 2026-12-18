@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "youtube-inscricoes-en-v20",
+  "description": "Aba Subscriptions na versão com prateleira shorts_lockup_*. Nunca bloqueia.",
+  "package": "com.google.android.youtube",
+  "appVersion": "20.x (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "inscricoes",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/results", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.google.android.youtube:id/shorts_lockup_view", "cls": "android.view.ViewGroup"},
+    {"depth": 1, "id": "com.google.android.youtube:id/pivot_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Home"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Shorts"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Subscriptions", "selected": true},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "You"}
+  ]
+}

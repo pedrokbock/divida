@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "youtube-shorts-aba-en-v20-poucos-ids",
+  "description": "Variação de versão (interface Litho): o player perdeu os ids reel_player/reel_watch; sobram ids de botão do Short. Caminho médio: id 'reel_*' + aba 'Shorts' selecionada.",
+  "package": "com.google.android.youtube",
+  "appVersion": "20.x (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "shorts",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["rotulo:shorts"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "cls": "android.view.ViewGroup"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_dyn_remix", "cls": "android.widget.Button", "desc": "Remix"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "like this video along with 3.1K other people"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Dislike this video"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Share"},
+    {"depth": 1, "id": "com.google.android.youtube:id/pivot_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Home"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Shorts", "selected": true},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Create"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Subscriptions"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "You"}
+  ]
+}

@@ -32,11 +32,6 @@ export function formatWhen(at: number, now: number): string {
   return `${formatDay(at, now)} às ${formatTime(at)}`;
 }
 
-/** Igual a formatWhen, com a primeira letra maiúscula (pra começo de frase). */
-export function formatWhenCapitalized(at: number, now: number): string {
-  return capitalize(formatWhen(at, now));
-}
-
 export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

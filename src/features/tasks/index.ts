@@ -11,7 +11,7 @@ export type { EditTaskPatch } from './use-cases';
 
 // ---------- Leitura (hooks reativos: atualizam quando o banco muda e com o relógio) ----------
 // useOpenTasks: abertas (rascunho, travadas e atrasadas), por vencimento.
-// useTask: uma tarefa pelo id, ou null se não existe (ou ainda carregando).
+// useTask: uma tarefa pelo id; undefined enquanto carrega, null se não existe.
 // useShameList: área da vergonha, arquivadas mais recentes primeiro.
 // useDoneTasks: concluídas, mais recentes primeiro.
 // useDebt: dívida agora (há tarefa atrasada? um degrau só).

@@ -20,10 +20,19 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.pedro.divida.focusguard.R
 import dev.pedro.divida.focusguard.block.BlockScreen
+import dev.pedro.divida.focusguard.friction.FrictionPolicy
+import dev.pedro.divida.focusguard.friction.FrictionPrefs
+import dev.pedro.divida.focusguard.friction.FrictionScreen
 import dev.pedro.divida.focusguard.guard.ForegroundAppDetector
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.guard.GuardPrefs
+import dev.pedro.divida.focusguard.health.Clocks
+import dev.pedro.divida.focusguard.health.GuardAlerts
+import dev.pedro.divida.focusguard.health.GuardHealth
+import dev.pedro.divida.focusguard.health.HeartbeatStore
+import dev.pedro.divida.focusguard.health.OffCause
 import dev.pedro.divida.focusguard.guard.Permissions
+import dev.pedro.divida.focusguard.timeline.TimelineParser
 import dev.pedro.divida.focusguard.timeline.TimelineStore
 import org.json.JSONObject
 
@@ -33,7 +42,8 @@ import org.json.JSONObject
  * Fica vivo com uma notificação fixa discreta e, enquanto a tela está ligada,
  * a cada ~500 ms pergunta qual app está na frente (UsageStats) e qual entrada
  * da timeline vale agora. Se o app está em blockedPackages, abre a tela de
- * bloqueio. Com a tela desligada a thread dorme até a tela ligar de novo, pra
+ * bloqueio; se só está em watchedPackages (sem dívida) e não foi liberado há
+ * pouco, abre a tela de atrito (FrictionPolicy decide). Com a tela desligada a thread dorme até a tela ligar de novo, pra
  * não gastar bateria.
  *
  * Tipo specialUse (Android 14+): nenhum dos tipos padrão (dataSync, location...)
@@ -49,12 +59,11 @@ class FocusGuardService : Service() {
   private var worker: Thread? = null
   @Volatile private var running = false
 
-  // Debounce da tela de bloqueio: não reabre pro mesmo pacote em loop.
-  private var lastBlockedPackage: String? = null
-  private var lastBlockedAt = 0L
+  // Debounce das telas de bloqueio e atrito: não reabre a mesma tela pro mesmo pacote em loop.
+  private var lastShownKey: String? = null
+  private var lastShownAt = 0L
   private var lastHeartbeatAt = 0L
   private var lastPermissionCheckAt = 0L
-  private var usageMissingLogged = false
 
   private val screenReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -70,13 +79,16 @@ class FocusGuardService : Service() {
     detector = ForegroundAppDetector(this)
     power = getSystemService(Context.POWER_SERVICE) as PowerManager
 
-    // Batida antiga ainda gravada = o serviço morreu sem passar pelo onDestroy.
-    val previous = GuardPrefs.lastHeartbeat(this)
+    // Batimento ainda gravado = o serviço morreu sem passar pelo onDestroy.
+    val previous = HeartbeatStore.read(this)
     val meta = JSONObject().put("sdk", Build.VERSION.SDK_INT)
-    if (previous > 0L) {
+    if (previous != null) {
       meta.put("recovered", true)
-        .put("lastHeartbeat", previous)
-        .put("gapMs", System.currentTimeMillis() - previous)
+        .put("lastHeartbeat", previous.wall)
+        .put("gapMs", System.currentTimeMillis() - previous.wall)
+      // Desligado desde o último batimento; fecha no onStartCommand, quando o
+      // serviço volta de fato ao primeiro plano.
+      GuardHealth.markOff(this, OffCause.SERVICE_DEAD, previous, notify = false)
     }
     GuardEventLog.record(this, "service_started", meta.toString())
   }
@@ -91,10 +103,14 @@ class FocusGuardService : Service() {
         "service_stopped",
         JSONObject().put("reason", "start_foreground_failed").put("error", e.javaClass.simpleName).toString(),
       )
+      GuardHealth.markOff(this, OffCause.SERVICE_DEAD, HeartbeatStore.read(this) ?: Clocks.now(this), notify = true)
       stopSelf()
       return START_NOT_STICKY
     }
     isRunning = true
+    // Bloqueio de volta: fecha as causas do serviço (guard_on) e tira a notificação.
+    GuardHealth.markOn(this, OffCause.SERVICE_DEAD)
+    GuardHealth.markOn(this, OffCause.SERVICE_STOPPED)
     startLoop()
     return START_STICKY
   }
@@ -107,9 +123,14 @@ class FocusGuardService : Service() {
     } catch (_: Exception) {
     }
     isRunning = false
-    // Parada limpa: zera a batida pra não contar como "morreu".
-    GuardPrefs.setHeartbeat(this, 0L)
+    // Parada passando pelo onDestroy: apaga o batimento pra não contar como "morreu"
+    // de novo no próximo início; a ausência, se houver, já fica registrada aqui.
+    HeartbeatStore.clear(this)
     GuardEventLog.record(this, "service_stopped", JSONObject().put("reason", "destroyed").toString())
+    if (GuardPrefs.isServiceEnabled(this)) {
+      // O usuário não pediu pra parar: o sistema derrubou o serviço.
+      GuardHealth.markOff(this, OffCause.SERVICE_DEAD, Clocks.now(this), notify = true)
+    }
     super.onDestroy()
   }
 
@@ -160,39 +181,53 @@ class FocusGuardService : Service() {
     heartbeat()
     checkPermissions(now)
 
-    val entry = TimelineStore.currentEntry(this, now) ?: return
-    if (entry.blockedPackages.isEmpty()) return
+    // Falha aberta: sem snapshot válido não há bloqueio nem atrito.
+    val timeline = TimelineStore.current(this) ?: return
+    val entry = TimelineParser.pickEntry(timeline.entries, now) ?: return
+    if (entry.blockedPackages.isEmpty() && entry.watchedPackages.isEmpty()) return
     val foreground = detector.current(now) ?: return
-    if (foreground !in entry.blockedPackages) return
 
+    val decision = FrictionPolicy.decide(
+      entry = entry,
+      foreground = foreground,
+      releasedAt = FrictionPrefs.releasedAt(this, foreground),
+      now = now,
+      graceMs = timeline.friction.graceMs,
+    )
+    if (decision == FrictionPolicy.Decision.NONE) return
+
+    val key = "$decision:$foreground"
     val elapsed = SystemClock.elapsedRealtime()
-    if (foreground == lastBlockedPackage && elapsed - lastBlockedAt < BLOCK_DEBOUNCE_MS) return
-    lastBlockedPackage = foreground
-    lastBlockedAt = elapsed
+    if (key == lastShownKey && elapsed - lastShownAt < BLOCK_DEBOUNCE_MS) return
+    lastShownKey = key
+    lastShownAt = elapsed
 
-    BlockScreen.show(this, "app", entry.overdue)
-    GuardEventLog.record(this, "blocked_app", JSONObject()
-      .put("package", foreground).put("overdue", entry.overdue.size).toString())
-  }
-
-  /** A cada 30 s confere o "Acesso ao uso"; registra só quando some (não a cada checagem). */
-  private fun checkPermissions(now: Long) {
-    if (now - lastPermissionCheckAt < PERMISSION_CHECK_MS && lastPermissionCheckAt != 0L) return
-    lastPermissionCheckAt = now
-    val usage = Permissions.hasUsageAccess(this)
-    if (!usage && !usageMissingLogged) {
-      usageMissingLogged = true
-      GuardEventLog.record(this, "permission_missing", JSONObject().put("permission", "usageAccess").toString())
-    } else if (usage) {
-      usageMissingLogged = false
+    if (decision == FrictionPolicy.Decision.BLOCK) {
+      BlockScreen.show(this, "app", entry.overdue)
+      GuardEventLog.record(this, "blocked_app", JSONObject()
+        .put("package", foreground).put("overdue", entry.overdue.size).toString())
+    } else {
+      // friction_shown é registrado pela própria tela, quando ela abre de fato.
+      FrictionScreen.show(this, foreground, timeline.friction.delayMs)
     }
   }
 
+  /**
+   * A cada 30 s confere as permissões essenciais. Revogar abre uma causa de
+   * bloqueio desligado e notifica na hora; registra só a mudança, não cada checagem.
+   */
+  private fun checkPermissions(now: Long) {
+    if (now - lastPermissionCheckAt < PERMISSION_CHECK_MS && lastPermissionCheckAt != 0L) return
+    lastPermissionCheckAt = now
+    GuardHealth.checkPermissions(this)
+  }
+
+  /** Batimento (~1 min): prova de vida usada pra medir quanto tempo o serviço ficou morto. */
   private fun heartbeat() {
     val now = System.currentTimeMillis()
     if (now - lastHeartbeatAt < HEARTBEAT_MS) return
     lastHeartbeatAt = now
-    GuardPrefs.setHeartbeat(this, now)
+    HeartbeatStore.write(this, Clocks.now(this))
   }
 
   private fun waitFor(ms: Long) {
@@ -269,14 +304,26 @@ class FocusGuardService : Service() {
           .put("source", source)
           .put("error", e.javaClass.simpleName)
           .toString())
+        // Não conseguiu religar: bloqueio desligado, avisa na hora.
+        GuardHealth.markOff(
+          context,
+          OffCause.SERVICE_DEAD,
+          HeartbeatStore.read(context) ?: Clocks.now(context),
+          notify = true,
+        )
         false
       }
     }
 
-    /** Desliga o serviço e o religamento automático. */
+    /**
+     * Desliga o serviço e o religamento automático. Parar de propósito também é
+     * bloqueio desligado (conta pra dívida por ausência), mas não notifica.
+     */
     fun stop(context: Context) {
       GuardPrefs.setServiceEnabled(context, false)
       ServiceWatchdogWorker.cancel(context)
+      GuardHealth.markOff(context, OffCause.SERVICE_STOPPED, Clocks.now(context), notify = false)
+      GuardAlerts.cancel(context, OffCause.SERVICE_DEAD)
       context.stopService(Intent(context, FocusGuardService::class.java))
     }
 

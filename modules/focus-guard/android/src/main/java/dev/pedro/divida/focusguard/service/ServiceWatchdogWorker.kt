@@ -18,6 +18,10 @@ import java.util.concurrent.TimeUnit
  * do segundo plano é proibido, salvo exceções. A exceção que nos serve é o app
  * estar fora da otimização de bateria; sem ela o início falha e vira um
  * service_stopped com reason "start_not_allowed" no log.
+ *
+ * Achou o serviço morto: se religar, o onCreate do serviço registra o intervalo
+ * desligado pelo batimento; se não conseguir, FocusGuardService.start abre a
+ * causa service_dead e mostra a notificação "Bloqueio desligado" na hora.
  */
 class ServiceWatchdogWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
   override fun doWork(): Result {

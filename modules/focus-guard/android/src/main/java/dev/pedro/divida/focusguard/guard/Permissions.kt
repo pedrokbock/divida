@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
  * por diálogo comum, por isso o app só consegue checar e levar até a tela.
  */
 object Permissions {
-  /** Classe do serviço de Accessibility (escrito em outra frente, mesmo pacote base). */
+  /** Classe do serviço de Accessibility (pacote accessibility, mesmo módulo). */
   private const val ACCESSIBILITY_SERVICE_CLASS =
     "dev.pedro.divida.focusguard.accessibility.ShortVideoAccessibilityService"
 

@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "youtube-shorts-da-busca-en-v20",
+  "description": "Variação de versão: Short aberto pela busca com o contêiner renomeado para shorts_player_*.",
+  "package": "com.google.android.youtube",
+  "appVersion": "20.x (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "shorts",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["id:shorts_player_container"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/shorts_player_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Like"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Comments"},
+    {"depth": 2, "cls": "android.widget.ImageView", "desc": "Navigate up"}
+  ]
+}

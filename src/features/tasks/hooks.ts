@@ -42,9 +42,15 @@ export function useOpenTasks(): TaskView[] {
   return useTaskViews(data);
 }
 
-export function useTask(id: string): TaskView | null {
-  const { data } = useLiveQuery(taskByIdQuery(id), [id]);
+/**
+ * Uma tarefa pelo id: undefined enquanto a primeira leitura não volta, null se
+ * não existe (ou se a leitura falhou), a tarefa caso contrário.
+ */
+export function useTask(id: string): TaskView | null | undefined {
+  const { data, error, updatedAt } = useLiveQuery(taskByIdQuery(id), [id]);
   const views = useTaskViews(data);
+  if (error) return null;
+  if (updatedAt === undefined) return undefined;
   return views[0] ?? null;
 }
 

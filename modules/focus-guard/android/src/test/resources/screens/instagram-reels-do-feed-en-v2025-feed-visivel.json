@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "instagram-reels-do-feed-en-v2025-feed-visivel",
+  "description": "Reel aberto a partir do feed numa versão em que o fragmento do feed continua marcado como visível por baixo do visualizador. O sinal forte (clips_viewer) decide, mesmo com row_feed visível.",
+  "package": "com.instagram.android",
+  "appVersion": "3xx de 2025 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "reels",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["id:clips_viewer_view_pager"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/row_feed_photo_profile_name", "cls": "android.widget.TextView", "text": "example_user"},
+    {"depth": 1, "id": "com.instagram.android:id/row_feed_button_like", "cls": "android.widget.ImageView", "desc": "Like"},
+    {"depth": 1, "id": "com.instagram.android:id/clips_viewer_view_pager", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_video_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/like_button", "cls": "android.widget.ImageView", "desc": "Like"}
+  ]
+}

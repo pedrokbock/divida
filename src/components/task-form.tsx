@@ -43,12 +43,11 @@ export function toNewTaskInput(value: TaskFormValue): NewTaskInput {
     : { title, kind: 'end_of_day' };
 }
 
-/**
- * Prévia do vencimento. O título não importa pro prazo; vai um provisório se
- * estiver vazio, pra prévia aparecer antes de digitar.
- */
+/** Prévia do vencimento. Não depende do título: aparece antes de digitar. */
 export function previewFor(value: TaskFormValue): Result<number> {
-  return previewDueAt(toNewTaskInput({ ...value, title: value.title.trim() || 'Tarefa' }));
+  return previewDueAt(
+    value.kind === 'timed' ? { kind: 'timed', dueAt: value.dueAt } : { kind: 'end_of_day' },
+  );
 }
 
 type TaskFormProps = {

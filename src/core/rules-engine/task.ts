@@ -8,6 +8,7 @@ import {
   END_OF_DAY,
   LATE_CREATION_HOUR,
   MAX_RESCHEDULES,
+  type DueInput,
   type NewTaskInput,
   type Result,
   type Task,
@@ -32,16 +33,9 @@ function endOfLocalDay(year: number, month: number, day: number, offset: UtcOffs
  * Vencimento de uma tarefa nova. Fim do dia: 23h59min59.999s local do dia de `now`;
  * se criada a partir das 23h (local), vale o fim do dia seguinte.
  * Com horário: o `dueAt` informado, que precisa ser depois de `now` + 1h de rascunho.
+ * Não olha o título: serve também pra prévia do vencimento antes de digitar.
  */
-export function computeDueAt(
-  input: NewTaskInput,
-  now: number,
-  offset: UtcOffsetMinutes,
-): Result<number> {
-  if (input.title.trim().length === 0) {
-    return fail('A tarefa precisa de um título.');
-  }
-
+export function dueAtFor(input: DueInput, now: number, offset: UtcOffsetMinutes): Result<number> {
   if (input.kind === 'end_of_day') {
     const local = localParts(now, offset);
     // Criada a partir das 23h: a trava de 1h acabaria depois do vencimento, então
@@ -59,6 +53,18 @@ export function computeDueAt(
     return fail('O horário precisa ser pelo menos 1 hora depois de agora.');
   }
   return ok(input.dueAt);
+}
+
+/** Vencimento de uma tarefa nova, validando também o título (ver `dueAtFor`). */
+export function computeDueAt(
+  input: NewTaskInput,
+  now: number,
+  offset: UtcOffsetMinutes,
+): Result<number> {
+  if (input.title.trim().length === 0) {
+    return fail('A tarefa precisa de um título.');
+  }
+  return dueAtFor(input, now, offset);
 }
 
 /** Fase da tarefa no instante `now`. */

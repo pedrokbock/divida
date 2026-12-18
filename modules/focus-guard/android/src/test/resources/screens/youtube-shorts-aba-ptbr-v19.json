@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "name": "youtube-shorts-aba-ptbr-v19",
+  "description": "Aba Shorts aberta pela barra inferior. Player reel_player_page_container visível.",
+  "package": "com.google.android.youtube",
+  "appVersion": "19.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "shorts",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["id:reel_player_page_container"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/reel_player_page_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_recycler", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 3, "id": "com.google.android.youtube:id/reel_time_bar", "cls": "android.widget.SeekBar"},
+    {"depth": 3, "cls": "android.widget.Button", "desc": "Curtir este vídeo com mais 12 mil pessoas"},
+    {"depth": 3, "cls": "android.widget.Button", "desc": "Não gostei deste vídeo"},
+    {"depth": 3, "cls": "android.widget.Button", "desc": "Ver 340 comentários"},
+    {"depth": 3, "cls": "android.widget.Button", "desc": "Compartilhar"},
+    {"depth": 3, "cls": "android.widget.Button", "desc": "Remix"},
+    {"depth": 3, "cls": "android.widget.Button", "desc": "Inscrever-se em @CanalExemplo"},
+    {"depth": 1, "id": "com.google.android.youtube:id/pivot_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Início"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Shorts", "selected": true},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Criar"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Inscrições"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Você"}
+  ]
+}

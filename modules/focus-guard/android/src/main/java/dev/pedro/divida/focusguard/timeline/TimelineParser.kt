@@ -38,6 +38,7 @@ object TimelineParser {
           version = root.optLong("version", 0L),
           generatedAtWall = root.optLong("generatedAtWall", 0L),
           entries = entries,
+          friction = parseFriction(root.optJSONObject("friction")),
         )
       )
     } catch (e: JSONException) {
@@ -61,7 +62,26 @@ object TimelineParser {
       blockedPackages = stringList(json.optJSONArray("blockedPackages")),
       blockedContent = stringList(json.optJSONArray("blockedContent")),
       overdue = overdueList(json.optJSONArray("overdue")),
+      watchedPackages = stringList(json.optJSONArray("watchedPackages")),
     )
+  }
+
+  /**
+   * `friction` é opcional e nunca invalida o snapshot: ausente, de tipo errado
+   * ou fora dos limites, vale o padrão daquele campo.
+   */
+  private fun parseFriction(json: JSONObject?): FrictionConfig {
+    if (json == null) return FrictionConfig()
+    return FrictionConfig(
+      delayMs = boundedLong(json, "delayMs", FrictionConfig.MAX_DELAY_MS, FrictionConfig.DEFAULT_DELAY_MS),
+      graceMs = boundedLong(json, "graceMs", FrictionConfig.MAX_GRACE_MS, FrictionConfig.DEFAULT_GRACE_MS),
+    )
+  }
+
+  private fun boundedLong(json: JSONObject, key: String, max: Long, default: Long): Long {
+    val value = json.opt(key) as? Number ?: return default
+    val long = value.toLong()
+    return if (long in 0..max) long else default
   }
 
   private fun stringList(array: JSONArray?): List<String> {

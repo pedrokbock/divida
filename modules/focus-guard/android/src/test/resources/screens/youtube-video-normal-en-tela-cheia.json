@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "name": "youtube-video-normal-en-tela-cheia",
+  "description": "Vídeo normal em tela cheia (paisagem). Nunca bloqueia.",
+  "package": "com.google.android.youtube",
+  "appVersion": "20.x (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "video",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/watch_player", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.google.android.youtube:id/player_view", "cls": "android.view.ViewGroup"},
+    {"depth": 2, "id": "com.google.android.youtube:id/time_bar", "cls": "android.widget.SeekBar"},
+    {"depth": 2, "id": "com.google.android.youtube:id/fullscreen_button", "cls": "android.widget.ImageView", "desc": "Exit full screen"}
+  ]
+}

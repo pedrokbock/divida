@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "youtube-shorts-comentarios-abertos-ptbr",
+  "description": "Comentários abertos por cima de um Short (painel na metade de baixo). O Short continua tocando em cima: bloqueia.",
+  "package": "com.google.android.youtube",
+  "appVersion": "19.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "shorts",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["id:reel_player_page_container"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/reel_player_page_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/engagement_panel_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "cls": "android.widget.TextView", "text": "Comentários"},
+    {"depth": 2, "cls": "android.widget.TextView", "text": "@pessoa-exemplo há 2 dias"},
+    {"depth": 2, "cls": "android.widget.TextView", "text": "que vídeo incrível, assisti umas dez vezes já"},
+    {"depth": 2, "cls": "android.widget.EditText", "text": "Adicione um comentário..."},
+    {"depth": 2, "cls": "android.widget.ImageView", "desc": "Fechar"}
+  ]
+}

@@ -12,15 +12,47 @@ class TimelineParserTest {
       "schemaVersion": 1,
       "version": 42,
       "generatedAtWall": 1765929600000,
+      "friction": { "delayMs": 8000, "graceMs": 600000 },
       "entries": [
         { "at": 1765951140000,
+          "watchedPackages": ["com.zhiliaoapp.musically", "com.kwai.video"],
           "blockedPackages": ["com.zhiliaoapp.musically", "com.kwai.video"],
           "blockedContent": ["instagram_reels", "youtube_shorts"],
           "overdue": [{ "id": "t1", "title": "Mandar o relatório", "dueAt": 1765951139999 }] },
-        { "at": 1765929600000, "blockedPackages": [], "blockedContent": [], "overdue": [] }
+        { "at": 1765929600000, "watchedPackages": ["com.kwai.video"],
+          "blockedPackages": [], "blockedContent": [], "overdue": [] }
       ]
     }
   """.trimIndent()
+
+  @Test
+  fun `le apps vigiados e parametros do atrito`() {
+    val timeline = ok(sample)
+    assertEquals(listOf("com.kwai.video"), timeline.entries[0].watchedPackages)
+    assertEquals(FrictionConfig(delayMs = 8000L, graceMs = 600000L), timeline.friction)
+  }
+
+  @Test
+  fun `snapshot sem os campos do atrito continua valido, sem vigiados e com padrao`() {
+    val timeline = ok("""{"schemaVersion":1,"entries":[{"at":5,"blockedPackages":["a"]}]}""")
+    assertTrue(timeline.entries.single().watchedPackages.isEmpty())
+    assertEquals(FrictionConfig(), timeline.friction)
+  }
+
+  @Test
+  fun `friction estranho nunca invalida o snapshot, cai no padrao campo a campo`() {
+    val cases = mapOf(
+      """{"delayMs":-1,"graceMs":600000}""" to FrictionConfig(graceMs = 600000L),
+      """{"delayMs":999999999,"graceMs":"x"}""" to FrictionConfig(),
+      """{"delayMs":0,"graceMs":0}""" to FrictionConfig(delayMs = 0L, graceMs = 0L),
+      "[]" to FrictionConfig(),
+      "\"texto\"" to FrictionConfig(),
+    )
+    for ((friction, expected) in cases) {
+      val timeline = ok("""{"schemaVersion":1,"friction":$friction,"entries":[]}""")
+      assertEquals("friction=$friction", expected, timeline.friction)
+    }
+  }
 
   private fun ok(text: String): Timeline {
     val result = TimelineParser.parse(text)

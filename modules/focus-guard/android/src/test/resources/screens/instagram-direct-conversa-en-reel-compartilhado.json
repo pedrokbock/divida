@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "name": "instagram-direct-conversa-en-reel-compartilhado",
+  "description": "Conversa do direct com um Reel compartilhado (bolha de prévia clips_*), ainda não aberto. Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "3xx de 2025 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "direct",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/direct_thread_header", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/thread_title", "cls": "android.widget.TextView", "text": "friend.example"},
+    {"depth": 1, "id": "com.instagram.android:id/message_list", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.instagram.android:id/direct_text_message_text_view", "cls": "android.widget.TextView", "text": "look at this lol"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_share_preview", "cls": "android.widget.FrameLayout", "desc": "Reel by other.account"},
+    {"depth": 2, "id": "com.instagram.android:id/direct_text_message_text_view", "cls": "android.widget.TextView", "text": "hahaha see you tomorrow at the office"},
+    {"depth": 1, "id": "com.instagram.android:id/row_thread_composer_edittext", "cls": "android.widget.EditText", "text": "Message..."},
+    {"depth": 1, "id": "com.instagram.android:id/row_thread_composer_button_send", "cls": "android.widget.ImageView", "desc": "Send"}
+  ]
+}

@@ -12,6 +12,8 @@ import {
   type ContractChange,
 } from '@/core/rules-engine';
 
+import { variantFeatures } from '@/features/variant';
+
 import { TARGET_LABELS } from './format';
 import { normalizeChange } from './mapping';
 
@@ -43,7 +45,10 @@ export function TargetList({
   onChange: (next: ContractChange) => void;
   disabled?: boolean;
 }) {
-  const targets: Target[] = [...ALL_APP_TARGETS, ...ALL_CONTENT_TARGETS];
+  // Reels e Shorts dependem do Accessibility, que a variante loja não tem.
+  const targets: Target[] = variantFeatures.contentTargets
+    ? [...ALL_APP_TARGETS, ...ALL_CONTENT_TARGETS]
+    : [...ALL_APP_TARGETS];
   return (
     <ThemedView type="backgroundElement" style={styles.card}>
       {targets.map((t) => {

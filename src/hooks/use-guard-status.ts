@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { guardNative } from '@/features/guard/native';
+import { variantFeatures } from '@/features/variant';
 
 export interface GuardStatus {
   /** O módulo nativo existe neste build? (falso na web, nos testes e em build antigo) */
@@ -15,13 +16,18 @@ export interface GuardStatus {
 }
 
 /** Liga a chave de PermissionStatus ao tipo usado em openPermissionSettings. */
-export const PERMISSION_KEYS: { kind: PermissionKind; key: keyof PermissionStatus }[] = [
+const ALL_PERMISSION_KEYS: { kind: PermissionKind; key: keyof PermissionStatus }[] = [
   { kind: 'usageAccess', key: 'usageAccess' },
   { kind: 'overlay', key: 'overlay' },
   { kind: 'batteryOptimization', key: 'batteryOptimizationIgnored' },
   { kind: 'notifications', key: 'notifications' },
   { kind: 'accessibility', key: 'accessibility' },
 ];
+
+/** Permissões deste build: a variante loja não tem o serviço de Accessibility. */
+export const PERMISSION_KEYS = ALL_PERMISSION_KEYS.filter(
+  (p) => p.kind !== 'accessibility' || variantFeatures.accessibility,
+);
 
 function read(): GuardStatus {
   const permissions = guardNative.getPermissionStatus();

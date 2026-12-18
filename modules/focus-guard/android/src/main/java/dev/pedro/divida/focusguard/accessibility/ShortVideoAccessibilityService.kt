@@ -12,6 +12,7 @@ import dev.pedro.divida.focusguard.timeline.TimelineEntry
 import dev.pedro.divida.focusguard.timeline.TimelineStore
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 // Serviço de Accessibility que barra Reels (Instagram) e Shorts (YouTube) sem
 // bloquear o resto desses apps. Só do build pessoal: a Play não aceita esse uso.
@@ -45,6 +46,13 @@ class ShortVideoAccessibilityService : AccessibilityService() {
   private val seenThrottle = Throttle(SEEN_INTERVAL_MS)
   private val errorThrottle = Throttle(ERROR_INTERVAL_MS)
 
+  // Contadores agregados por hora (`accessibility_stats`), em vez de um evento por tela.
+  private val stats = DetectionStats()
+
+  // Captura armada: último resumo capturado por pacote e limite de frequência.
+  private val lastCaptureByPackage = HashMap<String, String>()
+  private val captureThrottle = Throttle(CAPTURE_INTERVAL_MS)
+
   override fun onServiceConnected() {
     super.onServiceConnected()
     GuardEventLog.record(this, "accessibility_connected")
@@ -70,8 +78,25 @@ class ShortVideoAccessibilityService : AccessibilityService() {
   override fun onUnbind(intent: Intent?): Boolean {
     handler.removeCallbacks(evaluateRunnable)
     evaluationPending = false
+    flushStats()
     GuardEventLog.record(this, "accessibility_disconnected")
     return super.onUnbind(intent)
+  }
+
+  override fun onDestroy() {
+    flushStats() // vazio se o onUnbind já gravou
+    super.onDestroy()
+  }
+
+  private fun flushStats() = recordStats(stats.flush())
+
+  private fun recordStats(window: DetectionStats.Window?) {
+    if (window == null) return
+    try {
+      GuardEventLog.record(this, "accessibility_stats", window.toJson().toString())
+    } catch (t: Throwable) {
+      // Contador é auxiliar: nunca derruba o serviço.
+    }
   }
 
   private fun schedule(delayMs: Long, replace: Boolean) {
@@ -87,6 +112,7 @@ class ShortVideoAccessibilityService : AccessibilityService() {
     try {
       evaluate()
     } catch (t: Throwable) {
+      recordStats(stats.recordError(System.currentTimeMillis()))
       if (errorThrottle.tryAcquire("error", SystemClock.elapsedRealtime())) {
         val meta = JSONObject().put("message", "${t.javaClass.simpleName}: ${t.message}".take(300))
         GuardEventLog.record(this, "accessibility_error", meta.toString())
@@ -121,8 +147,12 @@ class ShortVideoAccessibilityService : AccessibilityService() {
 
     val nodes = NodeExtractor.extract(root) // extract() já devolve a raiz ao pool
     val detection = detector.detect(nodes)
+    recordStats(stats.recordEvaluation(System.currentTimeMillis(), detector.target, detection))
 
-    if (diagnostic) recordSeen(detector, nodes, detection, targetBlocked)
+    if (diagnostic) {
+      recordSeen(detector, nodes, detection, targetBlocked)
+      maybeCapture(detector, nodes, detection)
+    }
 
     // targetBlocked só é true com entry não nula (o compilador sabe disso).
     if (detection.detected && targetBlocked) {
@@ -147,6 +177,38 @@ class ShortVideoAccessibilityService : AccessibilityService() {
       .put("package", detector.packageName)
       .put("signals", JSONArray(detection.signals))
     GuardEventLog.record(this, "blocked_content", meta.toString())
+    recordStats(stats.recordBlock(System.currentTimeMillis(), detector.target))
+  }
+
+  // Captura armada pelo JS (armA11yCapture): salva a tela atual no formato das
+  // fixtures, sanitizada. Só telas diferentes da última do pacote, no máximo uma a
+  // cada CAPTURE_INTERVAL_MS. Erro aqui não pode afetar o bloqueio.
+  private fun maybeCapture(detector: ShortVideoDetector, nodes: List<ScreenNode>, detection: Detection) {
+    try {
+      val now = System.currentTimeMillis()
+      if (!AccessibilityPrefs.isCaptureArmed(this, now)) return
+      val pkg = detector.packageName
+      val summary = ScreenSummary.build(nodes)
+      if (summary == lastCaptureByPackage[pkg]) return
+      if (!captureThrottle.tryAcquire(pkg, SystemClock.elapsedRealtime())) return
+      lastCaptureByPackage[pkg] = summary
+
+      val json = A11yCaptures.build(now, detector, nodes, detection, appVersionOf(pkg), Locale.getDefault().toLanguageTag())
+      val name = A11yCaptureStore.save(this, now, detector.target, json) ?: return
+      val meta = JSONObject().put("file", name).put("package", pkg).put("detected", detection.detected)
+      GuardEventLog.record(this, "accessibility_capture_saved", meta.toString())
+    } catch (t: Throwable) {
+      // Falha aberta: captura é só diagnóstico.
+    }
+  }
+
+  // Versão do Instagram/YouTube, pra anotar na captura. Pode falhar por visibilidade
+  // de pacotes (Android 11+); aí fica sem versão.
+  private fun appVersionOf(pkg: String): String? = try {
+    @Suppress("DEPRECATION")
+    packageManager.getPackageInfo(pkg, 0).versionName
+  } catch (t: Throwable) {
+    null
   }
 
   private fun recordSeen(
@@ -183,5 +245,7 @@ class ShortVideoAccessibilityService : AccessibilityService() {
     const val SEEN_INTERVAL_MS = 3000L
     // No máximo um `accessibility_error` por minuto.
     const val ERROR_INTERVAL_MS = 60_000L
+    // Captura armada: no máximo uma captura a cada 2 s por pacote.
+    const val CAPTURE_INTERVAL_MS = 2000L
   }
 }

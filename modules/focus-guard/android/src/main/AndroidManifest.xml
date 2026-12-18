@@ -38,6 +38,19 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         tools:targetApi="34" />
 
+    <!-- Tela de atrito (respiro antes de abrir app vigiado sem dívida): mesmas regras da de bloqueio. -->
+    <activity
+        android:name="dev.pedro.divida.focusguard.friction.FrictionActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleTask"
+        android:taskAffinity="dev.pedro.divida.focusguard.friction"
+        android:screenOrientation="portrait"
+        android:enableOnBackInvokedCallback="true"
+        android:windowSoftInputMode="stateHidden|adjustResize"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        tools:targetApi="34" />
+
     <!-- Religa o serviço depois de ligar o celular ou atualizar o app. -->
     <receiver
         android:name="dev.pedro.divida.focusguard.service.BootReceiver"

@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "youtube-busca-resultados-ptbr",
+  "description": "Lista de resultados da busca com Shorts no meio. Nunca bloqueia (abrir um Short dali bloqueia: ver youtube-shorts-da-busca-*).",
+  "package": "com.google.android.youtube",
+  "appVersion": "19.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "busca",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/search_edit_text", "cls": "android.widget.EditText", "text": "receita de pão"},
+    {"depth": 1, "id": "com.google.android.youtube:id/results", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "cls": "android.widget.TextView", "text": "Pão caseiro fácil, sem sova"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_shelf_header", "cls": "android.widget.TextView", "desc": "Shorts"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_item_thumbnail", "cls": "android.widget.ImageView"}
+  ]
+}

@@ -1,5 +1,6 @@
 // Ponte do bloqueio: compila a timeline (rules-engine) com as tarefas abertas e
-// o histórico de contratos e grava o snapshot que o serviço Kotlin lê.
+// o histórico de contratos (mais os eventos de foco do cache da agenda) e grava
+// o snapshot que o serviço Kotlin lê.
 // Contrato do arquivo: docs/timeline-snapshot.md.
 //
 // Gravação atômica: escreve timeline.json.tmp na mesma pasta e move por cima de
@@ -11,6 +12,7 @@ import { compileTimeline } from '@/core/rules-engine';
 import type { Timeline } from '@/core/rules-engine';
 import { getSetting, setSetting } from '@/data/settings-repo';
 import { findOpenTasks } from '@/data/tasks-repo';
+import { loadFocusEvents } from '@/features/calendar/cache';
 import { loadContracts } from '@/features/contract';
 import { subscribeTasksChanged } from '@/features/tasks/events';
 import { now } from '@/lib/clock';
@@ -65,9 +67,13 @@ async function writeSnapshotOnce(): Promise<void> {
     if (!path) return; // sem módulo nativo (web, testes, Expo Go): nada a gravar
     const target = new File(toFileUri(path));
 
-    const [tasks, contracts] = await Promise.all([findOpenTasks(), loadContracts()]);
+    const [tasks, contracts, focusEvents] = await Promise.all([
+      findOpenTasks(),
+      loadContracts(),
+      loadFocusEvents(),
+    ]);
     const version = await nextVersion(target);
-    const timeline: Timeline = compileTimeline(tasks, contracts, now(), version);
+    const timeline: Timeline = compileTimeline(tasks, contracts, now(), version, focusEvents);
 
     await writeFileAtomic(target, JSON.stringify(timeline));
     await setSetting(TIMELINE_VERSION_KEY, String(version));

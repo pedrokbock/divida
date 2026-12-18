@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "name": "instagram-feed-ptbr-v309-reel-no-meio",
+  "description": "Feed rolando com um Reel tocando dentro de um post (ids clips_* no meio do feed). Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "309.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "feed",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/action_bar_root", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/title_logo", "cls": "android.widget.ImageView", "desc": "Instagram"},
+    {"depth": 2, "id": "com.instagram.android:id/action_bar_inbox_button", "cls": "android.widget.ImageView", "desc": "Mensagens"},
+    {"depth": 1, "id": "com.instagram.android:id/refreshable_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_photo_profile_name", "cls": "android.widget.TextView", "text": "usuario.exemplo"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_media_component", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_button_like", "cls": "android.widget.ImageView", "desc": "Curtir"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_button_comment", "cls": "android.widget.ImageView", "desc": "Comentar"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_button_share", "cls": "android.widget.ImageView", "desc": "Enviar publicação"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_comment_textview_layout", "cls": "android.widget.TextView", "text": "usuario.exemplo uma legenda longa sobre o fim de semana"},
+    {"depth": 1, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Página inicial", "selected": true},
+    {"depth": 2, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Pesquisar e explorar"},
+    {"depth": 2, "id": "com.instagram.android:id/creation_tab", "cls": "android.widget.FrameLayout", "desc": "Nova publicação"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Perfil"}
+  ]
+}

@@ -21,6 +21,7 @@ import {
 } from '@/features/contract/format';
 import { hasAnyTarget, sameTargets } from '@/features/contract/mapping';
 import { TargetList } from '@/features/contract/target-list';
+import { variantFeatures } from '@/features/variant';
 import { useTheme } from '@/hooks/use-theme';
 import { now } from '@/lib/clock';
 
@@ -28,7 +29,8 @@ import { now } from '@/lib/clock';
 
 const ALL_TARGETS: ContractChange = {
   apps: [...ALL_APP_TARGETS],
-  content: [...ALL_CONTENT_TARGETS],
+  // Variante loja: sem Accessibility, então Reels e Shorts nem aparecem.
+  content: variantFeatures.contentTargets ? [...ALL_CONTENT_TARGETS] : [],
 };
 
 function selectionOf(c: Contract | null): ContractChange {
@@ -113,8 +115,9 @@ export default function ContractScreen() {
           <PrimaryButton label={buttonLabel} onPress={submit} disabled={!canSubmit} busy={busy} />
 
           <ThemedText type="small" themeColor="textSecondary">
-            Reels e Shorts só são bloqueados com o serviço de Acessibilidade do Dívida ligado.
-            TikTok e Kwai são bloqueados inteiros.{' '}
+            {variantFeatures.contentTargets
+              ? 'Reels e Shorts só são bloqueados com o serviço de Acessibilidade do Dívida ligado. TikTok e Kwai são bloqueados inteiros.'
+              : 'TikTok e Kwai são bloqueados inteiros.'}{' '}
             <Link href="/permissoes">
               <ThemedText type="linkPrimary">Ver permissões</ThemedText>
             </Link>

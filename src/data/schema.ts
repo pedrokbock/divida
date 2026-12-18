@@ -59,3 +59,22 @@ export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/**
+ * Dívidas por ausência já criadas (ADR 0007). A chave `${causa}:${início}` e o
+ * período [started_at, ended_at] garantem que o mesmo intervalo desligado nunca
+ * gere duas dívidas. A dívida em si é uma tarefa comum (task_id).
+ */
+export const absenceDebts = sqliteTable('absence_debts', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id')
+    .notNull()
+    .references(() => tasks.id),
+  cause: text('cause').notNull(),
+  startedAt: integer('started_at').notNull(),
+  /** Fim usado na cobrança (o instante da cobrança, se o intervalo ainda estava aberto). */
+  endedAt: integer('ended_at').notNull(),
+  /** Tempo cobrado (com contrato ativo e tela ligada), em ms. */
+  chargedMs: integer('charged_ms').notNull(),
+  createdAt: integer('created_at').notNull(),
+});

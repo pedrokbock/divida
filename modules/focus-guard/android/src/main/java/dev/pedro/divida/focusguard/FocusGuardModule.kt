@@ -2,10 +2,17 @@ package dev.pedro.divida.focusguard
 
 import android.content.Context
 import android.os.Build
+import dev.pedro.divida.focusguard.accessibility.A11yCaptureStore
+import dev.pedro.divida.focusguard.accessibility.AccessibilityPrefs
 import dev.pedro.divida.focusguard.guard.ForegroundAppDetector
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.guard.GuardFiles
+import dev.pedro.divida.focusguard.guard.GuardPrefs
 import dev.pedro.divida.focusguard.guard.Permissions
+import dev.pedro.divida.focusguard.health.GuardHealth
+import dev.pedro.divida.focusguard.health.HeartbeatStore
+import dev.pedro.divida.focusguard.health.ScreenUsage
+import dev.pedro.divida.focusguard.guard.UsageSummary
 import dev.pedro.divida.focusguard.service.FocusGuardService
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -59,6 +66,17 @@ class FocusGuardModule : Module() {
       if (Permissions.hasUsageAccess(context)) ForegroundAppDetector.queryOnce(context) else null
     }
 
+    // Tempo de tela por app no intervalo (relatório). Sem permissão: lista vazia.
+    Function("getUsageSummary") { fromMs: Double, toMs: Double, packages: List<String> ->
+      UsageSummary.query(context, fromMs.toLong(), toMs.toLong(), packages).map { usage ->
+        mapOf(
+          "package" to usage.packageName,
+          "foregroundMs" to usage.foregroundMs.toDouble(),
+          "opens" to usage.opens,
+        )
+      }
+    }
+
     // Cria a pasta guard/ se faltar; o JS grava timeline.json.tmp e renomeia.
     Function("getTimelinePath") {
       GuardFiles.timeline(context).absolutePath
@@ -68,12 +86,72 @@ class FocusGuardModule : Module() {
       FocusGuardService.timelineChanged()
     }
 
+    // Saúde do bloqueio: batimento, se o usuário quer o serviço ligado e causas abertas.
+    Function("getHealth") {
+      val heartbeat = HeartbeatStore.read(context)?.let {
+        mapOf("wall" to it.wall.toDouble(), "elapsed" to it.elapsed.toDouble(), "boot" to it.boot)
+      }
+      mapOf(
+        "heartbeat" to heartbeat,
+        "serviceEnabled" to GuardPrefs.isServiceEnabled(context),
+        "open" to GuardHealth.openCauses(context).map { (cause, entry) ->
+          mapOf("cause" to cause, "since" to entry.since.wall.toDouble())
+        },
+      )
+    }
+
+    // Tempo de tela ligada entre from e to (epoch ms), ou null se não der pra saber.
+    Function("getScreenOnMs") { from: Double, to: Double ->
+      ScreenUsage.interactiveMs(context, from.toLong(), to.toLong())?.toDouble()
+    }
+
     Function("drainGuardEvents") {
       GuardEventLog.drain(context).map { event ->
         val map = mutableMapOf<String, Any>("type" to event.type, "at" to event.at.toDouble())
         if (event.meta != null) map["meta"] = event.meta
         map
       }
+    }
+
+    // ---- Modo diagnóstico do Accessibility (docs/manutencao-accessibility.md) ----
+
+    Function("getA11yDiagnostic") {
+      mapOf(
+        "enabled" to AccessibilityPrefs.isDiagnosticEnabled(context),
+        "captureUntil" to AccessibilityPrefs.captureUntil(context).toDouble()
+      )
+    }
+
+    Function("setA11yDiagnostic") { enabled: Boolean ->
+      AccessibilityPrefs.setDiagnosticEnabled(context, enabled)
+    }
+
+    // Arma a captura por `seconds` (máx. 10 min). Null se o diagnóstico está desligado.
+    Function("armA11yCapture") { seconds: Double ->
+      AccessibilityPrefs.armCapture(context, System.currentTimeMillis(), (seconds * 1000).toLong())?.toDouble()
+    }
+
+    Function("disarmA11yCapture") {
+      AccessibilityPrefs.disarmCapture(context)
+    }
+
+    Function("listA11yCaptures") {
+      A11yCaptureStore.list(context).map {
+        mapOf(
+          "name" to it.name,
+          "at" to it.at.toDouble(),
+          "target" to it.target,
+          "sizeBytes" to it.sizeBytes.toDouble()
+        )
+      }
+    }
+
+    Function("readA11yCapture") { name: String ->
+      A11yCaptureStore.read(context, name)
+    }
+
+    Function("clearA11yCaptures") {
+      A11yCaptureStore.clear(context)
     }
   }
 }

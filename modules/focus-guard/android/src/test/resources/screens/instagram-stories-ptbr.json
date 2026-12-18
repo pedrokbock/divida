@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "instagram-stories-ptbr",
+  "description": "Visualizador de stories. No Instagram, 'reel_viewer_*' é o de STORIES, não o de Reels. Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "309.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "stories",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/reel_viewer_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_media_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_title", "cls": "android.widget.TextView", "text": "usuario.exemplo"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_timestamp", "cls": "android.widget.TextView", "text": "3 h"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_message_composer", "cls": "android.widget.EditText", "text": "Enviar mensagem"},
+    {"depth": 2, "id": "com.instagram.android:id/toolbar_like_button", "cls": "android.widget.ImageView", "desc": "Curtir"}
+  ]
+}

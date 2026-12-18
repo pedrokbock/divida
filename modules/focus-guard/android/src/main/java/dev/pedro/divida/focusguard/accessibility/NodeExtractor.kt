@@ -32,7 +32,8 @@ object NodeExtractor {
         contentDescription = node.contentDescription?.toString(),
         text = node.text?.toString(),
         visible = visible,
-        selected = node.isSelected
+        selected = node.isSelected,
+        depth = depth
       )
       if ((visible || depth == 0) && depth < MAX_DEPTH) {
         for (i in 0 until node.childCount) {

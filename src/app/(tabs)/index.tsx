@@ -11,6 +11,7 @@ import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { groupOpenTasks, plural } from '@/components/task-groups';
 import { TaskRow } from '@/components/task-row';
+import { AgendaSection } from '@/features/calendar';
 import { useDebt, useOpenTasks, type TaskView } from '@/features/tasks';
 import { useGuardStatus, type GuardStatus } from '@/hooks/use-guard-status';
 import { useNow } from '@/hooks/use-now';
@@ -82,6 +83,8 @@ export default function TodayScreen() {
           {warning.body}
         </Notice>
       ) : null}
+
+      <AgendaSection now={now} />
 
       <Button label="+ Nova tarefa" onPress={newTask} />
 

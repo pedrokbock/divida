@@ -1,0 +1,595 @@
+import {
+  BACKUP_APP_ID,
+  BACKUP_FORMAT_VERSION,
+  backupFileName,
+  buildBackup,
+  checkImportAllowed,
+  parseBackup,
+  serializeBackup,
+  summarizeBackup,
+  validateBackup,
+  type BackupData,
+  type BackupFile,
+} from './format';
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+const T0 = Date.UTC(2026, 11, 17, 12, 0); // 17/12/2026 9h00 em Brasília
+
+function sampleData(): BackupData {
+  return {
+    tasks: [
+      {
+        id: 't-open',
+        title: 'Mandar o relatório',
+        kind: 'timed',
+        dueAt: T0 + 3 * HOUR,
+        status: 'open',
+        doneAt: null,
+        archivedAt: null,
+        archiveReason: null,
+        reschedules: 0,
+        createdAt: T0,
+      },
+      {
+        id: 't-done',
+        title: 'Pagar a conta',
+        kind: 'end_of_day',
+        dueAt: T0 + 10 * HOUR,
+        status: 'done',
+        doneAt: T0 + 2 * HOUR,
+        archivedAt: null,
+        archiveReason: null,
+        reschedules: 1,
+        createdAt: T0 - DAY,
+      },
+      {
+        id: 't-arch',
+        title: 'Ir à academia',
+        kind: 'end_of_day',
+        dueAt: T0 - HOUR,
+        status: 'archived',
+        doneAt: null,
+        archivedAt: T0,
+        archiveReason: 'Choveu muito e a academia fechou mais cedo, não deu pra ir mesmo.',
+        reschedules: 0,
+        createdAt: T0 - 2 * DAY,
+      },
+    ],
+    absenceDebts: [
+      {
+        id: 'service_dead:' + (T0 - 5 * HOUR),
+        taskId: 't-arch',
+        cause: 'service_dead',
+        startedAt: T0 - 5 * HOUR,
+        endedAt: T0 - 2 * HOUR,
+        chargedMs: 3 * HOUR,
+        createdAt: T0 - HOUR,
+      },
+    ],
+    taskEvents: [
+      { id: 'e1', taskId: 't-open', type: 'created', at: T0, meta: null },
+      { id: 'e2', taskId: 't-done', type: 'done', at: T0 + 2 * HOUR, meta: '{"late":false}' },
+      { id: 'e3', taskId: 't-arch', type: 'archived', at: T0, meta: '{}' },
+    ],
+    contracts: [
+      {
+        id: 'c1',
+        apps: ['tiktok', 'kwai'],
+        content: ['instagram_reels'],
+        effectiveAt: T0 - 5 * DAY,
+        lockedUntil: T0 + 16 * DAY,
+        createdAt: T0 - 5 * DAY,
+      },
+    ],
+    guardEvents: [{ id: 'g1', type: 'service_started', at: T0, meta: null }],
+    usageDaily: [
+      {
+        day: '2026-12-16',
+        package: 'com.zhiliaoapp.musically',
+        foregroundMs: 120_000,
+        opens: 3,
+        blockedOpens: 2,
+      },
+    ],
+    settings: {
+      notifications: '{"morningEnabled":true,"morningHour":8,"morningMinute":0}',
+      'guard.timeline_version': '42',
+    },
+  };
+}
+
+function sampleFile(): BackupFile {
+  return buildBackup(sampleData(), T0);
+}
+
+/** Cópia mutável do arquivo, já passada por JSON (como viria de fora). */
+function raw(): Record<string, any> {
+  return JSON.parse(serializeBackup(sampleFile()));
+}
+
+function errorsOf(input: unknown): string[] {
+  const r = validateBackup(input);
+  if (r.ok) throw new Error('esperava erro, veio ok');
+  return r.errors;
+}
+
+function expectError(input: unknown, fragment: string | RegExp): void {
+  const errors = errorsOf(input);
+  const hit = errors.some((e) =>
+    typeof fragment === 'string' ? e.includes(fragment) : fragment.test(e),
+  );
+  if (!hit) throw new Error(`nenhum erro com ${String(fragment)}:\n${errors.join('\n')}`);
+}
+
+describe('buildBackup', () => {
+  it('põe identificação, versão e data', () => {
+    const b = sampleFile();
+    expect(b.app).toBe(BACKUP_APP_ID);
+    expect(b.formatVersion).toBe(BACKUP_FORMAT_VERSION);
+    expect(b.exportedAt).toBe(T0);
+  });
+
+  it('tira as chaves de ajuste que são do aparelho', () => {
+    expect(sampleFile().settings).toEqual({ notifications: sampleData().settings.notifications });
+  });
+
+  it('mantém todas as linhas das tabelas', () => {
+    const b = sampleFile();
+    const d = sampleData();
+    expect(b.tasks).toEqual(d.tasks);
+    expect(b.taskEvents).toEqual(d.taskEvents);
+    expect(b.contracts).toEqual(d.contracts);
+    expect(b.guardEvents).toEqual(d.guardEvents);
+    expect(b.usageDaily).toEqual(d.usageDaily);
+  });
+});
+
+describe('ida e volta', () => {
+  it('serializar e importar devolve o mesmo backup', () => {
+    const b = sampleFile();
+    const r = parseBackup(serializeBackup(b));
+    expect(r).toEqual({ ok: true, value: b });
+  });
+
+  it('backup vazio (app recém-instalado) também vale', () => {
+    const empty = buildBackup(
+      {
+        tasks: [],
+        taskEvents: [],
+        contracts: [],
+        guardEvents: [],
+        usageDaily: [],
+        absenceDebts: [],
+        settings: {},
+      },
+      T0,
+    );
+    expect(parseBackup(serializeBackup(empty)).ok).toBe(true);
+  });
+
+  it('backup sem absenceDebts (feito antes da dívida por ausência) vale e vira lista vazia', () => {
+    const { absenceDebts: _omit, ...old } = sampleFile();
+    const r = parseBackup(JSON.stringify(old));
+    expect(r.ok && r.value.absenceDebts).toEqual([]);
+  });
+
+  it('dívida por ausência que aponta pra tarefa fora do backup é recusada', () => {
+    const b = sampleFile();
+    b.absenceDebts[0].taskId = 'nao-existe';
+    const r = parseBackup(serializeBackup(b));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.errors.join(' ')).toMatch(/Dívida por ausência/);
+  });
+
+  it('aceita BOM e espaços em volta do texto colado', () => {
+    const text = `﻿\n  ${serializeBackup(sampleFile())}  \n`;
+    expect(parseBackup(text).ok).toBe(true);
+  });
+
+  it('ignora chave do aparelho que venha no arquivo', () => {
+    const r = raw();
+    r.settings['guard.timeline_version'] = '99';
+    const v = validateBackup(r);
+    expect(v.ok && v.value.settings).toEqual({
+      notifications: sampleData().settings.notifications,
+    });
+  });
+});
+
+describe('parseBackup: texto', () => {
+  it('texto vazio pede pra colar', () => {
+    expect(parseBackup('   ')).toEqual({
+      ok: false,
+      errors: ['Cole o conteúdo do backup antes de importar.'],
+    });
+  });
+
+  it('JSON quebrado', () => {
+    const r = parseBackup(serializeBackup(sampleFile()).slice(0, 100));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.errors[0]).toMatch(/não é um JSON válido/);
+  });
+});
+
+describe('validateBackup: identificação e versão', () => {
+  it.each([null, 42, 'texto', [], true])('recusa raiz que não é objeto (%p)', (v) => {
+    expect(errorsOf(v)[0]).toMatch(/deveria ser um objeto JSON/);
+  });
+
+  it('recusa arquivo de outro app', () => {
+    const r = raw();
+    r.app = 'outro';
+    expect(errorsOf(r)).toEqual(['Este arquivo não é um backup do Dívida.']);
+  });
+
+  it('recusa sem campo app', () => {
+    const r = raw();
+    delete r.app;
+    expect(errorsOf(r)).toEqual(['Este arquivo não é um backup do Dívida.']);
+  });
+
+  it.each([undefined, '1', 0, -1, 1.5, null])('recusa versão inválida (%p)', (v) => {
+    const r = raw();
+    r.formatVersion = v;
+    expect(errorsOf(r)[0]).toMatch(/Versão do formato/);
+  });
+
+  it('recusa versão mais nova pedindo pra atualizar o app', () => {
+    const r = raw();
+    r.formatVersion = BACKUP_FORMAT_VERSION + 1;
+    expect(errorsOf(r)[0]).toMatch(/versão mais nova.*Atualize o app/);
+  });
+
+  it('recusa campo desconhecido na raiz', () => {
+    const r = raw();
+    r.extra = 1;
+    expectError(r, 'campo desconhecido "extra"');
+  });
+
+  it.each(['tasks', 'taskEvents', 'contracts', 'guardEvents', 'usageDaily', 'settings'])(
+    'recusa sem a lista %s',
+    (field) => {
+      const r = raw();
+      delete r[field];
+      expectError(r, `Campo "${field}" está faltando`);
+    },
+  );
+
+  it.each(['tasks', 'taskEvents', 'contracts', 'guardEvents', 'usageDaily'])(
+    'recusa %s que não é lista',
+    (field) => {
+      const r = raw();
+      r[field] = {};
+      expectError(r, `Campo "${field}" deveria ser lista, veio objeto`);
+    },
+  );
+
+  it('recusa exportedAt ausente ou inválido', () => {
+    const r = raw();
+    delete r.exportedAt;
+    expectError(r, 'campo "exportedAt" está faltando');
+    r.exportedAt = 'ontem';
+    expectError(r, 'campo "exportedAt" deveria ser número inteiro, veio texto');
+  });
+});
+
+describe('validateBackup: tarefas', () => {
+  it('recusa item que não é objeto', () => {
+    const r = raw();
+    r.tasks.push('tarefa');
+    expectError(r, 'Tarefa 4: deveria ser objeto, veio texto');
+  });
+
+  it.each([
+    'id',
+    'title',
+    'kind',
+    'dueAt',
+    'status',
+    'doneAt',
+    'archivedAt',
+    'archiveReason',
+    'reschedules',
+    'createdAt',
+  ])('recusa sem o campo %s', (field) => {
+    const r = raw();
+    delete r.tasks[0][field];
+    expectError(r, `Tarefa 1: campo "${field}" está faltando`);
+  });
+
+  it('recusa título vazio', () => {
+    const r = raw();
+    r.tasks[0].title = '   ';
+    expectError(r, 'Tarefa 1: campo "title" está vazio');
+  });
+
+  it('recusa tipo desconhecido', () => {
+    const r = raw();
+    r.tasks[0].kind = 'weekly';
+    expectError(r, 'campo "kind" tem valor inválido "weekly"');
+  });
+
+  it('recusa status desconhecido', () => {
+    const r = raw();
+    r.tasks[0].status = 'deleted';
+    expectError(r, 'campo "status" tem valor inválido "deleted"');
+  });
+
+  it.each([1.5, -1, '10', NaN, Number.MAX_SAFE_INTEGER])('recusa dueAt inválido (%p)', (v) => {
+    const r = raw();
+    r.tasks[0].dueAt = v;
+    expectError(r, /Tarefa 1: campo "dueAt"/);
+  });
+
+  it('recusa reschedules negativo', () => {
+    const r = raw();
+    r.tasks[0].reschedules = -1;
+    expectError(r, 'campo "reschedules" fora do intervalo');
+  });
+
+  it('recusa campo desconhecido na tarefa', () => {
+    const r = raw();
+    r.tasks[0].weight = 'pesada';
+    expectError(r, 'Tarefa 1: campo desconhecido "weight"');
+  });
+
+  it('recusa aberta com data de conclusão', () => {
+    const r = raw();
+    r.tasks[0].doneAt = T0;
+    expectError(r, 'está aberta mas tem data de conclusão');
+  });
+
+  it('recusa concluída sem data de conclusão', () => {
+    const r = raw();
+    r.tasks[1].doneAt = null;
+    expectError(r, 'está concluída mas sem data de conclusão');
+  });
+
+  it('recusa arquivada sem data de arquivamento', () => {
+    const r = raw();
+    r.tasks[2].archivedAt = null;
+    expectError(r, 'está arquivada mas sem data de arquivamento');
+  });
+
+  it('recusa arquivada sem justificativa', () => {
+    const r = raw();
+    r.tasks[2].archiveReason = null;
+    expectError(r, 'está arquivada sem justificativa');
+    r.tasks[2].archiveReason = '  ';
+    expectError(r, 'está arquivada sem justificativa');
+  });
+
+  it('recusa justificativa em tarefa não arquivada', () => {
+    const r = raw();
+    r.tasks[1].archiveReason = 'motivo';
+    expectError(r, 'tem justificativa de arquivamento mas não está arquivada');
+  });
+
+  it('recusa id de tarefa repetido', () => {
+    const r = raw();
+    r.tasks[1].id = 't-open';
+    expectError(r, 'Id de tarefa repetido: "t-open"');
+  });
+});
+
+describe('validateBackup: eventos de tarefa', () => {
+  it('recusa tipo desconhecido', () => {
+    const r = raw();
+    r.taskEvents[0].type = 'paid';
+    expectError(r, 'Evento de tarefa 1: campo "type" tem valor inválido "paid"');
+  });
+
+  it('recusa meta que não é JSON', () => {
+    const r = raw();
+    r.taskEvents[0].meta = '{quebrado';
+    expectError(r, 'Evento de tarefa 1: campo "meta" não é um JSON válido');
+  });
+
+  it('recusa meta como objeto (no arquivo ele é texto)', () => {
+    const r = raw();
+    r.taskEvents[0].meta = { a: 1 };
+    expectError(r, 'campo "meta" deveria ser texto ou null, veio objeto');
+  });
+
+  it('recusa evento de tarefa que não está no backup', () => {
+    const r = raw();
+    r.taskEvents[0].taskId = 'sumiu';
+    expectError(r, 'Evento de tarefa "e1" aponta pra tarefa que não está no backup');
+  });
+
+  it('recusa id repetido', () => {
+    const r = raw();
+    r.taskEvents[1].id = 'e1';
+    expectError(r, 'Id de evento de tarefa repetido: "e1"');
+  });
+});
+
+describe('validateBackup: contratos', () => {
+  it('recusa alvo desconhecido', () => {
+    const r = raw();
+    r.contracts[0].apps = ['tiktok', 'instagram'];
+    expectError(r, 'Contrato 1: campo "apps" tem valor inválido "instagram"');
+  });
+
+  it('recusa conteúdo desconhecido', () => {
+    const r = raw();
+    r.contracts[0].content = ['youtube'];
+    expectError(r, 'Contrato 1: campo "content" tem valor inválido "youtube"');
+  });
+
+  it('recusa alvo repetido', () => {
+    const r = raw();
+    r.contracts[0].apps = ['tiktok', 'tiktok'];
+    expectError(r, 'campo "apps" tem valor repetido "tiktok"');
+  });
+
+  it('recusa alvos em texto JSON (formato do banco, não do backup)', () => {
+    const r = raw();
+    r.contracts[0].apps = '["tiktok"]';
+    expectError(r, 'campo "apps" deveria ser lista, veio texto');
+  });
+
+  it('aceita contrato sem alvos (afrouxado até zero)', () => {
+    const r = raw();
+    r.contracts[0].apps = [];
+    r.contracts[0].content = [];
+    expect(validateBackup(r).ok).toBe(true);
+  });
+
+  it('recusa contrato que vale antes de ser criado', () => {
+    const r = raw();
+    r.contracts[0].effectiveAt = r.contracts[0].createdAt - 1;
+    expectError(r, 'Contrato 1: começa a valer antes de ter sido criado');
+  });
+
+  it('recusa trava que termina antes de valer', () => {
+    const r = raw();
+    r.contracts[0].lockedUntil = r.contracts[0].effectiveAt - 1;
+    expectError(r, 'Contrato 1: a trava termina antes de o contrato valer');
+  });
+
+  it('aceita afrouxamento agendado (vale no futuro)', () => {
+    const r = raw();
+    r.contracts.push({
+      id: 'c2',
+      apps: ['tiktok'],
+      content: [],
+      effectiveAt: T0 + 17 * DAY,
+      lockedUntil: T0 + 38 * DAY,
+      createdAt: T0,
+    });
+    expect(validateBackup(r).ok).toBe(true);
+  });
+
+  it('recusa id repetido', () => {
+    const r = raw();
+    r.contracts.push({ ...r.contracts[0] });
+    expectError(r, 'Id de contrato repetido: "c1"');
+  });
+});
+
+describe('validateBackup: log de guarda, uso e ajustes', () => {
+  it('recusa evento de guarda sem tipo', () => {
+    const r = raw();
+    r.guardEvents[0].type = '';
+    expectError(r, 'Evento de guarda 1: campo "type" está vazio');
+  });
+
+  it('recusa evento de guarda repetido', () => {
+    const r = raw();
+    r.guardEvents.push({ ...r.guardEvents[0] });
+    expectError(r, 'Id de evento de guarda repetido: "g1"');
+  });
+
+  it.each(['16/12/2026', '2026-13-01', '2026-12-32', '2026-1-1'])(
+    'recusa dia em formato errado (%s)',
+    (day) => {
+      const r = raw();
+      r.usageDaily[0].day = day;
+      expectError(r, 'campo "day" deveria ser uma data AAAA-MM-DD');
+    },
+  );
+
+  it('recusa contador negativo', () => {
+    const r = raw();
+    r.usageDaily[0].opens = -2;
+    expectError(r, 'Uso diário 1: campo "opens" fora do intervalo');
+  });
+
+  it('recusa dia e pacote repetidos', () => {
+    const r = raw();
+    r.usageDaily.push({ ...r.usageDaily[0] });
+    expectError(r, 'Uso diário repetido: "2026-12-16 com.zhiliaoapp.musically"');
+  });
+
+  it('recusa ajustes que não são objeto', () => {
+    const r = raw();
+    r.settings = [];
+    expectError(r, 'Campo "settings" deveria ser objeto, veio lista');
+  });
+
+  it('recusa valor de ajuste que não é texto', () => {
+    const r = raw();
+    r.settings.notifications = { morningEnabled: true };
+    expectError(r, 'Ajuste "notifications": deveria ser texto, veio objeto');
+  });
+});
+
+describe('validateBackup: mensagens', () => {
+  it('junta vários erros de uma vez', () => {
+    const r = raw();
+    r.tasks[0].kind = 'x';
+    r.contracts[0].apps = ['y'];
+    expect(errorsOf(r).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('limita a lista de erros e conta o resto', () => {
+    const r = raw();
+    r.tasks = Array.from({ length: 15 }, () => 'ruim');
+    r.taskEvents = [];
+    r.absenceDebts = [];
+    const errors = errorsOf(r);
+    expect(errors).toHaveLength(11);
+    expect(errors[10]).toBe('… e mais 5 problemas.');
+  });
+
+  it('cita o título da tarefa no erro de coerência', () => {
+    const r = raw();
+    r.tasks[0].doneAt = T0;
+    expectError(r, 'Tarefa 1 ("Mandar o relatório")');
+  });
+});
+
+describe('checkImportAllowed', () => {
+  it('permite com o banco vazio', () => {
+    expect(checkImportAllowed({ tasks: 0, taskEvents: 0, contracts: 0 }).ok).toBe(true);
+  });
+
+  it('recusa com tarefas', () => {
+    const r = checkImportAllowed({ tasks: 3, taskEvents: 5, contracts: 0 });
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toMatch(/já tem dados \(3 tarefas\)/);
+    expect(!r.ok && r.error).toMatch(/só pode ser importado com o app vazio/);
+  });
+
+  it('recusa com uma tarefa (singular)', () => {
+    const r = checkImportAllowed({ tasks: 1, taskEvents: 0, contracts: 0 });
+    expect(!r.ok && r.error).toMatch(/\(1 tarefa\)/);
+  });
+
+  it('recusa com contrato, mesmo sem tarefas', () => {
+    const r = checkImportAllowed({ tasks: 0, taskEvents: 0, contracts: 1 });
+    expect(!r.ok && r.error).toMatch(/\(contrato assinado\)/);
+  });
+
+  it('recusa com histórico de tarefas sobrando', () => {
+    const r = checkImportAllowed({ tasks: 0, taskEvents: 2, contracts: 0 });
+    expect(!r.ok && r.error).toMatch(/\(histórico de tarefas\)/);
+  });
+
+  it('cita tarefas e contrato juntos', () => {
+    const r = checkImportAllowed({ tasks: 2, taskEvents: 2, contracts: 1 });
+    expect(!r.ok && r.error).toMatch(/\(2 tarefas e contrato assinado\)/);
+  });
+});
+
+describe('backupFileName', () => {
+  it('usa data e hora locais', () => {
+    // 17/12/2026 12h00 UTC = 9h00 em Brasília.
+    expect(backupFileName(T0, -180)).toBe('divida-backup-2026-12-17-0900.json');
+  });
+
+  it('vira o dia conforme o fuso', () => {
+    const late = Date.UTC(2026, 11, 18, 2, 5); // 23h05 do dia 17 em Brasília
+    expect(backupFileName(late, -180)).toBe('divida-backup-2026-12-17-2305.json');
+    expect(backupFileName(late, 0)).toBe('divida-backup-2026-12-18-0205.json');
+  });
+});
+
+describe('summarizeBackup', () => {
+  it('conta tarefas e contratos com plural', () => {
+    expect(summarizeBackup(sampleFile())).toBe('3 tarefas e 1 contrato');
+    expect(summarizeBackup({ tasks: [], contracts: [] })).toBe('0 tarefas e 0 contratos');
+  });
+});

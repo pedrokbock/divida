@@ -2,7 +2,7 @@
 // grava a tarefa e o evento no histórico (task_events) e avisa que as
 // tarefas mudaram (o snapshot do bloqueio e as notificações reagem).
 import * as rules from '@/core/rules-engine';
-import type { NewTaskInput, Result, Task, TaskEventType } from '@/core/rules-engine';
+import type { DueInput, NewTaskInput, Result, Task, TaskEventType } from '@/core/rules-engine';
 import * as repo from '@/data/tasks-repo';
 import { now, utcOffset } from '@/lib/clock';
 import { newId } from '@/lib/id';
@@ -44,10 +44,11 @@ export function listOpenTasks(): Promise<Task[]> {
 
 // ---------- Escrita ----------
 
-export function previewDueAt(input: NewTaskInput): Result<number> {
+/** Vencimento que a tarefa teria se criada agora. Não exige título (a prévia aparece antes de digitar). */
+export function previewDueAt(input: DueInput): Result<number> {
   try {
     const at = now();
-    return rules.computeDueAt(input, at, utcOffset(at));
+    return rules.dueAtFor(input, at, utcOffset(at));
   } catch (e) {
     console.warn('[tasks] previewDueAt falhou', e);
     return fail('Não foi possível calcular o vencimento.');

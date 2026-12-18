@@ -21,9 +21,10 @@ object YoutubeShortsDetector : ShortVideoDetector {
   private val STRONG_PREFIXES = listOf("reel_player", "reel_watch", "reel_recycler", "shorts_player")
 
   // H2 (médio): outro id com "reel" ou "shorts" visível (overlay, botões do Short).
-  // Ids de prateleira e miniatura ficam de fora: aparecem na página inicial.
+  // Ids de prateleira e miniatura ficam de fora: aparecem na página inicial
+  // ("lockup" é o cartão de Short da prateleira nas versões novas).
   private val WEAK_PARTS = listOf("reel", "shorts")
-  private val SHELF_PARTS = listOf("shelf", "thumbnail", "carousel")
+  private val SHELF_PARTS = listOf("shelf", "thumbnail", "carousel", "lockup")
 
   // H3 (médio): um nó selecionado com rótulo "Shorts" (a aba da barra inferior).
   private const val SHORTS_LABEL = "shorts"
@@ -55,6 +56,10 @@ object YoutubeShortsDetector : ShortVideoDetector {
     if (weakId != null && shortsLabel && !normalPlayer) {
       return Detection(true, listOf("id:$weakId", "rotulo:shorts"))
     }
+    // Ambígua: aba Shorts selecionada sem nenhum id de Short e sem player normal.
+    // Não bloqueia (dúvida), mas conta em `accessibility_stats`: é o sinal típico
+    // de que o YouTube tirou os ids do player.
+    if (shortsLabel && !normalPlayer) return Detection(false, listOf("rotulo:shorts"), ambiguous = true)
     return Detection.NONE
   }
 }

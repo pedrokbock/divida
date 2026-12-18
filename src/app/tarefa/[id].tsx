@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -40,26 +40,17 @@ import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Tempo que esperamos o useTask carregar antes de dizer "não encontrada". */
-const NOT_FOUND_GRACE_MS = 800;
-
 type Busy = 'complete' | 'edit' | 'delete' | 'reschedule' | 'archive' | null;
 
 export default function TaskDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const task = useTask(id ?? '');
   const now = useNow(15_000);
-  const [graceOver, setGraceOver] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setGraceOver(true), NOT_FOUND_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   if (!task) {
     return (
       <Screen>
-        {graceOver ? (
+        {task === null ? (
           <EmptyState
             title="Tarefa não encontrada"
             message="Ela pode ter sido apagada enquanto era rascunho."
@@ -326,7 +317,8 @@ function LockedActions({ task, now, busy, run, onComplete }: ActionsProps) {
 
 function OverdueActions({ task, now, busy, run, onComplete }: ActionsProps) {
   const [reason, setReason] = useState('');
-  const length = reason.trim().length;
+  // Conta por ponto de código, igual ao archiveOverdue (um emoji conta como 1).
+  const length = Array.from(reason.trim()).length;
   const enough = length >= ARCHIVE_REASON_MIN_LENGTH;
 
   return (

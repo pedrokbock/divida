@@ -19,6 +19,7 @@ import {
 jest.mock('@/core/rules-engine', () => ({
   ...jest.requireActual('@/core/rules-engine'),
   computeDueAt: jest.fn(),
+  dueAtFor: jest.fn(),
   canEdit: jest.fn(),
   canDelete: jest.fn(),
   completeTask: jest.fn(),
@@ -72,17 +73,18 @@ beforeEach(() => {
 
 describe('previewDueAt', () => {
   it('pergunta ao rules-engine com o relógio e o fuso', () => {
-    r.computeDueAt.mockReturnValue(ok(42));
-    expect(previewDueAt({ title: 'x', kind: 'end_of_day' })).toEqual(ok(42));
-    expect(r.computeDueAt).toHaveBeenCalledWith({ title: 'x', kind: 'end_of_day' }, NOW, -180);
+    r.dueAtFor.mockReturnValue(ok(42));
+    expect(previewDueAt({ kind: 'end_of_day' })).toEqual(ok(42));
+    expect(r.dueAtFor).toHaveBeenCalledWith({ kind: 'end_of_day' }, NOW, -180);
+    expect(r.computeDueAt).not.toHaveBeenCalled();
   });
 
   it('erro inesperado vira mensagem, não exceção', () => {
-    r.computeDueAt.mockImplementation(() => {
+    r.dueAtFor.mockImplementation(() => {
       throw new Error('boom');
     });
     jest.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(previewDueAt({ title: 'x', kind: 'end_of_day' }).ok).toBe(false);
+    expect(previewDueAt({ kind: 'end_of_day' }).ok).toBe(false);
   });
 });
 

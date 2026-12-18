@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "instagram-direct-inbox-ptbr-v2025",
+  "description": "Lista de conversas do direct pela aba 'Mensagens' da barra nova. Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "3xx de 2025 (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "direct",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/action_bar_title", "cls": "android.widget.TextView", "text": "usuario.exemplo"},
+    {"depth": 1, "id": "com.instagram.android:id/inbox_refreshable_thread_list_recyclerview", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.instagram.android:id/row_inbox_container", "cls": "android.widget.LinearLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/row_inbox_username", "cls": "android.widget.TextView", "text": "amiga.exemplo"},
+    {"depth": 3, "id": "com.instagram.android:id/row_inbox_digest", "cls": "android.widget.TextView", "text": "Enviou um reel de outra.conta"},
+    {"depth": 2, "id": "com.instagram.android:id/row_inbox_container", "cls": "android.widget.LinearLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/row_inbox_username", "cls": "android.widget.TextView", "text": "amigo_exemplo"},
+    {"depth": 3, "id": "com.instagram.android:id/row_inbox_digest", "cls": "android.widget.TextView", "text": "bora amanhã? · 2 h"},
+    {"depth": 1, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Página inicial"},
+    {"depth": 2, "id": "com.instagram.android:id/direct_tab", "cls": "android.widget.FrameLayout", "desc": "Mensagens", "selected": true},
+    {"depth": 2, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 2, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Pesquisar e explorar"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Perfil"}
+  ]
+}

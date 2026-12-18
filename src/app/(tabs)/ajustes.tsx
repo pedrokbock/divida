@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatTime } from '@/features/notifications';
+import { variantFeatures } from '@/features/variant';
 import {
   ButtonRow,
   Section,
@@ -18,7 +19,7 @@ import {
 
 const REPO_URL = 'https://github.com/pedrokbock/divida';
 
-// Ajustes: notificações, atalho pras permissões do bloqueio e "Sobre".
+// Ajustes: notificações, atalho pra saúde do bloqueio e "Sobre".
 export default function SettingsScreen() {
   const { settings, update } = useNotificationSettings();
   const permission = usePermission();
@@ -74,11 +75,36 @@ export default function SettingsScreen() {
             ) : null}
           </Section>
 
+          <Section title="Relatório">
+            <ButtonRow
+              label="Relatório"
+              hint="Tempo de tela, aberturas evitadas, dívidas e saúde do bloqueio, por semana ou no período do contrato."
+              onPress={() => router.push('/relatorio')}
+            />
+          </Section>
+
           <Section title="Bloqueio">
             <ButtonRow
-              label="Permissões do bloqueio"
-              hint="Uso do aparelho, acessibilidade e o resto que o bloqueio precisa."
-              onPress={() => router.push('/permissoes')}
+              label="Saúde do bloqueio"
+              hint="Passo a passo das permissões e da bateria, estado do serviço e períodos desligados."
+              onPress={() => router.push('/saude')}
+            />
+          </Section>
+
+          <Section title="Dados">
+            <ButtonRow
+              label="Backup"
+              hint="Exportar os dados num arquivo JSON ou restaurar num aparelho novo."
+              onPress={() => router.push('/backup')}
+            />
+            <ButtonRow
+              label="Apagar todos os meus dados"
+              hint={
+                variantFeatures.dataWipeDelayMs > 0
+                  ? 'Tudo fica só neste aparelho. Pedir libera a exclusão depois de 24h.'
+                  : 'Tudo fica só neste aparelho. Apaga tarefas, contrato, histórico e ajustes.'
+              }
+              onPress={() => router.push('/apagar-dados')}
             />
           </Section>
 

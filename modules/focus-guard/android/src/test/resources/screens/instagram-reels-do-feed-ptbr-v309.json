@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "name": "instagram-reels-do-feed-ptbr-v309",
+  "description": "Reel tocado num post do feed e aberto em tela cheia. A barra continua com 'Página inicial' selecionada; as linhas do feed ficam por baixo, invisíveis.",
+  "package": "com.instagram.android",
+  "appVersion": "309.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "reels",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["id:clips_viewer_view_pager"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/layout_container_main", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_photo_profile_name", "cls": "android.widget.TextView", "text": "usuario.exemplo", "visible": false},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_button_like", "cls": "android.widget.ImageView", "desc": "Curtir", "visible": false},
+    {"depth": 2, "id": "com.instagram.android:id/clips_viewer_view_pager", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 3, "id": "com.instagram.android:id/clips_video_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/clips_author_username", "cls": "android.widget.TextView", "text": "usuario.exemplo"},
+    {"depth": 2, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Página inicial", "selected": true},
+    {"depth": 3, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Pesquisar e explorar"},
+    {"depth": 3, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 3, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Perfil"}
+  ]
+}

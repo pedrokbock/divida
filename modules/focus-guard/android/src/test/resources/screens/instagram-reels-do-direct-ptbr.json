@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "instagram-reels-do-direct-ptbr",
+  "description": "Reel recebido no direct e aberto em tela cheia. Decisão do spike: bloqueia (o direct em si continua livre).",
+  "package": "com.instagram.android",
+  "appVersion": "309.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "reels",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["id:clips_viewer_view_pager"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/direct_thread_header", "cls": "android.widget.LinearLayout", "visible": false},
+    {"depth": 1, "id": "com.instagram.android:id/row_thread_composer_edittext", "cls": "android.widget.EditText", "visible": false},
+    {"depth": 1, "id": "com.instagram.android:id/clips_viewer_view_pager", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_video_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/like_button", "cls": "android.widget.ImageView", "desc": "Curtir"}
+  ]
+}

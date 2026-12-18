@@ -1,4 +1,4 @@
-import { computeDueAt } from './index';
+import { computeDueAt, dueAtFor } from './index';
 import { localParts, localToInstant } from './time';
 
 // Os testes usam fuso explícito e instantes construídos com Date.UTC, então passam
@@ -132,6 +132,22 @@ describe('computeDueAt: título', () => {
 
   it('aceita título com espaços nas pontas', () => {
     expect(computeDueAt({ title: '  Ligar  ', kind: 'end_of_day' }, now, BRT).ok).toBe(true);
+  });
+});
+
+describe('dueAtFor: prévia sem título', () => {
+  const now = br(2026, 11, 17, 10);
+
+  it('calcula o mesmo vencimento de computeDueAt, sem pedir título', () => {
+    expect(dueAtFor({ kind: 'end_of_day' }, now, BRT)).toEqual(
+      computeDueAt({ title: 'x', kind: 'end_of_day' }, now, BRT),
+    );
+    const dueAt = now + 2 * HOUR;
+    expect(dueAtFor({ kind: 'timed', dueAt }, now, BRT)).toEqual({ ok: true, value: dueAt });
+  });
+
+  it('continua recusando horário antes do fim do rascunho', () => {
+    expect(dueAtFor({ kind: 'timed', dueAt: now + HOUR }, now, BRT).ok).toBe(false);
   });
 });
 

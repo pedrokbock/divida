@@ -12,7 +12,10 @@ data class ScreenNode(
   // Se o nó aparece na tela pro usuário (isVisibleToUser).
   val visible: Boolean = true,
   // Se o nó está selecionado (aba ativa da barra inferior, por exemplo).
-  val selected: Boolean = false
+  val selected: Boolean = false,
+  // Profundidade na árvore (0 = raiz). Só informativo: os detectores não usam,
+  // mas ajuda a ler uma captura (docs/manutencao-accessibility.md).
+  val depth: Int = 0
 ) {
   // Só o nome depois de ":id/", ex.: "clips_tab". Em minúsculas pra comparar.
   val shortId: String? =
@@ -24,7 +27,16 @@ data class ScreenNode(
 }
 
 // Resultado de um detector: se achou a tela e quais sinais pesaram (vão pro log).
-data class Detection(val detected: Boolean, val signals: List<String>) {
+//
+// `ambiguous`: a tela tinha indício de vídeo curto, mas o detector não decidiu (ex.:
+// aba Reels/Shorts selecionada sem nenhum id de player, ou os dois sinais médios
+// vetados por um marcador). Nunca bloqueia; só entra nos contadores
+// (`accessibility_stats`). Muitas ambíguas seguidas = o app provavelmente mudou.
+data class Detection(
+  val detected: Boolean,
+  val signals: List<String>,
+  val ambiguous: Boolean = false
+) {
   companion object {
     val NONE = Detection(false, emptyList())
   }

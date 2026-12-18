@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "name": "instagram-reels-aba-en-v2026-selecao-no-icone",
+  "description": "Variação de versão: o pager perdeu o prefixo clips_viewer e a seleção da aba passou pro ícone filho (sem id). Sobra só o caminho médio: id clips_* + rótulo 'Reels' selecionado. A barra tem 'direct_tab' e o Reel tem 'direct_share_button', que não podem vetar.",
+  "package": "com.instagram.android",
+  "appVersion": "4xx de 2026 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "reels",
+  "source": "manual",
+  "expected": { "detected": true, "signals": ["rotulo:reels"] },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/layout_container_main", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_swipe_refresh_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/direct_tab", "cls": "android.widget.FrameLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout"},
+    {"depth": 3, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout"},
+    {"depth": 4, "cls": "android.widget.ImageView", "desc": "Home"},
+    {"depth": 4, "cls": "android.widget.ImageView", "desc": "Messages"},
+    {"depth": 4, "cls": "android.widget.ImageView", "desc": "Reels", "selected": true},
+    {"depth": 4, "cls": "android.widget.ImageView", "desc": "Search and explore"},
+    {"depth": 4, "cls": "android.widget.ImageView", "desc": "Profile"},
+    {"depth": 3, "id": "com.instagram.android:id/clips_video_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 4, "id": "com.instagram.android:id/like_button", "cls": "android.widget.ImageView", "desc": "Like"},
+    {"depth": 4, "id": "com.instagram.android:id/direct_share_button", "cls": "android.widget.ImageView", "desc": "Share"},
+    {"depth": 4, "id": "com.instagram.android:id/clips_author_username", "cls": "android.widget.TextView", "text": "example_user"}
+  ]
+}
