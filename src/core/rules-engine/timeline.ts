@@ -1,15 +1,14 @@
 // Compilação da timeline de bloqueio lida pelo Kotlin. PROJETO.md, seção 4.2,
-// e docs/timeline-snapshot.md. Um degrau só: qualquer tarefa atrasada bloqueia
-// todos os alvos do contrato que vale naquele instante. Evento "[foco]" da agenda
-// bloqueia os mesmos alvos durante o horário dele (regra em focus.ts). Sem
-// bloqueio, os apps do contrato continuam vigiados (camada de atrito, seção 3.6).
+// e docs/timeline-snapshot.md. Cada regra do contrato (rules.ts) diz se o app
+// bloqueia sempre ou só com dívida. Um degrau só: qualquer tarefa atrasada liga
+// todas as regras "com dívida". Evento "[foco]" da agenda conta como dívida
+// durante o horário dele (regra em focus.ts). TikTok e Kwai sem bloqueio
+// continuam vigiados (camada de atrito, seção 3.6).
 import { activeContract, effectiveHistory } from './contract';
 import { focusEventsAt, focusInstants, sameFocus, type FocusEvent } from './focus';
 import { isOverdue } from './overdue';
+import { ruleTargets } from './rules';
 import {
-  ALL_APP_TARGETS,
-  ALL_CONTENT_TARGETS,
-  APP_TARGET_PACKAGES,
   FRICTION_DELAY_MS,
   FRICTION_GRACE_MS,
   TIMELINE_SCHEMA_VERSION,
@@ -33,21 +32,11 @@ function entryAt(
 
   const focus = focusEventsAt(focusEvents, at);
   const contract = activeContract(contracts, at);
-  const blocking = contract !== null && (overdue.length > 0 || focus.length > 0);
-  const watchedPackages =
-    contract === null
-      ? []
-      : ALL_APP_TARGETS.filter((app) => contract.apps.includes(app)).map(
-          (app) => APP_TARGET_PACKAGES[app],
-        );
+  const targets = ruleTargets(contract?.rules ?? [], overdue.length > 0 || focus.length > 0);
 
   return {
     at,
-    watchedPackages,
-    blockedPackages: blocking ? [...watchedPackages] : [],
-    blockedContent: blocking
-      ? ALL_CONTENT_TARGETS.filter((item) => contract.content.includes(item))
-      : [],
+    ...targets,
     overdue,
     // Só com foco valendo: sem agenda, o snapshot fica idêntico ao de antes.
     ...(focus.length > 0 ? { focus } : {}),

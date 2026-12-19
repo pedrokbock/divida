@@ -3,10 +3,10 @@
 import { z } from 'zod';
 
 import {
-  ALL_APP_TARGETS,
-  ALL_CONTENT_TARGETS,
-  type AppTarget,
-  type ContentTarget,
+  legacyRules,
+  normalizeRules,
+  sameRules,
+  type AppRule,
   type Contract,
   type ContractChange,
 } from '@/core/rules-engine';
@@ -14,22 +14,17 @@ import type { contract } from '@/data/schema';
 
 export type ContractRow = typeof contract.$inferSelect;
 
-// Os literais repetem AppTarget/ContentTarget; o retorno de rowToContract confere o tipo.
+// Formato antigo (antes de 18/12/2026): alvos fixos.
 const appsSchema = z.array(z.enum(['tiktok', 'kwai']));
 const contentSchema = z.array(z.enum(['instagram_reels', 'youtube_shorts']));
 
-/** Remove repetidos e põe na ordem fixa das constantes, pra comparar e gravar sempre igual. */
-export function normalizeApps(apps: readonly AppTarget[]): AppTarget[] {
-  return ALL_APP_TARGETS.filter((a) => apps.includes(a));
-}
-
-export function normalizeContent(content: readonly ContentTarget[]): ContentTarget[] {
-  return ALL_CONTENT_TARGETS.filter((c) => content.includes(c));
-}
-
-export function normalizeChange(change: ContractChange): ContractChange {
-  return { apps: normalizeApps(change.apps), content: normalizeContent(change.content) };
-}
+const ruleSchema = z.object({
+  packageName: z.string().min(1),
+  label: z.string(),
+  scope: z.enum(['app', 'short_video']),
+  when: z.enum(['always', 'debt']),
+});
+export const rulesSchema = z.array(ruleSchema);
 
 function parseJson(text: string): unknown {
   try {
@@ -39,18 +34,32 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Regras gravadas, já conferidas e na ordem canônica; null se forem inválidas. */
+export function parseRules(value: unknown): AppRule[] | null {
+  const parsed = rulesSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const normalized = normalizeRules(parsed.data);
+  return normalized.ok ? normalized.value : null;
+}
+
 /**
- * Linha do banco para `Contract`. Devolve null se o JSON estiver corrompido ou com
- * alvo desconhecido: quem chama ignora a linha e registra (falha aberta, nada trava).
+ * Linha do banco para `Contract`. Linha do formato antigo vira regras "com dívida"
+ * (legacyRules). Devolve null se o JSON estiver corrompido ou inválido: quem chama
+ * ignora a linha e registra (falha aberta, nada trava).
  */
 export function rowToContract(row: ContractRow): Contract | null {
-  const apps = appsSchema.safeParse(parseJson(row.appsJson));
-  const content = contentSchema.safeParse(parseJson(row.contentJson));
-  if (!apps.success || !content.success) return null;
+  let rules: AppRule[] | null;
+  if (row.rulesJson !== null) {
+    rules = parseRules(parseJson(row.rulesJson));
+  } else {
+    const apps = appsSchema.safeParse(parseJson(row.appsJson));
+    const content = contentSchema.safeParse(parseJson(row.contentJson));
+    rules = apps.success && content.success ? legacyRules(apps.data, content.data) : null;
+  }
+  if (rules === null) return null;
   return {
     id: row.id,
-    apps: normalizeApps(apps.data),
-    content: normalizeContent(content.data),
+    rules,
     effectiveAt: row.effectiveAt,
     lockedUntil: row.lockedUntil,
     createdAt: row.createdAt,
@@ -58,10 +67,12 @@ export function rowToContract(row: ContractRow): Contract | null {
 }
 
 export function contractToRow(c: Contract): ContractRow {
+  const normalized = normalizeRules(c.rules);
   return {
     id: c.id,
-    appsJson: JSON.stringify(normalizeApps(c.apps)),
-    contentJson: JSON.stringify(normalizeContent(c.content)),
+    appsJson: '[]',
+    contentJson: '[]',
+    rulesJson: JSON.stringify(normalized.ok ? normalized.value : c.rules),
     effectiveAt: c.effectiveAt,
     lockedUntil: c.lockedUntil,
     createdAt: c.createdAt,
@@ -82,14 +93,12 @@ export function rowsToContracts(rows: readonly ContractRow[]): Contract[] {
   return out.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
-/** Os dois contratos têm exatamente os mesmos alvos? */
-export function sameTargets(a: ContractChange, b: ContractChange): boolean {
-  const na = normalizeChange(a);
-  const nb = normalizeChange(b);
-  return na.apps.join() === nb.apps.join() && na.content.join() === nb.content.join();
+/** As duas listas têm as mesmas regras (o nome do app não conta)? */
+export function sameChange(a: ContractChange, b: ContractChange): boolean {
+  return sameRules(a.rules, b.rules);
 }
 
-/** Contrato com algum alvo? */
-export function hasAnyTarget(c: ContractChange): boolean {
-  return c.apps.length > 0 || c.content.length > 0;
+/** Contrato com alguma regra? */
+export function hasAnyRule(c: ContractChange): boolean {
+  return c.rules.length > 0;
 }

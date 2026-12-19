@@ -12,21 +12,35 @@ import {
   type Contract,
   type GuardSignal,
   type OffInterval,
+  legacyRules,
+  type AppTarget,
+  type ContentTarget,
+  type ContractChange as LegacyChange,
 } from './index';
+
+type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
+/** Pedido de mudança no formato antigo, convertido em regras "com dívida". */
+const chg = (apps: AppTarget[], content: ContentTarget[]): LegacyChange => ({
+  rules: legacyRules(apps, content),
+});
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const t0 = Date.UTC(2026, 11, 17, 13, 0);
 
-function contract(overrides: Partial<Contract> = {}): Contract {
+function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
+  const {
+    apps = ['tiktok'] as AppTarget[],
+    content = ['instagram_reels'] as ContentTarget[],
+    ...rest
+  } = overrides;
   return {
     id: 'c1',
-    apps: ['tiktok'],
-    content: ['instagram_reels'],
+    rules: legacyRules(apps, content),
     effectiveAt: t0 - 24 * HOUR,
     lockedUntil: t0 + CONTRACT_LOCK_MS,
     createdAt: t0 - 24 * HOUR,
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -136,7 +150,7 @@ describe('reconstructOffIntervals', () => {
 describe('contractCoverageMs', () => {
   it('conta só o trecho com contrato ativo no escopo', () => {
     const contracts = [
-      contract({ apps: [], content: ['instagram_reels'] }),
+      contract(chg([], ['instagram_reels'])),
       contract({ id: 'c2', apps: ['tiktok'], effectiveAt: t0 + HOUR, createdAt: t0 + HOUR }),
     ];
     expect(contractCoverageMs(contracts, t0, t0 + 3 * HOUR, 'apps')).toBe(2 * HOUR);

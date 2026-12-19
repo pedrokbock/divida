@@ -6,6 +6,7 @@ import type {
   A11yCaptureInfo,
   A11yDiagnosticState,
   GuardHealthInfo,
+  InstalledApp,
   NativeGuardEvent,
   PackageUsage,
   PermissionKind,
@@ -59,6 +60,16 @@ export const guardNative = {
   getHealth: (): GuardHealthInfo => call((m) => m.getHealth(), NO_HEALTH),
   getScreenOnMs: (from: number, to: number): number | null =>
     call((m) => m.getScreenOnMs(from, to), null),
+  /** Apps da gaveta, por nome. Sem módulo ou com erro: lista vazia. */
+  listInstalledApps: async (): Promise<InstalledApp[]> => {
+    const mod = load();
+    if (!mod) return [];
+    try {
+      return await mod.listInstalledApps();
+    } catch {
+      return [];
+    }
+  },
   /** Tempo de tela por pacote em [fromMs, toMs). Falha ou sem permissão: lista vazia. */
   getUsageSummary: (fromMs: number, toMs: number, packages: string[]): PackageUsage[] =>
     call((m) => m.getUsageSummary(fromMs, toMs, packages), []),

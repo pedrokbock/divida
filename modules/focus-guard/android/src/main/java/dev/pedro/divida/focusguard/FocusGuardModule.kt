@@ -8,6 +8,7 @@ import dev.pedro.divida.focusguard.guard.ForegroundAppDetector
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.guard.GuardFiles
 import dev.pedro.divida.focusguard.guard.GuardPrefs
+import dev.pedro.divida.focusguard.guard.InstalledApps
 import dev.pedro.divida.focusguard.guard.Permissions
 import dev.pedro.divida.focusguard.health.GuardHealth
 import dev.pedro.divida.focusguard.health.HeartbeatStore
@@ -64,6 +65,17 @@ class FocusGuardModule : Module() {
 
     Function("getForegroundApp") {
       if (Permissions.hasUsageAccess(context)) ForegroundAppDetector.queryOnce(context) else null
+    }
+
+    // Apps da gaveta, pra tela Controle de uso. Assíncrono: carregar os ícones demora.
+    AsyncFunction("listInstalledApps") {
+      InstalledApps.list(context).map { app ->
+        mapOf(
+          "package" to app.packageName,
+          "label" to app.label,
+          "icon" to app.iconBase64,
+        )
+      }
     }
 
     // Tempo de tela por app no intervalo (relatório). Sem permissão: lista vazia.

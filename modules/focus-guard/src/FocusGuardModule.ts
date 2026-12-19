@@ -4,6 +4,7 @@ import type {
   A11yCaptureInfo,
   A11yDiagnosticState,
   DeviceInfo,
+  InstalledApp,
   GuardHealthInfo,
   NativeGuardEvent,
   PackageUsage,
@@ -27,6 +28,9 @@ declare class FocusGuardModule extends NativeModule<{}> {
 
   /** Pacote do app em primeiro plano agora (UsageStats), ou null sem permissão. */
   getForegroundApp(): string | null;
+
+  /** Apps da gaveta (sem o próprio Dívida e sem a tela inicial), por nome. */
+  listInstalledApps(): Promise<InstalledApp[]>;
 
   /**
    * Tempo de tela de cada pacote pedido em [fromMs, toMs). Uma entrada por pacote

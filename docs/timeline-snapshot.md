@@ -44,9 +44,10 @@ Assim o Kotlin vê sempre o snapshot antigo inteiro ou o novo inteiro, nunca um 
 ```
 
 - `entries` vem ordenado por `at` crescente. Cada entrada vale de `at` até a próxima.
-- `watchedPackages`: apps do contrato que vale no intervalo, com ou sem dívida. Sem dívida, abrir um deles mostra a tela de atrito (PROJETO.md, seção 3.6). Reels e Shorts não passam por atrito.
-- `blockedPackages`: apps bloqueados inteiros (TikTok, Kwai). Com dívida, é igual a `watchedPackages`; o bloqueio tem prioridade sobre o atrito.
-- `blockedContent`: `instagram_reels` e `youtube_shorts`, aplicados pelo serviço de Accessibility.
+- As três listas abaixo saem das regras por app do contrato (`ruleTargets` em `src/core/rules-engine/rules.ts`): regra "sempre" entra em todo intervalo com contrato; regra "com dívida" só nos intervalos com tarefa atrasada ou evento de foco. Pacotes em ordem alfabética.
+- `watchedPackages`: TikTok e Kwai, quando estão no contrato como app inteiro, com ou sem dívida. Sem bloqueio, abrir um deles mostra a tela de atrito (PROJETO.md, seção 3.6). Reels e Shorts não passam por atrito.
+- `blockedPackages`: apps bloqueados inteiros naquele intervalo (qualquer app escolhido, inclusive o Instagram inteiro). O bloqueio tem prioridade sobre o atrito.
+- `blockedContent`: `instagram_reels` e `youtube_shorts` (regras "só vídeo curto"), aplicados pelo serviço de Accessibility.
 - `overdue`: títulos das tarefas atrasadas, mostrados na tela de bloqueio.
 - `friction`: parâmetros da tela de atrito. `delayMs` é o respiro antes de liberar o botão "Seguir"; `graceMs` é quanto tempo o mesmo app abre sem atrito depois de seguir. Valores em `FRICTION_DELAY_MS` e `FRICTION_GRACE_MS` (`src/core/rules-engine/types.ts`).
 

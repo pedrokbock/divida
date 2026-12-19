@@ -9,21 +9,18 @@
 // - repetir o contrato atual com um afrouxamento agendado só cancela o agendamento.
 // Por causa dessa regra, entre os contratos não cancelados o effectiveAt cresce
 // junto com o createdAt, e "o mais recente com effectiveAt <= agora" continua valendo.
+import { loosensRules, normalizeRules, sameRules } from './rules';
 import {
-  ALL_APP_TARGETS,
-  ALL_CONTENT_TARGETS,
   CONTRACT_LOCK_MS,
   CONTRACT_LOOSEN_WAIT_MS,
-  type AppTarget,
-  type ContentTarget,
+  type AppRule,
   type Contract,
   type Result,
 } from './types';
 
-/** Pedido de mudança de alvos. */
+/** Pedido de mudança das regras por app. */
 export interface ContractChange {
-  apps: AppTarget[];
-  content: ContentTarget[];
+  rules: AppRule[];
 }
 
 /** Ordem de criação: createdAt e, no empate, a posição na lista. */
@@ -79,33 +76,16 @@ export function pendingContract(contracts: readonly Contract[], now: number): Co
   return best;
 }
 
-/** Tira repetidos, recusa alvo desconhecido e põe na ordem canônica. */
-function normalize<T extends string>(values: readonly T[], all: readonly T[]): T[] | null {
-  if (values.some((value) => !all.includes(value))) return null;
-  return all.filter((target) => values.includes(target));
-}
-
-function sameTargets(
-  a: { apps: AppTarget[]; content: ContentTarget[] },
-  b: ContractChange,
-): boolean {
-  return (
-    a.apps.length === b.apps.length &&
-    a.content.length === b.content.length &&
-    a.apps.every((app) => b.apps.includes(app)) &&
-    a.content.every((item) => b.content.includes(item))
-  );
-}
-
 /**
  * Decide como aplicar uma mudança de alvos:
  * - sem contrato ativo: vale na hora, trava 21 dias;
- * - só endurece (adiciona alvos, não remove): vale na hora e renova a trava de 21 dias;
- * - afrouxa (remove algum alvo): vale em max(lockedUntil, now + 24h); a trava do novo
- *   contrato conta 21 dias a partir do effectiveAt.
+ * - só endurece (adiciona app, troca "só vídeo curto" por "app inteiro" ou "com dívida"
+ *   por "sempre"): vale na hora e renova a trava de 21 dias;
+ * - afrouxa (o contrário de qualquer um desses, ver loosensRules): vale em
+ *   max(lockedUntil, now + 24h); a trava do novo contrato conta 21 dias a partir do effectiveAt.
  * - igual ao ativo: recusa, a não ser que exista um agendamento; aí o pedido só cancela
  *   o agendamento (vale na hora e mantém a trava do contrato ativo).
- * Contrato sem nenhum alvo é permitido (não bloqueia nada). Qualquer contrato novo
+ * Contrato sem nenhuma regra é permitido (não bloqueia nada). Qualquer contrato novo
  * substitui o que estiver agendado. Devolve o contrato novo (id fornecido por quem chama).
  */
 export function planContractChange(
@@ -114,16 +94,13 @@ export function planContractChange(
   id: string,
   now: number,
 ): Result<Contract> {
-  const apps = normalize(change.apps, ALL_APP_TARGETS);
-  const content = normalize(change.content, ALL_CONTENT_TARGETS);
-  if (apps === null || content === null) {
-    return { ok: false, error: 'O contrato tem um alvo desconhecido.' };
-  }
-  const target: ContractChange = { apps, content };
+  const normalized = normalizeRules(change.rules);
+  if (!normalized.ok) return normalized;
+  const rules = normalized.value;
 
   const make = (effectiveAt: number, lockedUntil: number): Result<Contract> => ({
     ok: true,
-    value: { id, apps, content, effectiveAt, lockedUntil, createdAt: now },
+    value: { id, rules, effectiveAt, lockedUntil, createdAt: now },
   });
 
   const active = activeContract(contracts, now);
@@ -131,12 +108,9 @@ export function planContractChange(
     return make(now, now + CONTRACT_LOCK_MS);
   }
 
-  const removesSomething =
-    active.apps.some((app) => !apps.includes(app)) ||
-    active.content.some((item) => !content.includes(item));
   const pending = pendingContract(contracts, now);
 
-  if (sameTargets(active, target)) {
+  if (sameRules(active.rules, rules)) {
     if (pending === null) {
       return { ok: false, error: 'O contrato já está assim. Nada mudou.' };
     }
@@ -144,12 +118,12 @@ export function planContractChange(
     return make(now, active.lockedUntil);
   }
 
-  if (!removesSomething) {
+  if (!loosensRules(active.rules, rules)) {
     // Endurecer vale na hora e renova a trava de 21 dias.
     return make(now, Math.max(active.lockedUntil, now + CONTRACT_LOCK_MS));
   }
 
-  if (pending !== null && sameTargets(pending, target)) {
+  if (pending !== null && sameRules(pending.rules, rules)) {
     return { ok: false, error: 'Esse afrouxamento já está agendado.' };
   }
   // Afrouxar: só depois da trava e com espera de 24h a partir do pedido.

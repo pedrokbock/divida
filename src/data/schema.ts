@@ -31,10 +31,12 @@ export const taskEvents = sqliteTable('task_events', {
 /** Histórico de contratos: vale o mais recente com effective_at <= agora (ver rules-engine). */
 export const contract = sqliteTable('contract', {
   id: text('id').primaryKey(),
-  /** JSON de AppTarget[] (ex.: ["tiktok","kwai"]). */
+  /** Formato antigo (antes de 18/12/2026): JSON de AppTarget[]. Contrato novo grava "[]". */
   appsJson: text('apps_json').notNull(),
-  /** JSON de ContentTarget[] (ex.: ["instagram_reels"]). */
+  /** Formato antigo: JSON de ContentTarget[]. Contrato novo grava "[]". */
   contentJson: text('content_json').notNull(),
+  /** JSON de AppRule[] (regras por app). Null nas linhas do formato antigo. */
+  rulesJson: text('rules_json'),
   effectiveAt: integer('effective_at').notNull(),
   lockedUntil: integer('locked_until').notNull(),
   createdAt: integer('created_at').notNull(),

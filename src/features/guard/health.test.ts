@@ -1,4 +1,4 @@
-import { CONTRACT_LOCK_MS, type Contract } from '@/core/rules-engine';
+import { CONTRACT_LOCK_MS, type Contract, legacyRules } from '@/core/rules-engine';
 
 const mockHour = 60 * 60 * 1000;
 const mockT0 = new Date(2026, 11, 17, 9, 0).getTime();
@@ -19,8 +19,7 @@ const mockEmit = jest.fn();
 
 const mockContract: Contract = {
   id: 'c1',
-  apps: ['tiktok'],
-  content: [],
+  rules: legacyRules(['tiktok'], []),
   effectiveAt: mockT0 - 24 * mockHour,
   lockedUntil: mockT0 + CONTRACT_LOCK_MS,
   createdAt: mockT0 - 24 * mockHour,

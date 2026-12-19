@@ -8,6 +8,7 @@
 //    nunca duas pro mesmo período).
 // 3. absenceTask: monta a tarefa já vencida "Explicar ausência do bloqueio".
 import { activeContract, effectiveHistory } from './contract';
+import { hasRuleScope } from './rules';
 import { ABSENCE_THRESHOLD_MS, type Contract, type Task } from './types';
 
 /** Evento do log de guarda, com o meta já convertido de JSON. */
@@ -125,7 +126,7 @@ export function reconstructOffIntervals(
 
 function hasScope(contract: Contract | null, scope: AbsenceScope): boolean {
   if (!contract) return false;
-  return scope === 'apps' ? contract.apps.length > 0 : contract.content.length > 0;
+  return hasRuleScope(contract.rules, scope === 'apps' ? 'app' : 'short_video');
 }
 
 /** Quanto de [from, end] teve contrato ativo com alvo no escopo. */
@@ -248,7 +249,7 @@ export function planAbsenceDebts(
  * Tarefa da dívida: com horário, já vencida (vence no fim do intervalo, ou 1 ms
  * antes de `now` se ele ainda está aberto). Segue as regras de qualquer tarefa
  * atrasada: bloqueia, não se apaga nem edita, sai concluindo ou arquivando com
- * justificativa (área da vergonha). Título e id vêm de quem chama.
+ * justificativa (Acertos). Título e id vêm de quem chama.
  */
 export function absenceTask(charge: AbsenceCharge, id: string, title: string, now: number): Task {
   return {

@@ -7,27 +7,40 @@ import {
   type Contract,
   type ContractChange,
   type Result,
+  legacyRules,
+  type AppTarget,
+  type ContentTarget,
+  type ContractChange as LegacyChange,
 } from './index';
 import { effectiveHistory } from './contract';
+
+type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
+/** Pedido de mudança no formato antigo, convertido em regras "com dívida". */
+const chg = (apps: AppTarget[], content: ContentTarget[]): LegacyChange => ({
+  rules: legacyRules(apps, content),
+});
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const t0 = Date.UTC(2026, 11, 17, 13, 0);
 
 const ALL: ContractChange = {
-  apps: ['tiktok', 'kwai'],
-  content: ['instagram_reels', 'youtube_shorts'],
+  rules: legacyRules(['tiktok', 'kwai'], ['instagram_reels', 'youtube_shorts']),
 };
 
-function contract(overrides: Partial<Contract> = {}): Contract {
+function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
+  const {
+    apps = ['tiktok'] as AppTarget[],
+    content = ['instagram_reels'] as ContentTarget[],
+    ...rest
+  } = overrides;
   return {
     id: 'c1',
-    apps: ['tiktok'],
-    content: ['instagram_reels'],
+    rules: legacyRules(apps, content),
     effectiveAt: t0,
     lockedUntil: t0 + CONTRACT_LOCK_MS,
     createdAt: t0,
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -126,31 +139,45 @@ describe('planContractChange: primeiro contrato', () => {
   });
 
   it('contrato com nada bloqueado é permitido', () => {
-    const c = value(planContractChange([], { apps: [], content: [] }, 'vazio', t0));
-    expect(c.apps).toEqual([]);
-    expect(c.content).toEqual([]);
+    const c = value(planContractChange([], chg([], []), 'vazio', t0));
+    expect(c.rules).toEqual([]);
   });
 
-  it('tira repetidos e põe os alvos na ordem canônica', () => {
+  it('põe as regras na ordem canônica (por pacote)', () => {
     const c = value(
       planContractChange(
         [],
-        { apps: ['kwai', 'tiktok', 'kwai'], content: ['youtube_shorts', 'instagram_reels'] },
+        chg(['kwai', 'tiktok'], ['youtube_shorts', 'instagram_reels']),
         'x',
         t0,
       ),
     );
-    expect(c.apps).toEqual(['tiktok', 'kwai']);
-    expect(c.content).toEqual(['instagram_reels', 'youtube_shorts']);
+    expect(c.rules.map((r) => r.packageName)).toEqual([
+      'com.google.android.youtube',
+      'com.instagram.android',
+      'com.kwai.video',
+      'com.zhiliaoapp.musically',
+    ]);
   });
 
-  it('recusa alvo desconhecido', () => {
-    const change = { apps: ['snapchat'], content: [] } as unknown as ContractChange;
-    expect(error(planContractChange([], change, 'x', t0))).toBe(
-      'O contrato tem um alvo desconhecido.',
+  it('recusa app repetido, app protegido e "só vídeo curto" em app sem detector', () => {
+    const rule = {
+      packageName: 'com.whatsapp',
+      label: 'WhatsApp',
+      scope: 'app',
+      when: 'debt',
+    } as const;
+    expect(error(planContractChange([], { rules: [rule, rule] }, 'x', t0))).toBe(
+      'WhatsApp aparece duas vezes.',
     );
-    const content = { apps: [], content: ['feed'] } as unknown as ContractChange;
-    expect(planContractChange([], content, 'x', t0).ok).toBe(false);
+    const settings = { ...rule, packageName: 'com.android.settings', label: 'Configurações' };
+    expect(error(planContractChange([], { rules: [settings] }, 'x', t0))).toBe(
+      'Configurações não pode ser bloqueado.',
+    );
+    const short = { ...rule, scope: 'short_video' } as const;
+    expect(error(planContractChange([], { rules: [short] }, 'x', t0))).toBe(
+      'WhatsApp só pode ser bloqueado inteiro.',
+    );
   });
 
   it('contrato só agendado (sem nenhum valendo) é tratado como sem contrato', () => {
@@ -166,12 +193,7 @@ describe('planContractChange: endurecer', () => {
   it('vale na hora e renova a trava de 21 dias', () => {
     const now = t0 + 5 * DAY;
     const c = value(
-      planContractChange(
-        [base],
-        { apps: ['tiktok', 'kwai'], content: ['instagram_reels'] },
-        'c2',
-        now,
-      ),
+      planContractChange([base], chg(['tiktok', 'kwai'], ['instagram_reels']), 'c2', now),
     );
     expect(c.effectiveAt).toBe(now);
     expect(c.lockedUntil).toBe(now + CONTRACT_LOCK_MS);
@@ -190,14 +212,13 @@ describe('planContractChange: endurecer', () => {
   });
 
   it('mudança idêntica ao contrato ativo é recusada', () => {
-    const same = { apps: ['tiktok'], content: ['instagram_reels'] } satisfies ContractChange;
+    const same = chg(['tiktok'], ['instagram_reels']) satisfies ContractChange;
     expect(error(planContractChange([base], same, 'c2', t0 + DAY))).toBe(
       'O contrato já está assim. Nada mudou.',
     );
     // Mesma coisa com repetidos e em outra ordem.
     const shuffled = {
-      apps: ['tiktok', 'tiktok'],
-      content: ['instagram_reels'],
+      rules: legacyRules(['tiktok', 'tiktok'], ['instagram_reels']),
     } satisfies ContractChange;
     expect(planContractChange([base], shuffled, 'c2', t0 + DAY).ok).toBe(false);
   });
@@ -209,7 +230,7 @@ describe('planContractChange: afrouxar', () => {
   it('durante a trava, vale só quando a trava acaba', () => {
     const now = t0 + 5 * DAY;
     const c = value(
-      planContractChange([base], { apps: ['tiktok'], content: ALL.content }, 'c2', now),
+      planContractChange([base], chg(['tiktok'], ['instagram_reels', 'youtube_shorts']), 'c2', now),
     );
     expect(c.effectiveAt).toBe(base.lockedUntil);
     expect(c.lockedUntil).toBe(base.lockedUntil + CONTRACT_LOCK_MS);
@@ -219,13 +240,13 @@ describe('planContractChange: afrouxar', () => {
 
   it('perto do fim da trava, a espera de 24h manda', () => {
     const now = base.lockedUntil - HOUR;
-    const c = value(planContractChange([base], { apps: [], content: [] }, 'c2', now));
+    const c = value(planContractChange([base], chg([], []), 'c2', now));
     expect(c.effectiveAt).toBe(now + CONTRACT_LOOSEN_WAIT_MS);
   });
 
   it('depois da trava, vale 24h depois do pedido', () => {
     const now = base.lockedUntil + 3 * DAY;
-    const c = value(planContractChange([base], { apps: ['kwai'], content: [] }, 'c2', now));
+    const c = value(planContractChange([base], chg(['kwai'], []), 'c2', now));
     expect(c.effectiveAt).toBe(now + 24 * HOUR);
     expect(c.lockedUntil).toBe(now + 24 * HOUR + 21 * DAY);
     expect(activeContract([base, c], now + 24 * HOUR - 1)?.id).toBe('c1');
@@ -236,21 +257,16 @@ describe('planContractChange: afrouxar', () => {
     const small = contract();
     const now = small.lockedUntil + DAY;
     const c = value(
-      planContractChange(
-        [small],
-        { apps: ['kwai'], content: ['instagram_reels', 'youtube_shorts'] },
-        'c2',
-        now,
-      ),
+      planContractChange([small], chg(['kwai'], ['instagram_reels', 'youtube_shorts']), 'c2', now),
     );
     expect(c.effectiveAt).toBe(now + CONTRACT_LOOSEN_WAIT_MS);
   });
 
   it('um novo pedido de afrouxar substitui o agendado e a espera recomeça', () => {
     const now = base.lockedUntil + DAY;
-    const first = value(planContractChange([base], { apps: ['tiktok'], content: [] }, 'c2', now));
+    const first = value(planContractChange([base], chg(['tiktok'], []), 'c2', now));
     const later = now + 10 * HOUR;
-    const second = value(planContractChange([base, first], { apps: [], content: [] }, 'c3', later));
+    const second = value(planContractChange([base, first], chg([], []), 'c3', later));
     expect(second.effectiveAt).toBe(later + CONTRACT_LOOSEN_WAIT_MS);
     const all = [base, first, second];
     expect(pendingContract(all, later)?.id).toBe('c3');
@@ -261,7 +277,7 @@ describe('planContractChange: afrouxar', () => {
 
   it('repetir o afrouxamento já agendado é recusado', () => {
     const now = base.lockedUntil + DAY;
-    const change: ContractChange = { apps: ['tiktok'], content: [] };
+    const change: ContractChange = chg(['tiktok'], []);
     const first = value(planContractChange([base], change, 'c2', now));
     expect(error(planContractChange([base, first], change, 'c3', now + HOUR))).toBe(
       'Esse afrouxamento já está agendado.',
@@ -271,12 +287,12 @@ describe('planContractChange: afrouxar', () => {
   it('endurecer com afrouxamento agendado vale na hora e cancela o agendamento', () => {
     const small = contract();
     const now = small.lockedUntil + DAY;
-    const loosen = value(planContractChange([small], { apps: [], content: [] }, 'c2', now));
+    const loosen = value(planContractChange([small], chg([], []), 'c2', now));
     const later = now + HOUR;
     const harden = value(
       planContractChange(
         [small, loosen],
-        { apps: ['tiktok', 'kwai'], content: ['instagram_reels'] },
+        chg(['tiktok', 'kwai'], ['instagram_reels']),
         'c3',
         later,
       ),
@@ -289,7 +305,7 @@ describe('planContractChange: afrouxar', () => {
 
   it('pedir o contrato atual com afrouxamento agendado só cancela o agendamento', () => {
     const now = base.lockedUntil + DAY;
-    const loosen = value(planContractChange([base], { apps: [], content: [] }, 'c2', now));
+    const loosen = value(planContractChange([base], chg([], []), 'c2', now));
     const later = now + HOUR;
     const cancel = value(planContractChange([base, loosen], ALL, 'c3', later));
     expect(cancel.effectiveAt).toBe(later);

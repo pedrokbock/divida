@@ -1,7 +1,7 @@
 // API pública do rules-engine. Quem está fora da pasta importa só daqui.
 // Assinaturas fixadas no início da fase 2. Implementações por assunto:
 // task.ts (tarefas), contract.ts (contrato de rigidez), timeline.ts (snapshot
-// lido pelo Kotlin), focus.ts (eventos "[foco]" da agenda), time.ts (horário local com fuso explícito).
+// lido pelo Kotlin), rules.ts (regras por app do contrato), focus.ts (eventos "[foco]" da agenda), time.ts (horário local com fuso explícito).
 export * from './types';
 export { isOverdue } from './overdue';
 export {
@@ -18,6 +18,20 @@ export {
 export { activeContract, pendingContract, planContractChange } from './contract';
 export type { ContractChange } from './contract';
 export { compileTimeline } from './timeline';
+export {
+  KNOWN_APP_LABELS,
+  PROTECTED_PACKAGES,
+  defaultRules,
+  hasRuleScope,
+  isProtectedPackage,
+  legacyRules,
+  loosensRules,
+  normalizeRules,
+  ruleTargets,
+  sameRules,
+  shortVideoTarget,
+} from './rules';
+export type { RuleTargets } from './rules';
 export {
   ABSENCE_CAUSE_SCOPE,
   absenceTask,

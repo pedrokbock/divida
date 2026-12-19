@@ -117,6 +117,7 @@ export function focusStatus(
   }
 
   const contract = activeContract(contracts, now);
-  const blocking = contract !== null && (contract.apps.length > 0 || contract.content.length > 0);
+  // Foco liga as regras "com dívida"; sem nenhuma, o foco não muda nada.
+  const blocking = contract !== null && contract.rules.some((rule) => rule.when === 'debt');
   return { active, blocking, until };
 }

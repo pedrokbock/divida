@@ -12,7 +12,17 @@ import {
   type FocusEvent,
   type Task,
   type TimelineEntry,
+  legacyRules,
+  type AppTarget,
+  type ContentTarget,
+  type ContractChange as LegacyChange,
 } from './index';
+
+type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
+/** Pedido de mudança no formato antigo, convertido em regras "com dívida". */
+const chg = (apps: AppTarget[], content: ContentTarget[]): LegacyChange => ({
+  rules: legacyRules(apps, content),
+});
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -42,15 +52,19 @@ function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task {
   };
 }
 
-function contract(overrides: Partial<Contract> = {}): Contract {
+function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
+  const {
+    apps = ['tiktok', 'kwai'] as AppTarget[],
+    content = ['instagram_reels', 'youtube_shorts'] as ContentTarget[],
+    ...rest
+  } = overrides;
   return {
     id: 'c1',
-    apps: ['tiktok', 'kwai'],
-    content: ['instagram_reels', 'youtube_shorts'],
+    rules: legacyRules(apps, content),
     effectiveAt: now - DAY,
     lockedUntil: now - DAY + CONTRACT_LOCK_MS,
     createdAt: now - DAY,
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -61,7 +75,7 @@ const tref = (t: Task) => ({ id: t.id, title: t.title, dueAt: t.dueAt });
 const free = (
   at: number,
   focus: FocusEvent[] = [],
-  watchedPackages: string[] = [TIKTOK, KWAI],
+  watchedPackages: string[] = [KWAI, TIKTOK],
 ): TimelineEntry => ({
   at,
   watchedPackages,
@@ -77,8 +91,8 @@ const blocked = (
   overdue: TimelineEntry['overdue'] = [],
 ): TimelineEntry => ({
   at,
-  watchedPackages: [TIKTOK, KWAI],
-  blockedPackages: [TIKTOK, KWAI],
+  watchedPackages: [KWAI, TIKTOK],
+  blockedPackages: [KWAI, TIKTOK],
   blockedContent: ['instagram_reels', 'youtube_shorts'],
   overdue,
   ...(focus.length > 0 ? { focus: focus.map(fref) } : {}),
@@ -197,7 +211,7 @@ describe('focusStatus', () => {
 
   it('contrato sem alvo não bloqueia', () => {
     const a = event('a', now - HOUR, now + HOUR);
-    const empty = contract({ apps: [], content: [] });
+    const empty = contract(chg([], []));
     expect(focusStatus([a], [empty], now).blocking).toBe(false);
   });
 
@@ -339,7 +353,7 @@ describe('compileTimeline: eventos de foco', () => {
 
   it('contrato sem alvo: não bloqueia', () => {
     const a = event('a', now - HOUR, now + HOUR);
-    const empty = contract({ apps: [], content: [] });
+    const empty = contract(chg([], []));
     expect(compileTimeline([], [empty], now, 1, [a]).entries).toEqual([
       free(now, [a], []),
       free(a.end, [], []),
@@ -348,7 +362,7 @@ describe('compileTimeline: eventos de foco', () => {
 
   it('bloqueia só os alvos do contrato', () => {
     const a = event('a', now - HOUR, now + HOUR);
-    const c = contract({ apps: ['tiktok'], content: ['instagram_reels'] });
+    const c = contract(chg(['tiktok'], ['instagram_reels']));
     expect(compileTimeline([], [c], now, 1, [a]).entries).toEqual([
       {
         at: now,
@@ -471,9 +485,7 @@ describe('compileTimeline: propriedades com eventos e tarefas aleatórios', () =
       const overdue = tasks.filter((t) => isOverdue(t, at));
       const active = activeContract(contracts, at);
       const shouldBlock =
-        active !== null &&
-        active.apps.length + active.content.length > 0 &&
-        (focus.length > 0 || overdue.length > 0);
+        active !== null && active.rules.length > 0 && (focus.length > 0 || overdue.length > 0);
 
       expect(entry.blockedPackages.length + entry.blockedContent.length > 0).toBe(shouldBlock);
       expect((entry.focus ?? []).map((f) => f.id)).toEqual(focus.map((f) => f.id));

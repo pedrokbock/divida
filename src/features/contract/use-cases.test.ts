@@ -3,12 +3,22 @@ import {
   type Contract,
   type ContractChange,
   type Result,
+  legacyRules,
+  type AppTarget,
+  type ContentTarget,
+  type ContractChange as LegacyChange,
 } from '@/core/rules-engine';
 import { refreshGuardSnapshot } from '@/features/tasks';
 import { now } from '@/lib/clock';
 
 import { contractToRow, type ContractRow } from './mapping';
 import { applyContractChange, loadContracts, previewContractChange } from './use-cases';
+
+type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
+/** Pedido de mudança no formato antigo, convertido em regras "com dívida". */
+const chg = (apps: AppTarget[], content: ContentTarget[]): LegacyChange => ({
+  rules: legacyRules(apps, content),
+});
 
 // jest.mock abaixo é içado pro topo pelo babel-jest, antes desses imports.
 
@@ -50,15 +60,21 @@ const clock = now as jest.MockedFunction<typeof now>;
 const NOW = 1_000_000;
 const DAY = 24 * 60 * 60 * 1000;
 
-const contract = (patch: Partial<Contract>): Contract => ({
-  id: 'c',
-  apps: ['tiktok', 'kwai'],
-  content: ['instagram_reels', 'youtube_shorts'],
-  effectiveAt: NOW - DAY,
-  lockedUntil: NOW + 20 * DAY,
-  createdAt: NOW - DAY,
-  ...patch,
-});
+const contract = (patch: Partial<Contract> & LegacyTargets): Contract => {
+  const {
+    apps = ['tiktok', 'kwai'] as AppTarget[],
+    content = ['instagram_reels', 'youtube_shorts'] as ContentTarget[],
+    ...rest
+  } = patch;
+  return {
+    id: 'c',
+    rules: legacyRules(apps, content),
+    effectiveAt: NOW - DAY,
+    lockedUntil: NOW + 20 * DAY,
+    createdAt: NOW - DAY,
+    ...rest,
+  };
+};
 
 const ok = (c: Contract): Result<Contract> => ({ ok: true, value: c });
 
@@ -76,7 +92,7 @@ describe('loadContracts', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     mockDb.rows = [
       contractToRow(contract({ id: 'b', createdAt: 20 })),
-      { ...contractToRow(contract({ id: 'ruim' })), contentJson: 'lixo' },
+      { ...contractToRow(contract({ id: 'ruim' })), rulesJson: 'lixo' },
       contractToRow(contract({ id: 'a', createdAt: 10 })),
     ];
     const list = await loadContracts();
@@ -94,28 +110,23 @@ describe('previewContractChange', () => {
     const planned = contract({ id: 'preview', apps: ['tiktok'], effectiveAt: NOW + DAY });
     plan.mockReturnValue(ok(planned));
 
-    const change: ContractChange = { apps: ['tiktok'], content: [] };
+    const change: ContractChange = chg(['tiktok'], []);
     const res = await previewContractChange(change);
 
     expect(res).toEqual(ok(planned));
-    expect(plan).toHaveBeenCalledWith(
-      [vigente, agendado],
-      { apps: ['tiktok'], content: [] },
-      'preview',
-      NOW,
-    );
+    expect(plan).toHaveBeenCalledWith([vigente, agendado], chg(['tiktok'], []), 'preview', NOW);
     expect(mockDb.inserts).toHaveLength(0);
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it('normaliza os alvos antes de pedir a decisão', async () => {
     plan.mockReturnValue(ok(contract({})));
-    await previewContractChange({ apps: ['kwai', 'tiktok', 'kwai'], content: [] });
-    expect(plan.mock.calls[0][1]).toEqual({ apps: ['tiktok', 'kwai'], content: [] });
+    await previewContractChange(chg(['kwai', 'tiktok', 'kwai'], []));
+    expect(plan.mock.calls[0][1]).toEqual(chg(['tiktok', 'kwai'], []));
   });
 
   it('recusa assinar contrato sem nenhum alvo', async () => {
-    const res = await previewContractChange({ apps: [], content: [] });
+    const res = await previewContractChange(chg([], []));
     expect(res.ok).toBe(false);
     expect(plan).not.toHaveBeenCalled();
   });
@@ -126,7 +137,7 @@ describe('applyContractChange', () => {
     const planned = contract({ id: 'novo-id', effectiveAt: NOW, lockedUntil: NOW + 21 * DAY });
     plan.mockReturnValue(ok(planned));
 
-    const res = await applyContractChange({ apps: ['tiktok', 'kwai'], content: [] });
+    const res = await applyContractChange(chg(['tiktok', 'kwai'], []));
 
     expect(res).toEqual(ok(planned));
     expect(plan.mock.calls[0][2]).toBe('novo-id');
@@ -136,7 +147,7 @@ describe('applyContractChange', () => {
 
   it('quando a regra recusa, não grava nem recompila', async () => {
     plan.mockReturnValue({ ok: false, error: 'Não pode.' });
-    const res = await applyContractChange({ apps: ['tiktok'], content: [] });
+    const res = await applyContractChange(chg(['tiktok'], []));
     expect(res).toEqual({ ok: false, error: 'Não pode.' });
     expect(mockDb.inserts).toHaveLength(0);
     expect(refresh).not.toHaveBeenCalled();
@@ -146,7 +157,7 @@ describe('applyContractChange', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     plan.mockReturnValue(ok(contract({ id: 'novo-id' })));
     mockDb.failInsert = true;
-    const res = await applyContractChange({ apps: ['tiktok'], content: [] });
+    const res = await applyContractChange(chg(['tiktok'], []));
     expect(res.ok).toBe(false);
     expect(refresh).not.toHaveBeenCalled();
     warn.mockRestore();
@@ -157,7 +168,7 @@ describe('applyContractChange', () => {
     const planned = contract({ id: 'novo-id' });
     plan.mockReturnValue(ok(planned));
     refresh.mockRejectedValue(new Error('sem disco'));
-    const res = await applyContractChange({ apps: ['tiktok'], content: [] });
+    const res = await applyContractChange(chg(['tiktok'], []));
     expect(res).toEqual(ok(planned));
     expect(mockDb.inserts).toHaveLength(1);
     warn.mockRestore();
@@ -166,16 +177,16 @@ describe('applyContractChange', () => {
   it('pedidos seguidos rodam em fila, um depois do outro', async () => {
     const order: string[] = [];
     plan.mockImplementation((_h, change) => {
-      order.push(`plan:${change.apps.join()}`);
-      return ok(contract({ apps: change.apps }));
+      order.push(`plan:${change.rules.map((r) => r.label).join()}`);
+      return ok(contract({ rules: change.rules }));
     });
     refresh.mockImplementation(async () => {
       order.push('refresh');
     });
     await Promise.all([
-      applyContractChange({ apps: ['tiktok'], content: [] }),
-      applyContractChange({ apps: ['kwai'], content: [] }),
+      applyContractChange(chg(['tiktok'], [])),
+      applyContractChange(chg(['kwai'], [])),
     ]);
-    expect(order).toEqual(['plan:tiktok', 'refresh', 'plan:kwai', 'refresh']);
+    expect(order).toEqual(['plan:TikTok', 'refresh', 'plan:Kwai', 'refresh']);
   });
 });

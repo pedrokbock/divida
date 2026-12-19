@@ -91,7 +91,7 @@ export type TaskEventType = 'created' | 'edited' | 'rescheduled' | 'done' | 'arc
 
 // ---------- Contrato e alvos de bloqueio ----------
 
-/** Apps bloqueados inteiros (só têm vídeo curto). */
+/** Apps conhecidos que só têm vídeo curto (bloqueio de app inteiro). */
 export type AppTarget = 'tiktok' | 'kwai';
 /** Conteúdo bloqueado dentro de um app, via Accessibility. */
 export type ContentTarget = 'instagram_reels' | 'youtube_shorts';
@@ -104,6 +104,27 @@ export const APP_TARGET_PACKAGES: Record<AppTarget, string> = {
 export const ALL_APP_TARGETS: readonly AppTarget[] = ['tiktok', 'kwai'];
 export const ALL_CONTENT_TARGETS: readonly ContentTarget[] = ['instagram_reels', 'youtube_shorts'];
 
+/** Pacote de cada conteúdo de vídeo curto que o Accessibility sabe barrar. */
+export const CONTENT_TARGET_PACKAGES: Record<ContentTarget, string> = {
+  instagram_reels: 'com.instagram.android',
+  youtube_shorts: 'com.google.android.youtube',
+};
+
+/** O que bloquear no app: ele inteiro ou só a parte de vídeo curto (Reels, Shorts). */
+export type BlockScope = 'app' | 'short_video';
+/** Quando bloquear: o tempo todo (com contrato) ou só com dívida (tarefa atrasada ou foco). */
+export type BlockWhen = 'always' | 'debt';
+
+/** Regra de um app no contrato (tela Controle de uso). */
+export interface AppRule {
+  /** Pacote Android, ex.: com.instagram.android. */
+  packageName: string;
+  /** Nome pra mostrar na tela. Não entra na comparação de rigidez. */
+  label: string;
+  scope: BlockScope;
+  when: BlockWhen;
+}
+
 /**
  * Um contrato é uma versão das regras. O histórico fica no banco; vale o mais
  * recente com `effectiveAt <= agora`. Endurecer cria um contrato que vale na hora
@@ -111,8 +132,8 @@ export const ALL_CONTENT_TARGETS: readonly ContentTarget[] = ['instagram_reels',
  */
 export interface Contract {
   id: string;
-  apps: AppTarget[];
-  content: ContentTarget[];
+  /** Uma regra por app, na ordem canônica (ver normalizeRules). */
+  rules: AppRule[];
   /** A partir de quando este contrato vale. */
   effectiveAt: number;
   /** Até quando não pode ser afrouxado. */

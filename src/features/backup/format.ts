@@ -10,6 +10,8 @@
 import {
   ALL_APP_TARGETS,
   ALL_CONTENT_TARGETS,
+  legacyRules,
+  type AppRule,
   type AppTarget,
   type ContentTarget,
   type Contract,
@@ -19,8 +21,11 @@ import {
   type TaskStatus,
 } from '@/core/rules-engine';
 
+import { parseRules } from '@/features/contract/mapping';
+
 export const BACKUP_APP_ID = 'divida';
-export const BACKUP_FORMAT_VERSION = 1;
+/** 2: contratos com `rules` (regras por app, 18/12/2026). O 1, com `apps` e `content`, ainda importa. */
+export const BACKUP_FORMAT_VERSION = 2;
 
 /**
  * Chaves de settings que são do aparelho, não do usuário: não saem no backup e,
@@ -299,6 +304,19 @@ class FieldReader {
     return v as T;
   }
 
+  /** Campo presente no objeto? */
+  has(field: string): boolean {
+    return field in this.obj;
+  }
+
+  /** Regras por app do contrato (formato de 18/12/2026 em diante). */
+  rules(field: string): AppRule[] | undefined {
+    if (!(field in this.obj)) return this.fail(field, 'está faltando');
+    const rules = parseRules(this.obj[field]);
+    if (rules === null) return this.fail(field, 'tem regra inválida, repetida ou de app protegido');
+    return rules;
+  }
+
   /** Lista de valores conhecidos, sem repetidos. */
   listOf<T extends string>(field: string, options: readonly T[]): T[] | undefined {
     const v = this.obj[field];
@@ -436,8 +454,10 @@ function readTaskEvent(r: FieldReader, out: Collector, where: string): BackupTas
   return event;
 }
 
+// Backup antigo traz `apps` e `content`; o novo traz `rules`.
 const CONTRACT_FIELDS = [
   'id',
+  'rules',
   'apps',
   'content',
   'effectiveAt',
@@ -447,10 +467,17 @@ const CONTRACT_FIELDS = [
 
 function readContract(r: FieldReader, out: Collector, where: string): BackupContract | undefined {
   r.onlyKnown(CONTRACT_FIELDS);
+  let rules: AppRule[] | undefined;
+  if (r.has('rules') || !(r.has('apps') || r.has('content'))) {
+    rules = r.rules('rules');
+  } else {
+    const apps = r.listOf<AppTarget>('apps', ALL_APP_TARGETS);
+    const content = r.listOf<ContentTarget>('content', ALL_CONTENT_TARGETS);
+    rules = apps && content ? legacyRules(apps, content) : undefined;
+  }
   const c = {
     id: r.string('id'),
-    apps: r.listOf<AppTarget>('apps', ALL_APP_TARGETS),
-    content: r.listOf<ContentTarget>('content', ALL_CONTENT_TARGETS),
+    rules,
     effectiveAt: r.timestamp('effectiveAt'),
     lockedUntil: r.timestamp('lockedUntil'),
     createdAt: r.timestamp('createdAt'),

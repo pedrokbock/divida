@@ -1,13 +1,36 @@
-// Textos da tela do contrato. Funções puras (datas no fuso do aparelho).
+// Textos da tela Controle de uso (contrato). Funções puras (datas no fuso do aparelho).
 import { format } from 'date-fns';
 
-import type { AppTarget, ContentTarget, Contract } from '@/core/rules-engine';
+import {
+  shortVideoTarget,
+  type AppRule,
+  type BlockScope,
+  type BlockWhen,
+  type Contract,
+} from '@/core/rules-engine';
 
-export const TARGET_LABELS: Record<AppTarget | ContentTarget, string> = {
-  tiktok: 'TikTok (app inteiro)',
-  kwai: 'Kwai (app inteiro)',
-  instagram_reels: 'Reels do Instagram',
-  youtube_shorts: 'Shorts do YouTube',
+/** "Reels" ou "Shorts", conforme o app; null se o app não tem bloqueio só de vídeo curto. */
+export function shortVideoName(packageName: string): string | null {
+  const target = shortVideoTarget(packageName);
+  if (target === 'instagram_reels') return 'Reels';
+  if (target === 'youtube_shorts') return 'Shorts';
+  return null;
+}
+
+export function scopeLabel(rule: Pick<AppRule, 'packageName' | 'scope'>): string {
+  return rule.scope === 'app'
+    ? 'app inteiro'
+    : `só ${shortVideoName(rule.packageName) ?? 'vídeo curto'}`;
+}
+
+export const WHEN_LABELS: Record<BlockWhen, string> = {
+  always: 'sempre',
+  debt: 'com dívida',
+};
+
+export const SCOPE_OPTIONS_LABEL: Record<BlockScope, string> = {
+  app: 'App inteiro',
+  short_video: 'Só vídeo curto',
 };
 
 /** dd/mm */
@@ -20,9 +43,18 @@ export function formatDayTime(at: number): string {
   return format(at, "dd/MM 'às' HH:mm");
 }
 
-export function describeTargets(c: Pick<Contract, 'apps' | 'content'>): string {
-  const labels = [...c.apps, ...c.content].map((t) => TARGET_LABELS[t]);
-  return labels.length > 0 ? labels.join(', ') : 'nenhum alvo';
+/** "Instagram: só Reels, com dívida" */
+export function describeRule(rule: AppRule): string {
+  return `${rule.label}: ${scopeLabel(rule)}, ${WHEN_LABELS[rule.when]}`;
+}
+
+/** Uma regra por linha, por nome do app. */
+export function describeRules(c: Pick<Contract, 'rules'>): string {
+  if (c.rules.length === 0) return 'Nenhum app';
+  return [...c.rules]
+    .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+    .map(describeRule)
+    .join('\n');
 }
 
 /**
@@ -38,11 +70,13 @@ export function describePlannedChange(
   if (planned.effectiveAt <= now) {
     parts.push(
       opts.hasActive
-        ? `Endurecer vale agora e renova a trava até ${formatDay(planned.lockedUntil)}.`
+        ? `A mudança só endurece, então vale agora e renova a trava até ${formatDay(planned.lockedUntil)}.`
         : `O contrato vale agora e fica travado até ${formatDay(planned.lockedUntil)}.`,
     );
   } else {
-    parts.push(`Afrouxar só vale em ${formatDayTime(planned.effectiveAt)}.`);
+    parts.push(
+      `A mudança afrouxa o contrato, então só vale em ${formatDayTime(planned.effectiveAt)}. Até lá, continua o que está valendo.`,
+    );
   }
   if (opts.scheduled) {
     parts.push(

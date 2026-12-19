@@ -24,6 +24,14 @@ export type PermissionKind =
   'usageAccess' | 'overlay' | 'batteryOptimization' | 'notifications' | 'accessibility';
 
 /** Tempo de tela de um app num intervalo (UsageStatsManager.queryEvents). */
+/** App da gaveta do celular (tela Controle de uso). */
+export type InstalledApp = {
+  package: string;
+  label: string;
+  /** PNG 96x96 em base64, ou null se o ícone não carregou. */
+  icon: string | null;
+};
+
 export type PackageUsage = {
   package: string;
   /** Tempo na frente, em ms. */

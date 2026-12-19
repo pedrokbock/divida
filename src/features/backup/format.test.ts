@@ -11,6 +11,7 @@ import {
   type BackupData,
   type BackupFile,
 } from './format';
+import { legacyRules } from '@/core/rules-engine';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -75,8 +76,7 @@ function sampleData(): BackupData {
     contracts: [
       {
         id: 'c1',
-        apps: ['tiktok', 'kwai'],
-        content: ['instagram_reels'],
+        rules: legacyRules(['tiktok', 'kwai'], ['instagram_reels']),
         effectiveAt: T0 - 5 * DAY,
         lockedUntil: T0 + 16 * DAY,
         createdAt: T0 - 5 * DAY,
@@ -405,35 +405,64 @@ describe('validateBackup: eventos de tarefa', () => {
   });
 });
 
+/** Contrato do backup antigo (formato 1): alvos fixos em vez de regras. */
+function legacyRaw(): Record<string, any> {
+  const r = raw();
+  r.formatVersion = 1;
+  delete r.contracts[0].rules;
+  r.contracts[0].apps = ['tiktok', 'kwai'];
+  r.contracts[0].content = ['instagram_reels'];
+  return r;
+}
+
 describe('validateBackup: contratos', () => {
-  it('recusa alvo desconhecido', () => {
-    const r = raw();
+  it('aceita o formato 1 e converte os alvos em regras "com dívida"', () => {
+    const result = validateBackup(legacyRaw());
+    if (!result.ok) throw new Error(result.errors.join('; '));
+    const rules = result.value.contracts[0].rules;
+    expect(rules.map((r) => [r.packageName, r.scope, r.when])).toEqual([
+      ['com.instagram.android', 'short_video', 'debt'],
+      ['com.kwai.video', 'app', 'debt'],
+      ['com.zhiliaoapp.musically', 'app', 'debt'],
+    ]);
+  });
+
+  it('formato 1: recusa alvo desconhecido', () => {
+    const r = legacyRaw();
     r.contracts[0].apps = ['tiktok', 'instagram'];
     expectError(r, 'Contrato 1: campo "apps" tem valor inválido "instagram"');
   });
 
-  it('recusa conteúdo desconhecido', () => {
-    const r = raw();
-    r.contracts[0].content = ['youtube'];
-    expectError(r, 'Contrato 1: campo "content" tem valor inválido "youtube"');
-  });
-
-  it('recusa alvo repetido', () => {
-    const r = raw();
+  it('formato 1: recusa alvo repetido', () => {
+    const r = legacyRaw();
     r.contracts[0].apps = ['tiktok', 'tiktok'];
     expectError(r, 'campo "apps" tem valor repetido "tiktok"');
   });
 
-  it('recusa alvos em texto JSON (formato do banco, não do backup)', () => {
+  it('recusa regra inválida', () => {
     const r = raw();
-    r.contracts[0].apps = '["tiktok"]';
-    expectError(r, 'campo "apps" deveria ser lista, veio texto');
+    r.contracts[0].rules[0].scope = 'feed';
+    expectError(r, 'Contrato 1: campo "rules" tem regra inválida');
   });
 
-  it('aceita contrato sem alvos (afrouxado até zero)', () => {
+  it('recusa app protegido e app repetido', () => {
     const r = raw();
-    r.contracts[0].apps = [];
-    r.contracts[0].content = [];
+    r.contracts[0].rules[0].packageName = 'com.android.settings';
+    expectError(r, 'campo "rules" tem regra inválida, repetida ou de app protegido');
+    const dup = raw();
+    dup.contracts[0].rules.push({ ...dup.contracts[0].rules[0] });
+    expectError(dup, 'campo "rules" tem regra inválida, repetida ou de app protegido');
+  });
+
+  it('recusa contrato sem regras nem alvos', () => {
+    const r = raw();
+    delete r.contracts[0].rules;
+    expectError(r, 'Contrato 1: campo "rules" está faltando');
+  });
+
+  it('aceita contrato sem regras (afrouxado até zero)', () => {
+    const r = raw();
+    r.contracts[0].rules = [];
     expect(validateBackup(r).ok).toBe(true);
   });
 
@@ -453,8 +482,7 @@ describe('validateBackup: contratos', () => {
     const r = raw();
     r.contracts.push({
       id: 'c2',
-      apps: ['tiktok'],
-      content: [],
+      rules: legacyRules(['tiktok'], []),
       effectiveAt: T0 + 17 * DAY,
       lockedUntil: T0 + 38 * DAY,
       createdAt: T0,
@@ -520,7 +548,7 @@ describe('validateBackup: mensagens', () => {
   it('junta vários erros de uma vez', () => {
     const r = raw();
     r.tasks[0].kind = 'x';
-    r.contracts[0].apps = ['y'];
+    r.contracts[0].rules = 'y';
     expect(errorsOf(r).length).toBeGreaterThanOrEqual(2);
   });
 

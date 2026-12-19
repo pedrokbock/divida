@@ -1,70 +1,102 @@
-import type { Contract } from '@/core/rules-engine';
+import { legacyRules, type AppRule, type Contract } from '@/core/rules-engine';
 
 import {
   contractToRow,
-  normalizeChange,
+  hasAnyRule,
   rowToContract,
   rowsToContracts,
-  sameTargets,
+  sameChange,
   type ContractRow,
 } from './mapping';
 
-const base: ContractRow = {
+const insta: AppRule = {
+  packageName: 'com.instagram.android',
+  label: 'Instagram',
+  scope: 'short_video',
+  when: 'always',
+};
+const whats: AppRule = {
+  packageName: 'com.whatsapp',
+  label: 'WhatsApp',
+  scope: 'app',
+  when: 'debt',
+};
+
+// Linha do formato antigo (antes de 18/12/2026): alvos fixos, sem regras.
+const legacy: ContractRow = {
   id: 'c1',
   appsJson: '["kwai","tiktok"]',
   contentJson: '["youtube_shorts"]',
+  rulesJson: null,
   effectiveAt: 1000,
   lockedUntil: 2000,
   createdAt: 900,
 };
 
+const modern: ContractRow = {
+  ...legacy,
+  appsJson: '[]',
+  contentJson: '[]',
+  rulesJson: JSON.stringify([whats, insta]),
+};
+
 describe('rowToContract', () => {
-  it('converte a linha e normaliza a ordem dos alvos', () => {
-    expect(rowToContract(base)).toEqual<Contract>({
+  it('linha antiga vira regras "com dívida" na ordem canônica', () => {
+    expect(rowToContract(legacy)).toEqual<Contract>({
       id: 'c1',
-      apps: ['tiktok', 'kwai'],
-      content: ['youtube_shorts'],
+      rules: legacyRules(['tiktok', 'kwai'], ['youtube_shorts']),
       effectiveAt: 1000,
       lockedUntil: 2000,
       createdAt: 900,
     });
+    expect(rowToContract(legacy)!.rules.every((r) => r.when === 'debt')).toBe(true);
+  });
+
+  it('linha nova lê as regras e põe na ordem do pacote', () => {
+    expect(rowToContract(modern)!.rules).toEqual([insta, whats]);
   });
 
   it('aceita listas vazias', () => {
-    expect(rowToContract({ ...base, appsJson: '[]', contentJson: '[]' })).toMatchObject({
-      apps: [],
-      content: [],
-    });
+    expect(rowToContract({ ...legacy, appsJson: '[]', contentJson: '[]' })?.rules).toEqual([]);
+    expect(rowToContract({ ...modern, rulesJson: '[]' })?.rules).toEqual([]);
   });
 
   it.each([
-    ['JSON quebrado', { appsJson: '["tiktok"' }],
-    ['alvo desconhecido', { appsJson: '["facebook"]' }],
-    ['não é lista', { contentJson: '"instagram_reels"' }],
-    ['null', { contentJson: 'null' }],
-    ['lista de números', { appsJson: '[1,2]' }],
+    ['JSON antigo quebrado', { appsJson: '["tiktok"' }],
+    ['alvo antigo desconhecido', { appsJson: '["facebook"]' }],
+    ['lista antiga de números', { appsJson: '[1,2]' }],
   ])('devolve null com %s', (_nome, patch) => {
-    expect(rowToContract({ ...base, ...patch })).toBeNull();
+    expect(rowToContract({ ...legacy, ...patch })).toBeNull();
+  });
+
+  it.each([
+    ['regras quebradas', '[{'],
+    ['alcance inválido', JSON.stringify([{ ...whats, scope: 'feed' }])],
+    ['só vídeo curto em app sem detector', JSON.stringify([{ ...whats, scope: 'short_video' }])],
+    ['app repetido', JSON.stringify([whats, whats])],
+    ['app protegido', JSON.stringify([{ ...whats, packageName: 'com.android.settings' }])],
+  ])('devolve null com %s', (_nome, rulesJson) => {
+    expect(rowToContract({ ...modern, rulesJson })).toBeNull();
   });
 });
 
 describe('contractToRow', () => {
   it('ida e volta preserva o contrato', () => {
-    const c = rowToContract(base)!;
+    const c = rowToContract(modern)!;
     expect(rowToContract(contractToRow(c))).toEqual(c);
   });
 
-  it('grava os alvos sem repetição e na ordem fixa', () => {
+  it('grava as regras na ordem canônica e deixa as colunas antigas vazias', () => {
     const row = contractToRow({
       id: 'x',
-      apps: ['kwai', 'tiktok', 'kwai'],
-      content: ['youtube_shorts', 'instagram_reels'],
+      rules: [whats, insta],
       effectiveAt: 1,
       lockedUntil: 2,
       createdAt: 1,
     });
-    expect(row.appsJson).toBe('["tiktok","kwai"]');
-    expect(row.contentJson).toBe('["instagram_reels","youtube_shorts"]');
+    expect(row.appsJson).toBe('[]');
+    expect(row.contentJson).toBe('[]');
+    expect(JSON.parse(row.rulesJson!)).toEqual([insta, whats]);
   });
 });
 
@@ -72,9 +104,9 @@ describe('rowsToContracts', () => {
   it('ignora a linha corrompida, registra e ordena do mais antigo pro mais novo', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const rows: ContractRow[] = [
-      { ...base, id: 'novo', createdAt: 3000 },
-      { ...base, id: 'ruim', appsJson: '{' },
-      { ...base, id: 'velho', createdAt: 100 },
+      { ...modern, id: 'novo', createdAt: 3000 },
+      { ...modern, id: 'ruim', rulesJson: '{' },
+      { ...legacy, id: 'velho', createdAt: 100 },
     ];
     expect(rowsToContracts(rows).map((c) => c.id)).toEqual(['velho', 'novo']);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -83,20 +115,17 @@ describe('rowsToContracts', () => {
   });
 });
 
-describe('normalizeChange e sameTargets', () => {
-  it('compara sem ligar pra ordem nem repetição', () => {
+describe('sameChange e hasAnyRule', () => {
+  it('compara sem ligar pra ordem nem pro nome do app', () => {
     expect(
-      sameTargets(
-        { apps: ['kwai', 'tiktok'], content: [] },
-        { apps: ['tiktok', 'kwai', 'kwai'], content: [] },
-      ),
+      sameChange({ rules: [insta, whats] }, { rules: [whats, { ...insta, label: 'IG' }] }),
     ).toBe(true);
-    expect(
-      sameTargets({ apps: ['kwai'], content: [] }, { apps: ['kwai'], content: ['youtube_shorts'] }),
-    ).toBe(false);
-    expect(normalizeChange({ apps: ['kwai', 'tiktok'], content: [] }).apps).toEqual([
-      'tiktok',
-      'kwai',
-    ]);
+    expect(sameChange({ rules: [insta] }, { rules: [{ ...insta, when: 'debt' }] })).toBe(false);
+    expect(sameChange({ rules: [insta] }, { rules: [insta, whats] })).toBe(false);
+  });
+
+  it('contrato vazio não tem regra', () => {
+    expect(hasAnyRule({ rules: [] })).toBe(false);
+    expect(hasAnyRule({ rules: [whats] })).toBe(true);
   });
 });

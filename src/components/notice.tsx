@@ -42,7 +42,7 @@ export function Notice({
   const content = (
     <>
       <Text style={[styles.title, { color: titleColor }]}>{title}</Text>
-      {typeof children === 'string' ? (
+      {isPlainText(children) ? (
         <Text style={[styles.body, { color: bodyColor }]}>{children}</Text>
       ) : (
         children
@@ -76,6 +76,12 @@ export function Notice({
       {content}
     </View>
   );
+}
+
+/** Texto solto (ou vários pedaços de texto) precisa ir dentro de <Text>, senão a View quebra. */
+function isPlainText(children: ReactNode): boolean {
+  const parts = Array.isArray(children) ? children : [children];
+  return parts.every((p) => typeof p === 'string' || typeof p === 'number');
 }
 
 const styles = StyleSheet.create({

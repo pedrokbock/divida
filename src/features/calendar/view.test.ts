@@ -1,4 +1,4 @@
-import { CONTRACT_LOCK_MS, type Contract } from '@/core/rules-engine';
+import { CONTRACT_LOCK_MS, type Contract, legacyRules } from '@/core/rules-engine';
 
 import type { CalendarEvent } from './calendar-port';
 import { nextAgendaTick, todayAgenda } from './view';
@@ -12,8 +12,7 @@ const ev = (id: string, start: number, end: number, title: string, allDay = fals
 
 const contract: Contract = {
   id: 'c1',
-  apps: ['tiktok'],
-  content: ['instagram_reels'],
+  rules: legacyRules(['tiktok'], ['instagram_reels']),
   effectiveAt: now - 24 * HOUR,
   lockedUntil: now + CONTRACT_LOCK_MS,
   createdAt: now - 24 * HOUR,

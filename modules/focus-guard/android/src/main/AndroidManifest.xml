@@ -15,6 +15,19 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+  <!-- Lista dos apps da gaveta (tela Controle de uso, onde se escolhe o que bloquear).
+       Pede só os apps com ícone na gaveta, não todos os pacotes. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.HOME" />
+    </intent>
+  </queries>
+
   <application>
     <!-- Serviço em primeiro plano que vigia o app da frente e aplica a timeline. -->
     <service

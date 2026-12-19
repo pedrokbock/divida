@@ -11,7 +11,7 @@ import { refreshGuardSnapshot } from '@/features/tasks';
 import { newId } from '@/lib/id';
 import { now as clockNow } from '@/lib/clock';
 
-import { hasAnyTarget, normalizeChange } from './mapping';
+import { hasAnyRule } from './mapping';
 import { insertContract, readAllContracts } from './repository';
 
 /**
@@ -24,11 +24,10 @@ function plan(
   id: string,
   now: number,
 ): Result<Contract> {
-  const normalized = normalizeChange(change);
-  if (activeContract(contracts, now) === null && !hasAnyTarget(normalized)) {
-    return { ok: false, error: 'Escolha pelo menos um alvo pra assinar o contrato.' };
+  if (activeContract(contracts, now) === null && !hasAnyRule(change)) {
+    return { ok: false, error: 'Escolha pelo menos um app pra assinar o contrato.' };
   }
-  return planContractChange(contracts, normalized, id, now);
+  return planContractChange(contracts, change, id, now);
 }
 
 export async function loadContracts(): Promise<Contract[]> {

@@ -11,7 +11,17 @@ import {
   type Result,
   type Task,
   type TimelineEntry,
+  legacyRules,
+  type AppTarget,
+  type ContentTarget,
+  type ContractChange as LegacyChange,
 } from './index';
+
+type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
+/** Pedido de mudança no formato antigo, convertido em regras "com dívida". */
+const chg = (apps: AppTarget[], content: ContentTarget[]): LegacyChange => ({
+  rules: legacyRules(apps, content),
+});
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -36,15 +46,19 @@ function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task {
   };
 }
 
-function contract(overrides: Partial<Contract> = {}): Contract {
+function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
+  const {
+    apps = ['tiktok', 'kwai'] as AppTarget[],
+    content = ['instagram_reels', 'youtube_shorts'] as ContentTarget[],
+    ...rest
+  } = overrides;
   return {
     id: 'c1',
-    apps: ['tiktok', 'kwai'],
-    content: ['instagram_reels', 'youtube_shorts'],
+    rules: legacyRules(apps, content),
     effectiveAt: now - DAY,
     lockedUntil: now - DAY + CONTRACT_LOCK_MS,
     createdAt: now - DAY,
-    ...overrides,
+    ...rest,
   };
 }
 
@@ -57,7 +71,7 @@ function value<T>(result: Result<T>): T {
 const free = (
   at: number,
   overdue: TimelineEntry['overdue'] = [],
-  watched: string[] = [TIKTOK, KWAI],
+  watched: string[] = [KWAI, TIKTOK],
 ): TimelineEntry => ({
   at,
   watchedPackages: watched,
@@ -68,8 +82,8 @@ const free = (
 
 const blockedAll = (at: number, overdue: TimelineEntry['overdue']): TimelineEntry => ({
   at,
-  watchedPackages: [TIKTOK, KWAI],
-  blockedPackages: [TIKTOK, KWAI],
+  watchedPackages: [KWAI, TIKTOK],
+  blockedPackages: [KWAI, TIKTOK],
   blockedContent: ['instagram_reels', 'youtube_shorts'],
   overdue,
 });
@@ -102,8 +116,8 @@ describe('compileTimeline: apps vigiados (camada de atrito)', () => {
 
   it('com dívida, vigiados e bloqueados são os mesmos apps', () => {
     const [entry] = compileTimeline([task('a', now - HOUR)], [contract()], now, 1).entries;
-    expect(entry.watchedPackages).toEqual([TIKTOK, KWAI]);
-    expect(entry.blockedPackages).toEqual([TIKTOK, KWAI]);
+    expect(entry.watchedPackages).toEqual([KWAI, TIKTOK]);
+    expect(entry.blockedPackages).toEqual([KWAI, TIKTOK]);
   });
 
   it('sem contrato ativo, nada é vigiado', () => {
@@ -152,7 +166,7 @@ describe('compileTimeline: tarefas', () => {
     const late = task('a', now - HOUR);
     const before = compileTimeline([late], contracts, now, 1);
     const after = compileTimeline([value(completeTask(late, now))], contracts, now, 2);
-    expect(before.entries[0].blockedPackages).toEqual([TIKTOK, KWAI]);
+    expect(before.entries[0].blockedPackages).toEqual([KWAI, TIKTOK]);
     expect(after.entries).toEqual([free(now)]);
   });
 
@@ -193,7 +207,7 @@ describe('compileTimeline: contratos', () => {
 
   it('bloqueia só os alvos do contrato, na ordem canônica', () => {
     const late = task('a', now - HOUR);
-    const c = contract({ apps: ['kwai'], content: ['youtube_shorts'] });
+    const c = contract(chg(['kwai'], ['youtube_shorts']));
     expect(compileTimeline([late], [c], now, 1).entries).toEqual([
       {
         at: now,
@@ -207,14 +221,14 @@ describe('compileTimeline: contratos', () => {
 
   it('contrato com nada bloqueado não bloqueia', () => {
     const late = task('a', now - HOUR);
-    const empty = contract({ apps: [], content: [] });
+    const empty = contract(chg([], []));
     expect(compileTimeline([late], [empty], now, 1).entries).toEqual([free(now, [ref(late)], [])]);
   });
 
   it('afrouxamento agendado entra como mudança futura', () => {
     const late = task('a', now - HOUR);
     const base = contract();
-    const loosen = value(planContractChange([base], { apps: ['tiktok'], content: [] }, 'c2', now));
+    const loosen = value(planContractChange([base], chg(['tiktok'], []), 'c2', now));
     expect(loosen.effectiveAt).toBe(base.lockedUntil);
     expect(compileTimeline([late], [base, loosen], now, 1).entries).toEqual([
       blockedAll(now, [ref(late)]),
@@ -239,7 +253,7 @@ describe('compileTimeline: contratos', () => {
 
   it('contrato futuro sem tarefa atrasada muda só os vigiados', () => {
     const base = contract();
-    const loosen = value(planContractChange([base], { apps: [], content: [] }, 'c2', now));
+    const loosen = value(planContractChange([base], chg([], []), 'c2', now));
     expect(compileTimeline([], [base, loosen], now, 1).entries).toEqual([
       free(now),
       free(loosen.effectiveAt, [], []),
@@ -248,20 +262,18 @@ describe('compileTimeline: contratos', () => {
 
   it('contrato futuro com os mesmos apps e sem dívida não gera entrada (estado igual se junta)', () => {
     const base = contract();
-    const sameApps = value(
-      planContractChange([base], { apps: ['tiktok', 'kwai'], content: [] }, 'c2', now),
-    );
+    const sameApps = value(planContractChange([base], chg(['tiktok', 'kwai'], []), 'c2', now));
     expect(sameApps.effectiveAt).toBeGreaterThan(now);
     expect(compileTimeline([], [base, sameApps], now, 1).entries).toEqual([free(now)]);
   });
 
   it('afrouxamento cancelado não aparece na timeline', () => {
     const late = task('a', now - HOUR);
-    const base = contract({ apps: ['tiktok'], content: [] });
+    const base = contract(chg(['tiktok'], []));
     const askAt = base.lockedUntil + DAY;
-    const loosen = value(planContractChange([base], { apps: [], content: [] }, 'c2', askAt));
+    const loosen = value(planContractChange([base], chg([], []), 'c2', askAt));
     const cancel = value(
-      planContractChange([base, loosen], { apps: ['tiktok'], content: [] }, 'c3', askAt + HOUR),
+      planContractChange([base, loosen], chg(['tiktok'], []), 'c3', askAt + HOUR),
     );
     const at = askAt + 2 * HOUR;
     expect(compileTimeline([late], [base, loosen, cancel], at, 1).entries).toEqual([
@@ -276,7 +288,7 @@ describe('compileTimeline: contratos', () => {
   });
 
   it('contrato e vencimento no mesmo instante viram uma entrada', () => {
-    const base = contract({ apps: ['tiktok'], content: [] });
+    const base = contract(chg(['tiktok'], []));
     const at = now + 5 * HOUR;
     const harden = contract({
       id: 'c2',

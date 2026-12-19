@@ -18,6 +18,7 @@ import {
   shareBackupAsText,
   type ExportedBackup,
 } from './use-cases';
+import { legacyRules } from '@/core/rules-engine';
 
 // jest.mock abaixo é içado pro topo pelo babel-jest, antes desses imports.
 
@@ -92,8 +93,7 @@ const data: BackupData = {
   contracts: [
     {
       id: 'c1',
-      apps: ['tiktok'],
-      content: [],
+      rules: legacyRules(['tiktok'], []),
       effectiveAt: NOW - 1000,
       lockedUntil: NOW + 1000,
       createdAt: NOW - 1000,
@@ -205,7 +205,7 @@ describe('importBackup', () => {
   it('erros de validação vêm juntos, um por linha', async () => {
     const bad = JSON.parse(text);
     bad.tasks[0].kind = 'x';
-    bad.contracts[0].apps = ['y'];
+    bad.contracts[0].rules = 'y';
     const r = await importBackup(JSON.stringify(bad));
     expect(!r.ok && r.error.split('\n').length).toBeGreaterThanOrEqual(2);
     expect(write).not.toHaveBeenCalled();
