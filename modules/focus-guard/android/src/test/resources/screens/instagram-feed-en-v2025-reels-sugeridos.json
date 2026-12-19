@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "name": "instagram-feed-en-v2025-reels-sugeridos",
+  "description": "Feed na barra nova com o carrossel 'Suggested reels' (miniaturas clips_*). Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "3xx de 2025 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "feed",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/refreshable_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/netego_carousel_header", "cls": "android.widget.TextView", "text": "Suggested reels"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_preview_thumbnail", "cls": "android.widget.ImageView", "desc": "Reel by example_user"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_preview_thumbnail", "cls": "android.widget.ImageView", "desc": "Reel by other.user"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_photo_profile_name", "cls": "android.widget.TextView", "text": "example_user"},
+    {"depth": 2, "id": "com.instagram.android:id/row_feed_button_like", "cls": "android.widget.ImageView", "desc": "Like"},
+    {"depth": 1, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Home", "selected": true},
+    {"depth": 2, "id": "com.instagram.android:id/direct_tab", "cls": "android.widget.FrameLayout", "desc": "Messages"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 2, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Search and explore"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Profile"}
+  ]
+}

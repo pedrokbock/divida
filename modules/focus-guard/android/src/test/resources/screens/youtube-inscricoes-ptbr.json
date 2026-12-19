@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "youtube-inscricoes-ptbr",
+  "description": "Aba Inscrições com uma prateleira de Shorts dos canais inscritos. Nunca bloqueia.",
+  "package": "com.google.android.youtube",
+  "appVersion": "19.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "inscricoes",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/results", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Todos"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_shelf_header", "cls": "android.widget.TextView", "desc": "Shorts"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_item_thumbnail", "cls": "android.widget.ImageView"},
+    {"depth": 1, "id": "com.google.android.youtube:id/pivot_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Início"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Shorts"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Inscrições", "selected": true},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Você"}
+  ]
+}

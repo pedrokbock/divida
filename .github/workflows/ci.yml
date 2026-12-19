@@ -21,3 +21,40 @@ jobs:
         run: npm run lint
       - name: Testes
         run: npm test
+
+  # Compila o módulo Kotlin (modules/focus-guard) e roda os testes JVM dele.
+  # O android/ é gerado (CNG) e não está no Git, então o job roda o prebuild antes.
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 1
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Gera o projeto Android (prebuild)
+        run: npx expo prebuild --platform android --no-install
+      # Cache do Gradle (dependências e wrapper). Vem depois do prebuild porque
+      # o android/ só existe a partir dele.
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compila o Kotlin e roda os testes JVM
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :focus-guard:compileDebugKotlin :focus-guard:testDebugUnitTest --stacktrace
+      - name: Relatório dos testes JVM
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focus-guard-test-report
+          path: modules/focus-guard/android/build/reports/tests/
+          if-no-files-found: ignore

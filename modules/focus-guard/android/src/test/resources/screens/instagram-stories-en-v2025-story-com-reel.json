@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "name": "instagram-stories-en-v2025-story-com-reel",
+  "description": "Story que repostou um Reel (adesivo 'Watch full reel'). Continua sendo story: nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "3xx de 2025 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "stories",
+  "source": "manual",
+  "expected": { "detected": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/reel_viewer_root", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_media_container", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_title", "cls": "android.widget.TextView", "text": "example_user"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_sticker_cta", "cls": "android.widget.TextView", "text": "Watch full reel"},
+    {"depth": 2, "id": "com.instagram.android:id/reel_viewer_message_composer", "cls": "android.widget.EditText", "text": "Send message"}
+  ]
+}

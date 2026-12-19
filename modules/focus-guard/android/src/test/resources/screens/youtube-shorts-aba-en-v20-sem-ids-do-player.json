@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "name": "youtube-shorts-aba-en-v20-sem-ids-do-player",
+  "description": "Pior caso de mudança: aba Shorts selecionada e nenhum id de Short na tela. Não dá pra afirmar que é o player (regra da dúvida: não bloqueia), mas tem que sair como AMBÍGUA nos contadores, pra avisar que o app mudou.",
+  "package": "com.google.android.youtube",
+  "appVersion": "20.x (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "shorts",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": true },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "cls": "android.view.ViewGroup"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Remix"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Dislike this video"},
+    {"depth": 1, "id": "com.google.android.youtube:id/pivot_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Home"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Shorts", "selected": true},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "Subscriptions"},
+    {"depth": 2, "cls": "android.widget.Button", "desc": "You"}
+  ]
+}

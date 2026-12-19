@@ -16,3 +16,15 @@ android {
     abortOnError false
   }
 }
+
+dependencies {
+  // NotificationCompat, ContextCompat (já vem com o React Native; declarado pra ficar explícito).
+  implementation "androidx.core:core-ktx:1.13.1"
+  // Tarefa periódica que religa o serviço se ele morrer (ServiceWatchdogWorker).
+  implementation "androidx.work:work-runtime-ktx:2.10.1"
+
+  // Testes JVM da lógica pura (TimelineParser). O org.json do Android não
+  // funciona na JVM pura, então os testes usam a implementação de referência.
+  testImplementation "junit:junit:4.13.2"
+  testImplementation "org.json:json:20240303"
+}

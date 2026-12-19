@@ -7,18 +7,30 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "env": { "DIVIDA_VARIANT": "pessoal" },
       "android": { "buildType": "apk" }
     },
     "preview": {
       "distribution": "internal",
+      "env": { "DIVIDA_VARIANT": "loja" },
       "android": { "buildType": "apk" }
     },
-    "production": {
+    "pessoal": {
+      "distribution": "internal",
+      "env": { "DIVIDA_VARIANT": "pessoal" },
+      "android": { "buildType": "apk" }
+    },
+    "loja": {
       "autoIncrement": true,
+      "env": { "DIVIDA_VARIANT": "loja" },
       "android": { "buildType": "app-bundle" }
+    },
+    "production": {
+      "extends": "loja"
     }
   },
   "submit": {
+    "loja": {},
     "production": {}
   }
 }

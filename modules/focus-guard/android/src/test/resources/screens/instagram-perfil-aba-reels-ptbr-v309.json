@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "instagram-perfil-aba-reels-ptbr-v309",
+  "description": "Perfil com a aba Reels da GRADE selecionada (id profile_tab_icon_view). É grade de miniaturas, não o visualizador: nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "309.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "perfil",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/profile_header_container", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/row_profile_header_imageview", "cls": "android.widget.ImageView", "desc": "Foto do perfil de usuario.exemplo"},
+    {"depth": 2, "id": "com.instagram.android:id/row_profile_header_textview_followers_count", "cls": "android.widget.TextView", "text": "1.234"},
+    {"depth": 1, "id": "com.instagram.android:id/profile_tab_layout", "cls": "android.widget.HorizontalScrollView"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab_icon_view", "cls": "android.widget.ImageView", "desc": "Publicações"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab_icon_view", "cls": "android.widget.ImageView", "desc": "Reels", "selected": true},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab_icon_view", "cls": "android.widget.ImageView", "desc": "Marcados"},
+    {"depth": 1, "id": "com.instagram.android:id/image_button", "cls": "android.widget.ImageView", "desc": "Reel de usuario.exemplo"},
+    {"depth": 1, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Página inicial"},
+    {"depth": 2, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Pesquisar e explorar"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Perfil", "selected": true}
+  ]
+}

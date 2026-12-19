@@ -1,0 +1,1 @@
+ALTER TABLE `contract` ADD `rules_json` text;

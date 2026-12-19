@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "youtube-video-normal-ptbr-v19",
+  "description": "Vídeo normal em retrato, com a prateleira 'Shorts' na lista de relacionados. Nunca bloqueia.",
+  "package": "com.google.android.youtube",
+  "appVersion": "19.x (hipotético, escrito à mão)",
+  "locale": "pt-BR",
+  "category": "video",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.google.android.youtube:id/watch_player", "cls": "android.widget.FrameLayout"},
+    {"depth": 2, "id": "com.google.android.youtube:id/player_view", "cls": "android.view.ViewGroup"},
+    {"depth": 2, "id": "com.google.android.youtube:id/player_control_play_pause_replay_button", "cls": "android.widget.ImageView", "desc": "Pausar vídeo"},
+    {"depth": 1, "id": "com.google.android.youtube:id/watch_list", "cls": "androidx.recyclerview.widget.RecyclerView"},
+    {"depth": 2, "cls": "android.widget.TextView", "text": "Como montar um computador do zero em 2026"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_shelf_header", "cls": "android.widget.TextView", "desc": "Shorts"},
+    {"depth": 2, "id": "com.google.android.youtube:id/reel_item_thumbnail", "cls": "android.widget.ImageView"}
+  ]
+}

@@ -1,6 +1,7 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Cores, fontes e espaçamentos do app, nos modos claro e escuro.
+ * As chaves antigas (text, background, backgroundElement, backgroundSelected,
+ * textSecondary) continuam: outras telas usam.
  */
 
 import '@/global.css';
@@ -14,6 +15,19 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    border: '#D9D9E0',
+    /** Ação principal (botões, links). */
+    primary: '#2F5BD3',
+    onPrimary: '#ffffff',
+    /** Dívida, atraso, ação destrutiva. */
+    danger: '#C62828',
+    dangerSoft: '#FDECEC',
+    /** Atenção (rascunho, permissão faltando). */
+    warning: '#8A5A00',
+    warningSoft: '#FFF4D6',
+    /** Concluído, tudo certo. */
+    success: '#1E7D3A',
+    successSoft: '#E5F5EA',
   },
   dark: {
     text: '#ffffff',
@@ -21,6 +35,15 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    border: '#3A3D42',
+    primary: '#7C9CFF',
+    onPrimary: '#0B1530',
+    danger: '#FF7070',
+    dangerSoft: '#3A1414',
+    warning: '#F2C14E',
+    warningSoft: '#3A2E0F',
+    success: '#5CCB7F',
+    successSoft: '#123222',
   },
 } as const;
 

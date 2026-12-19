@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "name": "instagram-perfil-aba-reels-en-v2026-sem-id",
+  "description": "Variação de versão: a aba Reels da grade do perfil virou nó sem id (só o rótulo 'Reels' selecionado) e as miniaturas ganharam id clips_grid_*. Nunca bloqueia.",
+  "package": "com.instagram.android",
+  "appVersion": "4xx de 2026 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "perfil",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/profile_header_container", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/row_profile_header_imageview", "cls": "android.widget.ImageView", "desc": "example_user's profile picture"},
+    {"depth": 1, "cls": "android.view.View", "desc": "Posts"},
+    {"depth": 1, "cls": "android.view.View", "desc": "Reels", "selected": true},
+    {"depth": 1, "cls": "android.view.View", "desc": "Tagged"},
+    {"depth": 1, "id": "com.instagram.android:id/clips_grid_thumbnail", "cls": "android.widget.ImageView", "desc": "Reel by example_user"},
+    {"depth": 1, "id": "com.instagram.android:id/clips_grid_thumbnail", "cls": "android.widget.ImageView", "desc": "Reel by example_user"},
+    {"depth": 1, "id": "com.instagram.android:id/tab_bar", "cls": "android.widget.LinearLayout"},
+    {"depth": 2, "id": "com.instagram.android:id/feed_tab", "cls": "android.widget.FrameLayout", "desc": "Home"},
+    {"depth": 2, "id": "com.instagram.android:id/direct_tab", "cls": "android.widget.FrameLayout", "desc": "Messages"},
+    {"depth": 2, "id": "com.instagram.android:id/clips_tab", "cls": "android.widget.FrameLayout", "desc": "Reels"},
+    {"depth": 2, "id": "com.instagram.android:id/search_tab", "cls": "android.widget.FrameLayout", "desc": "Search and explore"},
+    {"depth": 2, "id": "com.instagram.android:id/profile_tab", "cls": "android.widget.FrameLayout", "desc": "Profile", "selected": true}
+  ]
+}

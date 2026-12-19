@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "name": "instagram-explorar-en-busca-aba-reels",
+  "description": "Resultado de busca com o filtro 'Reels' selecionado (nó sem id) e a grade de resultados clips_*. É grade, não o visualizador: nunca bloqueia (abrir um resultado cai no clips_viewer, que bloqueia).",
+  "package": "com.instagram.android",
+  "appVersion": "3xx de 2025 (hipotético, escrito à mão)",
+  "locale": "en-US",
+  "category": "explorar",
+  "source": "manual",
+  "expected": { "detected": false, "ambiguous": false },
+  "nodes": [
+    {"depth": 0, "cls": "android.widget.FrameLayout"},
+    {"depth": 1, "id": "com.instagram.android:id/action_bar_search_edit_text", "cls": "android.widget.EditText", "text": "cats"},
+    {"depth": 1, "cls": "android.view.View", "desc": "For you"},
+    {"depth": 1, "cls": "android.view.View", "desc": "Accounts"},
+    {"depth": 1, "cls": "android.view.View", "desc": "Reels", "selected": true},
+    {"depth": 1, "cls": "android.view.View", "desc": "Audio"},
+    {"depth": 1, "id": "com.instagram.android:id/clips_search_result_item", "cls": "android.widget.FrameLayout", "desc": "Reel by example_user"},
+    {"depth": 1, "id": "com.instagram.android:id/clips_search_result_item", "cls": "android.widget.FrameLayout", "desc": "Reel by cat.lover.99"}
+  ]
+}
