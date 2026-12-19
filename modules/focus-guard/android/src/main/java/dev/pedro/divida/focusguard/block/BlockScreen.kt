@@ -21,11 +21,16 @@ import org.json.JSONObject
 object BlockScreen {
   @Volatile private var overlayMissingLogged = false
 
-  /** [reason]: "app", "instagram_reels", "youtube_shorts"... */
-  fun show(context: Context, reason: String, overdue: List<OverdueTask>) {
+  /**
+   * [reason]: "app", "instagram_reels", "youtube_shorts"... [packageName]: o app
+   * bloqueado, quando é o app inteiro (a tela mostra o nome dele).
+   */
+  fun show(context: Context, reason: String, overdue: List<OverdueTask>, packageName: String? = null) {
     val intent = Intent(context, BlockActivity::class.java)
       .putExtra(BlockActivity.EXTRA_REASON, reason)
       .putStringArrayListExtra(BlockActivity.EXTRA_TITLES, ArrayList(overdue.map { it.title }))
+      .putExtra(BlockActivity.EXTRA_DUE_AT, overdue.map { it.dueAt }.toLongArray())
+    if (packageName != null) intent.putExtra(BlockActivity.EXTRA_PACKAGE, packageName)
     launch(context, intent, "block_screen")
   }
 

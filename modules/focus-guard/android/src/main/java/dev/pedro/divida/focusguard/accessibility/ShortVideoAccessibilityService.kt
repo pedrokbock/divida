@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import dev.pedro.divida.focusguard.block.BlockScreen
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.timeline.TimelineEntry
@@ -167,8 +168,13 @@ class ShortVideoAccessibilityService : AccessibilityService() {
     if (now - lastBlockAt < BLOCK_DEBOUNCE_MS) return
     lastBlockAt = now
 
-    // Sai da tela de Reels/Shorts (equivale a apertar o botão voltar)...
-    performGlobalAction(GLOBAL_ACTION_BACK)
+    // Sai da tela de Reels/Shorts: toca na aba Início do app (o feed) e, se não
+    // achar a aba, aperta "voltar". Assim, ao fechar a tela de bloqueio, a pessoa
+    // cai no feed em vez de voltar pros Reels e entrar em ciclo.
+    val exit = if (goToHomeTab(detector.packageName)) "home_tab" else {
+      performGlobalAction(GLOBAL_ACTION_BACK)
+      "back"
+    }
     // ...e mostra a tela de bloqueio com as tarefas atrasadas.
     BlockScreen.show(this, detector.target, entry.overdue)
 
@@ -176,8 +182,49 @@ class ShortVideoAccessibilityService : AccessibilityService() {
       .put("target", detector.target)
       .put("package", detector.packageName)
       .put("signals", JSONArray(detection.signals))
+      .put("exit", exit)
     GuardEventLog.record(this, "blocked_content", meta.toString())
     recordStats(stats.recordBlock(System.currentTimeMillis(), detector.target))
+  }
+
+  /**
+   * Toca na aba Início do app (ver [HomeTab]). Procura primeiro pelo id e depois
+   * pelo rótulo; clica no próprio nó ou no primeiro ancestral clicável.
+   * Devolve false se não achou ou não conseguiu clicar. Nunca lança.
+   */
+  private fun goToHomeTab(packageName: String): Boolean {
+    val targets = HomeTab.targetsFor(packageName) ?: return false
+    val root = rootInActiveWindow ?: return false
+    try {
+      val candidates = ArrayList<AccessibilityNodeInfo>()
+      for (id in targets.viewIds) candidates += root.findAccessibilityNodeInfosByViewId(id).orEmpty()
+      for (label in targets.labels) candidates += root.findAccessibilityNodeInfosByText(label).orEmpty()
+      for (node in candidates) {
+        val screenNode = ScreenNode(
+          viewId = node.viewIdResourceName,
+          contentDescription = node.contentDescription?.toString(),
+          text = node.text?.toString(),
+          visible = node.isVisibleToUser,
+        )
+        if (HomeTab.matches(packageName, screenNode) && clickSelfOrAncestor(node)) return true
+      }
+      return false
+    } catch (t: Throwable) {
+      return false
+    } finally {
+      NodeExtractor.release(root)
+    }
+  }
+
+  private fun clickSelfOrAncestor(start: AccessibilityNodeInfo): Boolean {
+    var node: AccessibilityNodeInfo? = start
+    var hops = 0
+    while (node != null && hops < MAX_CLICK_HOPS) {
+      if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+      node = node.parent
+      hops++
+    }
+    return false
   }
 
   // Captura armada pelo JS (armA11yCapture): salva a tela atual no formato das
@@ -247,5 +294,7 @@ class ShortVideoAccessibilityService : AccessibilityService() {
     const val ERROR_INTERVAL_MS = 60_000L
     // Captura armada: no máximo uma captura a cada 2 s por pacote.
     const val CAPTURE_INTERVAL_MS = 2000L
+    // Quantos níveis subir procurando um pai clicável da aba Início.
+    const val MAX_CLICK_HOPS = 4
   }
 }
