@@ -109,6 +109,12 @@ Os eventos ficam na tabela `guard_events` (o JS drena com `drainGuardEvents()`);
 
 O `accessibility_stats` sai no máximo uma vez por hora (quando a hora vira, na próxima tela avaliada, ou quando o serviço é desligado). Só conta telas cuja árvore foi lida, ou seja, com o alvo bloqueado agora ou com o diagnóstico ligado. Os contadores ficam na memória: se o sistema matar o serviço, a hora corrente se perde.
 
+## Saída pela aba Início
+
+Ao bloquear Reels ou Shorts, o serviço toca na aba Início do app (o feed), pra que fechar a tela de bloqueio deixe a pessoa no feed em vez de voltar pros vídeos curtos. Os ids e rótulos da aba ficam em `accessibility/HomeTab.kt` (testes em `HomeTabTest.kt`). Se nada casar, o serviço aperta "voltar", como antes.
+
+Pra saber qual caminho foi usado, veja o campo `exit` do evento `blocked_content` no Diagnóstico: `home_tab` (achou a aba) ou `back` (não achou). Muitos `back` seguidos = o app mudou o id ou o rótulo da aba: capture a tela e atualize o `HomeTab.kt`.
+
 ## Checklist manual mensal
 
 Fazer no começo do mês e depois de toda atualização grande do Instagram ou do YouTube. Anotar a data e as versões dos apps.
