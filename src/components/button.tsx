@@ -31,7 +31,7 @@ export function Button({
   const palette = {
     primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
     secondary: { bg: theme.backgroundElement, fg: theme.text, border: theme.border },
-    danger: { bg: theme.danger, fg: '#ffffff', border: theme.danger },
+    danger: { bg: theme.danger, fg: theme.onDanger, border: theme.danger },
     ghost: { bg: 'transparent', fg: theme.primary, border: 'transparent' },
   }[variant];
 

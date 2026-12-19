@@ -6,7 +6,7 @@ import { capitalize, formatWhen } from '@/components/format';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { useDoneTasks, useShameList, type TaskView } from '@/features/tasks';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -124,7 +124,7 @@ function DoneRow({ task, now, onPress }: { task: TaskView; now: number; onPress:
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.one },
-  title: { fontSize: 30, fontWeight: 700, lineHeight: 36 },
+  title: { fontSize: 30, fontFamily: DisplayFont.bold, lineHeight: 36, letterSpacing: -0.5 },
   subtitle: { fontSize: 14, lineHeight: 20 },
   card: {
     padding: Spacing.three,

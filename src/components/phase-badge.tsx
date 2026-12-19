@@ -19,7 +19,7 @@ export function PhaseBadge({ phase }: { phase: TaskPhase }) {
   const colors = {
     draft: { bg: theme.warningSoft, fg: theme.warning },
     locked: { bg: theme.backgroundSelected, fg: theme.text },
-    overdue: { bg: theme.danger, fg: '#ffffff' },
+    overdue: { bg: theme.danger, fg: theme.onDanger },
     done: { bg: theme.successSoft, fg: theme.success },
     archived: { bg: theme.dangerSoft, fg: theme.danger },
   }[phase];

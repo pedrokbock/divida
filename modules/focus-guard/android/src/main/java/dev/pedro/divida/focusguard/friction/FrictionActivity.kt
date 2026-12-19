@@ -166,20 +166,20 @@ class FrictionActivity : Activity() {
       // Evita o teclado abrir sozinho no campo do motivo.
       isFocusableInTouchMode = true
     }
-    titleView = text("", 26f, Color.WHITE).apply { setTypeface(typeface, Typeface.BOLD) }
+    titleView = text("", 26f, TEXT).apply { setTypeface(typeface, Typeface.BOLD) }
     root.addView(titleView)
 
     countdownView = text("", 18f, LIGHT).apply { setPadding(0, dp(16), 0, dp(28)) }
     root.addView(countdownView)
 
-    root.addView(text("Por que está abrindo?", 18f, Color.WHITE).apply {
+    root.addView(text("Por que está abrindo?", 18f, TEXT).apply {
       setTypeface(typeface, Typeface.BOLD)
       setPadding(0, 0, 0, dp(8))
     })
     reasonInput = EditText(this).apply {
       hint = "Opcional. Ex.: responder uma mensagem"
       setHintTextColor(HINT)
-      setTextColor(Color.WHITE)
+      setTextColor(TEXT)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
       inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
       maxLines = 3
@@ -189,7 +189,7 @@ class FrictionActivity : Activity() {
     root.addView(Button(this).apply {
       text = "Voltar"
       isAllCaps = false
-      setTextColor(Color.BLACK)
+      setTextColor(ON_ACCENT)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
       setTypeface(typeface, Typeface.BOLD)
       background = GradientDrawable().apply {
@@ -231,9 +231,12 @@ class FrictionActivity : Activity() {
     const val EXTRA_DELAY_MS = "dev.pedro.divida.focusguard.FRICTION_DELAY_MS"
     private const val DEFAULT_DELAY_MS = 10_000L
     private const val TICK_MS = 250L
-    private val BACKGROUND = Color.rgb(0x12, 0x12, 0x14)
-    private val LIGHT = Color.rgb(0xC8, 0xC8, 0xCC)
-    private val HINT = Color.rgb(0x80, 0x80, 0x86)
-    private val ACCENT = Color.rgb(0x7C, 0xD9, 0x92)
+    // Direção visual A (Grafite), a mesma do app e da tela de bloqueio.
+    private val BACKGROUND = Color.rgb(0x0E, 0x0F, 0x11)
+    private val TEXT = Color.rgb(0xF2, 0xF2, 0xEE)
+    private val LIGHT = Color.rgb(0xB7, 0xBA, 0xC0)
+    private val HINT = Color.rgb(0x8C, 0x90, 0x96)
+    private val ACCENT = Color.rgb(0xD4, 0xF3, 0x5B)
+    private val ON_ACCENT = Color.rgb(0x0E, 0x0F, 0x11)
   }
 }

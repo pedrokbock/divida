@@ -36,7 +36,7 @@ export function Notice({
   }[tone];
 
   const bg = strong ? colors.main : colors.soft;
-  const titleColor = strong ? (tone === 'info' ? theme.background : '#ffffff') : colors.main;
+  const titleColor = strong ? (tone === 'danger' ? theme.onDanger : theme.background) : colors.main;
   const bodyColor = strong ? titleColor : theme.text;
 
   const content = (

@@ -1,5 +1,5 @@
 /**
- * Cores, fontes e espaçamentos do app, nos modos claro e escuro.
+ * Cores, fontes e espaçamentos do app.
  * As chaves antigas (text, background, backgroundElement, backgroundSelected,
  * textSecondary) continuam: outras telas usam.
  */
@@ -8,43 +8,37 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+/**
+ * Direção visual A, Grafite (decidida em 19/12/2026): escura, verde-lima pra
+ * ação e laranja só pra dívida. O app é sempre escuro: claro e escuro usam a
+ * mesma paleta (as telas continuam pedindo pelo esquema, sem mudar nada nelas).
+ */
+const grafite = {
+  text: '#F2F2EE',
+  background: '#0E0F11',
+  /** Cartões e campos. */
+  backgroundElement: '#1A1C1F',
+  backgroundSelected: '#2E3136',
+  textSecondary: '#8C9096',
+  border: '#2A2D31',
+  /** Ação principal (botões, links): verde-lima. */
+  primary: '#D4F35B',
+  onPrimary: '#0E0F11',
+  /** Dívida, atraso, ação destrutiva: laranja. */
+  danger: '#FF8A4C',
+  onDanger: '#1A0E06',
+  dangerSoft: '#2A1E14',
+  /** Atenção (rascunho, permissão faltando). */
+  warning: '#F2C14E',
+  warningSoft: '#2B2410',
+  /** Concluído, tudo certo. */
+  success: '#B9DB4A',
+  successSoft: '#1C2412',
+} as const;
+
 export const Colors = {
-  light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    border: '#D9D9E0',
-    /** Ação principal (botões, links). */
-    primary: '#2F5BD3',
-    onPrimary: '#ffffff',
-    /** Dívida, atraso, ação destrutiva. */
-    danger: '#C62828',
-    dangerSoft: '#FDECEC',
-    /** Atenção (rascunho, permissão faltando). */
-    warning: '#8A5A00',
-    warningSoft: '#FFF4D6',
-    /** Concluído, tudo certo. */
-    success: '#1E7D3A',
-    successSoft: '#E5F5EA',
-  },
-  dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    border: '#3A3D42',
-    primary: '#7C9CFF',
-    onPrimary: '#0B1530',
-    danger: '#FF7070',
-    dangerSoft: '#3A1414',
-    warning: '#F2C14E',
-    warningSoft: '#3A2E0F',
-    success: '#5CCB7F',
-    successSoft: '#123222',
-  },
+  light: grafite,
+  dark: grafite,
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
@@ -73,6 +67,15 @@ export const Fonts = Platform.select({
     mono: 'var(--font-mono)',
   },
 });
+
+/**
+ * Fonte dos títulos (Space Grotesk, carregada no _layout raiz). O texto corrido
+ * fica na fonte do sistema (Roboto no Android), que combina com ela.
+ */
+export const DisplayFont = {
+  semibold: 'SpaceGrotesk_600SemiBold',
+  bold: 'SpaceGrotesk_700Bold',
+} as const;
 
 export const Spacing = {
   half: 2,

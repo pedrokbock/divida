@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type SectionProps = {
@@ -34,9 +34,9 @@ export function Section({ title, count, tone = 'default', hint, children }: Sect
 const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   title: {
-    fontSize: 13,
-    fontWeight: 700,
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontFamily: DisplayFont.semibold,
+    letterSpacing: 1,
   },
   hint: { fontSize: 13, lineHeight: 18 },
   body: { gap: Spacing.two },
