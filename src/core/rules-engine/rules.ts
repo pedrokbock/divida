@@ -11,6 +11,7 @@ import {
   type BlockScope,
   type BlockWhen,
   type ContentTarget,
+  type UsageRule,
 } from './types';
 
 /** Apps sugeridos de saída, com o nome que a tela mostra. */
@@ -162,4 +163,67 @@ export function legacyRules(
 /** Regras de saída antes do primeiro contrato: o comportamento de antes, tudo com dívida. */
 export function defaultRules(withShortVideo: boolean): AppRule[] {
   return legacyRules(ALL_APP_TARGETS, withShortVideo ? ALL_CONTENT_TARGETS : []);
+}
+
+// ---------- Controle de uso (ADR 0011) ----------
+
+/**
+ * Confere e ordena as regras do Controle de uso, com as mesmas restrições das
+ * regras do contrato (app protegido, app repetido, vídeo curto só no Instagram e
+ * no YouTube).
+ */
+export function normalizeUsageRules(
+  rules: readonly UsageRule[],
+): { ok: true; value: UsageRule[] } | { ok: false; error: string } {
+  const checked = normalizeRules(rules.map((r) => ({ ...r, when: 'always' as const })));
+  if (!checked.ok) return checked;
+  return {
+    ok: true,
+    value: checked.value.map((r) => ({
+      packageName: r.packageName,
+      label: r.label,
+      scope: r.scope,
+    })),
+  };
+}
+
+/**
+ * `next` afrouxa o Controle de uso? Afrouxar é tirar um app ou trocar "app
+ * inteiro" por "só vídeo curto". Afrouxar passa pela espera de 10 s na tela.
+ */
+export function loosensUsageRules(
+  current: readonly UsageRule[],
+  next: readonly UsageRule[],
+): boolean {
+  return loosensRules(
+    current.map((r) => ({ ...r, when: 'always' as const })),
+    next.map((r) => ({ ...r, when: 'always' as const })),
+  );
+}
+
+/**
+ * Junta as regras do contrato com as do Controle de uso (que valem como "sempre").
+ * Se o mesmo app está nas duas, fica o mais rígido de cada campo.
+ */
+export function mergeUsageRules(
+  contractRules: readonly AppRule[],
+  usageRules: readonly UsageRule[],
+): AppRule[] {
+  const byPackage = new Map<string, AppRule>();
+  for (const r of contractRules) byPackage.set(r.packageName, { ...r });
+  for (const u of usageRules) {
+    const current = byPackage.get(u.packageName);
+    if (current === undefined) {
+      byPackage.set(u.packageName, { ...u, when: 'always' });
+      continue;
+    }
+    byPackage.set(u.packageName, {
+      ...current,
+      scope: SCOPE_RANK[u.scope] > SCOPE_RANK[current.scope] ? u.scope : current.scope,
+      when: 'always',
+    });
+  }
+  return [...byPackage.values()].sort((a, b) =>
+    a.packageName < b.packageName ? -1 : a.packageName > b.packageName ? 1 : 0,
+  );
 }

@@ -14,6 +14,7 @@ export {
   archiveOverdue,
   rescheduleTask,
   hasDebt,
+  repeatTomorrowInput,
 } from './task';
 export { activeContract, pendingContract, planContractChange } from './contract';
 export type { ContractChange } from './contract';
@@ -26,7 +27,10 @@ export {
   isProtectedPackage,
   legacyRules,
   loosensRules,
+  loosensUsageRules,
+  mergeUsageRules,
   normalizeRules,
+  normalizeUsageRules,
   ruleTargets,
   sameRules,
   shortVideoTarget,

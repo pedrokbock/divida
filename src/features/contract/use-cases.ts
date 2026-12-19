@@ -24,8 +24,11 @@ function plan(
   id: string,
   now: number,
 ): Result<Contract> {
-  if (activeContract(contracts, now) === null && !hasAnyRule(change)) {
-    return { ok: false, error: 'Escolha pelo menos um app pra assinar o contrato.' };
+  if (!hasAnyRule(change)) {
+    // ADR 0011: a lista da dívida não fica vazia, senão a dívida não cobra nada.
+    return activeContract(contracts, now) === null
+      ? { ok: false, error: 'Escolha pelo menos um app pra assinar o contrato.' }
+      : { ok: false, error: 'A lista da dívida precisa de pelo menos um app.' };
   }
   return planContractChange(contracts, change, id, now);
 }

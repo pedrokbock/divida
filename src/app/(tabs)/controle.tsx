@@ -1,5 +1,6 @@
-// Tela Controle de uso: escolhe os apps, o que bloquear em cada um e quando, e
-// assina ou muda o contrato. Decisão de 18/12/2026 (PROJETO.md, seção 12).
+// Tela Controle de uso, em duas listas independentes (ADR 0011):
+// - "Sempre bloqueado": vale na hora, sem contrato (usage-control);
+// - "Só com tarefa atrasada": a lista da dívida, presa ao contrato de 21 dias.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
@@ -10,7 +11,7 @@ import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { defaultRules, shortVideoTarget, type AppRule, type Contract } from '@/core/rules-engine';
 import { applyContractChange, previewContractChange, useContractState } from '@/features/contract';
 import { AppPicker } from '@/features/contract/app-picker';
@@ -23,6 +24,8 @@ import {
 import { hasAnyRule, sameChange } from '@/features/contract/mapping';
 import { RuleList } from '@/features/contract/rule-list';
 import { useInstalledApps } from '@/features/contract/use-installed-apps';
+import { useUsageRules } from '@/features/usage-control';
+import { UsageSection } from '@/features/usage-control/usage-section';
 import { variantFeatures } from '@/features/variant';
 import { useGuardStatus } from '@/hooks/use-guard-status';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,6 +51,7 @@ export default function ControlScreen() {
   const { active, scheduled } = useContractState();
   const guard = useGuardStatus();
   const { apps: installed, loading } = useInstalledApps();
+  const usageRules = useUsageRules();
   const [rules, setRules] = useState<AppRule[]>(() => rulesOf(active));
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,7 +108,12 @@ export default function ControlScreen() {
     }
   }
 
-  const needsAccessibility = rules.some((r) => r.scope === 'short_video');
+  const needsAccessibility = [...rules, ...usageRules].some((r) => r.scope === 'short_video');
+  // Regra "sempre" antiga do contrato (antes do ADR 0011): continua editável até
+  // virar "com dívida". Regra nova da dívida não mostra a escolha.
+  const legacyAlways = new Set(
+    (active?.rules ?? []).filter((r) => r.when === 'always').map((r) => r.packageName),
+  );
   const missingForRules = guard.available
     ? guard.missing.filter((kind) => kind !== 'accessibility' || needsAccessibility)
     : [];
@@ -116,8 +125,7 @@ export default function ControlScreen() {
           Controle de uso
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Escolha os apps, o que bloquear em cada um e quando. Nada bloqueia antes de assinar o
-          contrato.
+          Duas listas: o que fica bloqueado sempre e o que só tranca quando você deve alguma tarefa.
         </Text>
       </View>
 
@@ -128,26 +136,34 @@ export default function ControlScreen() {
           onPress={() => router.push('/permissoes')}
           actionLabel="ver as permissões"
         >
-          Sem elas o bloqueio não funciona, mesmo com o contrato assinado.
+          Sem elas o bloqueio não funciona.
         </Notice>
       ) : null}
+
+      <UsageSection installed={installed} loadingApps={loading} />
 
       {active ? (
         <ActiveCard active={active} scheduled={scheduled} />
       ) : (
-        <Notice tone="info" title="Como o contrato funciona">
-          Assine num dia bom: depois de assinado, ele fica travado por 21 dias. Endurecer vale na
-          hora (pôr app, trocar pra app inteiro ou pra sempre). Afrouxar só vale depois da trava e
-          com espera de 24h.
+        <Notice tone="info" title="A dívida precisa de contrato">
+          Sem contrato, tarefa atrasada não bloqueia nada. Assine num dia bom: depois de assinado,
+          ele fica travado por 21 dias. Endurecer vale na hora (pôr app ou trocar pra app inteiro).
+          Afrouxar só vale depois da trava e com espera de 24h.
         </Notice>
       )}
 
       <Section
-        title={active ? 'Editar apps' : 'Apps'}
+        title="Só com tarefa atrasada"
         count={rules.length}
-        hint="Com dívida: bloqueia enquanto houver tarefa atrasada ou evento de foco. Sempre: bloqueia o tempo todo enquanto o contrato valer."
+        hint="Bloqueia enquanto houver tarefa atrasada ou evento de foco. Esta lista fica presa ao contrato: afrouxar só depois da trava e com espera de 24h."
       >
-        <RuleList rules={rules} installed={installed} onChange={setRules} disabled={busy} />
+        <RuleList
+          rules={rules}
+          installed={installed}
+          onChange={setRules}
+          disabled={busy}
+          showWhen={(r) => legacyAlways.has(r.packageName)}
+        />
         <Button
           label="Adicionar app"
           variant="secondary"
@@ -206,6 +222,6 @@ function confirm(title: string, message: string, okLabel: string): Promise<boole
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.one },
-  title: { fontSize: 28, fontWeight: 700 },
+  title: { fontSize: 30, fontFamily: DisplayFont.bold, lineHeight: 36, letterSpacing: -0.5 },
   subtitle: { fontSize: 15, lineHeight: 21 },
 });

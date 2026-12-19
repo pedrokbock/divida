@@ -7,7 +7,9 @@ import { compileTimeline, type Timeline } from '@/core/rules-engine';
 import { listGuardEvents, type GuardEventRow } from '@/data/guard-events-repo';
 import { getSetting } from '@/data/settings-repo';
 import { findOpenTasks } from '@/data/tasks-repo';
+import { loadFocusEvents } from '@/features/calendar/cache';
 import { loadContracts } from '@/features/contract';
+import { loadUsageRules } from '@/features/usage-control';
 
 import { parseSnapshotText, type SnapshotParse } from './diagnostics';
 import { guardNative } from './native';
@@ -46,10 +48,16 @@ export async function loadStoredSnapshotVersion(): Promise<string | null> {
 }
 
 /**
- * Timeline recompilada com as tarefas e contratos de agora, sem gravar nada.
+ * Timeline recompilada com os mesmos dados do snapshot (tarefas, contratos,
+ * eventos de foco e Controle de uso), sem gravar nada.
  * Versão 0: não é um snapshot de verdade, é só pra comparar com o arquivo.
  */
 export async function compileCurrentTimeline(now: number): Promise<Timeline> {
-  const [tasks, contracts] = await Promise.all([findOpenTasks(), loadContracts()]);
-  return compileTimeline(tasks, contracts, now, 0);
+  const [tasks, contracts, focusEvents, usageRules] = await Promise.all([
+    findOpenTasks(),
+    loadContracts(),
+    loadFocusEvents(),
+    loadUsageRules(),
+  ]);
+  return compileTimeline(tasks, contracts, now, 0, focusEvents, usageRules);
 }

@@ -7,7 +7,7 @@
 import { activeContract, effectiveHistory } from './contract';
 import { focusEventsAt, focusInstants, sameFocus, type FocusEvent } from './focus';
 import { isOverdue } from './overdue';
-import { ruleTargets } from './rules';
+import { mergeUsageRules, ruleTargets } from './rules';
 import {
   FRICTION_DELAY_MS,
   FRICTION_GRACE_MS,
@@ -16,6 +16,7 @@ import {
   type Task,
   type Timeline,
   type TimelineEntry,
+  type UsageRule,
 } from './types';
 
 /** Estado de bloqueio num instante. */
@@ -23,6 +24,7 @@ function entryAt(
   tasks: readonly Task[],
   contracts: readonly Contract[],
   focusEvents: readonly FocusEvent[],
+  usageRules: readonly UsageRule[],
   at: number,
 ): TimelineEntry {
   const overdue = tasks
@@ -32,7 +34,8 @@ function entryAt(
 
   const focus = focusEventsAt(focusEvents, at);
   const contract = activeContract(contracts, at);
-  const targets = ruleTargets(contract?.rules ?? [], overdue.length > 0 || focus.length > 0);
+  const rules = mergeUsageRules(contract?.rules ?? [], usageRules);
+  const targets = ruleTargets(rules, overdue.length > 0 || focus.length > 0);
 
   return {
     at,
@@ -66,8 +69,9 @@ function sameState(a: TimelineEntry, b: TimelineEntry): boolean {
  * Compila a timeline de bloqueio a partir de `now`: uma entrada em `now` com o
  * estado atual e uma entrada a cada instante em que o estado muda no futuro
  * (vencimento de tarefa aberta, contrato que passa a valer, início ou fim de
- * evento de foco). Entradas seguidas iguais se juntam. Sem contrato ativo, nada é
- * bloqueado; as tarefas atrasadas e os eventos de foco continuam listados.
+ * evento de foco). Entradas seguidas iguais se juntam. As regras do Controle de
+ * uso (ADR 0011) valem sempre, com ou sem contrato. Sem contrato ativo, só elas
+ * bloqueiam; as tarefas atrasadas e os eventos de foco continuam listados.
  */
 export function compileTimeline(
   tasks: readonly Task[],
@@ -75,6 +79,7 @@ export function compileTimeline(
   now: number,
   version: number,
   focusEvents: readonly FocusEvent[] = [],
+  usageRules: readonly UsageRule[] = [],
 ): Timeline {
   const instants = new Set<number>([now]);
   for (const task of tasks) {
@@ -88,7 +93,7 @@ export function compileTimeline(
 
   const entries: TimelineEntry[] = [];
   for (const at of [...instants].sort((a, b) => a - b)) {
-    const entry = entryAt(tasks, contracts, focusEvents, at);
+    const entry = entryAt(tasks, contracts, focusEvents, usageRules, at);
     const previous = entries[entries.length - 1];
     if (previous === undefined || !sameState(previous, entry)) entries.push(entry);
   }

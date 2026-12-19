@@ -126,6 +126,19 @@ export interface AppRule {
 }
 
 /**
+ * Regra do Controle de uso (ADR 0011): bloqueia o tempo todo, sem contrato e sem
+ * tarefa. Existe enquanto estiver na lista; tirar da lista desliga na hora.
+ */
+export interface UsageRule {
+  packageName: string;
+  label: string;
+  scope: BlockScope;
+}
+
+/** Espera antes de tirar ou afrouxar uma regra do Controle de uso (ADR 0011). */
+export const USAGE_LOOSEN_DELAY_MS = 10 * 1000;
+
+/**
  * Um contrato é uma versão das regras. O histórico fica no banco; vale o mais
  * recente com `effectiveAt <= agora`. Endurecer cria um contrato que vale na hora
  * e renova a trava; afrouxar cria um contrato com `effectiveAt` no futuro.
