@@ -19,6 +19,7 @@ export { useDebt, useDoneTasks, useOpenTasks, useShameList, useTask } from './ho
 
 // ---------- Escrita (cada uma grava, registra em task_events e recompila o snapshot) ----------
 // listOpenTasks: abertas sem hook (notificações e serviços, fora de componente).
+// repeatTaskTomorrow: cria a mesma tarefa pra amanhã (ver repeatTomorrowInput).
 // previewDueAt: vencimento que a tarefa teria se criada agora ("vence hoje às 23h59").
 export {
   archiveTask,
@@ -28,8 +29,14 @@ export {
   editTask,
   listOpenTasks,
   previewDueAt,
+  repeatTaskTomorrow,
   rescheduleTask,
 } from './use-cases';
+
+// quickAddInput: texto do campo rápido da tela Hoje vira tarefa (fim do dia ou com horário).
+// quickTimes: atalhos de horário do formulário ("em 2h", "hoje 18h", "amanhã 9h").
+export { quickAddInput, quickTimes } from './quick';
+export type { QuickTime } from './quick';
 
 /** Recompila e grava o snapshot do bloqueio (chamado ao abrir o app e depois de mudanças). */
 export { refreshGuardSnapshot } from '@/features/guard/snapshot';

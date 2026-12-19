@@ -32,11 +32,12 @@ import {
   completeTask,
   deleteTask,
   editTask,
+  repeatTaskTomorrow,
   rescheduleTask,
   useTask,
   type TaskView,
 } from '@/features/tasks';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -368,14 +369,39 @@ function OverdueActions({ task, now, busy, run, onComplete }: ActionsProps) {
 
 function DoneInfo({ task, now }: { task: TaskView; now: number }) {
   const late = task.doneAt !== null && task.doneAt > task.dueAt;
+  const [repeating, setRepeating] = useState(false);
+
+  async function repeat() {
+    setRepeating(true);
+    try {
+      const result = await repeatTaskTomorrow(task.id);
+      if (!result.ok) {
+        Alert.alert('Não deu pra repetir', result.error);
+        return;
+      }
+      Alert.alert('Pronto', `Criada pra ${formatWhen(result.value.dueAt, now)}.`);
+    } finally {
+      setRepeating(false);
+    }
+  }
+
   return (
-    <Notice tone="success" title="Concluída">
-      {task.doneAt === null
-        ? 'Promessa cumprida.'
-        : late
-          ? `Concluída ${formatWhen(task.doneAt, now)}, ${formatDistance(task.dueAt, task.doneAt)} depois do prazo (${formatWhen(task.dueAt, now)}).`
-          : `Concluída ${formatWhen(task.doneAt, now)}, dentro do prazo (${formatWhen(task.dueAt, now)}).`}
-    </Notice>
+    <>
+      <Notice tone="success" title="Concluída">
+        {task.doneAt === null
+          ? 'Promessa cumprida.'
+          : late
+            ? `Concluída ${formatWhen(task.doneAt, now)}, ${formatDistance(task.dueAt, task.doneAt)} depois do prazo (${formatWhen(task.dueAt, now)}).`
+            : `Concluída ${formatWhen(task.doneAt, now)}, dentro do prazo (${formatWhen(task.dueAt, now)}).`}
+      </Notice>
+      <Button
+        label="Fazer de novo amanhã"
+        variant="secondary"
+        onPress={repeat}
+        loading={repeating}
+        accessibilityHint="Cria a mesma tarefa pra amanhã"
+      />
+    </>
   );
 }
 
@@ -400,7 +426,7 @@ function ArchivedInfo({ task, now }: { task: TaskView; now: number }) {
 const styles = StyleSheet.create({
   loading: { marginTop: Spacing.six },
   summary: { gap: Spacing.one },
-  title: { fontSize: 26, fontWeight: 700, lineHeight: 32 },
+  title: { fontSize: 26, fontFamily: DisplayFont.bold, lineHeight: 32, letterSpacing: -0.4 },
   due: { fontSize: 16, fontWeight: 600 },
   meta: { fontSize: 13 },
   previewText: { fontSize: 16, fontWeight: 700 },

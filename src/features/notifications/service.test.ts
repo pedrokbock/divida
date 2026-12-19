@@ -172,10 +172,10 @@ describe('handleResponse', () => {
     expect(N.dismissNotificationAsync).toHaveBeenCalled();
   });
 
-  it('resposta vazia abre a tela de nova tarefa', async () => {
+  it('resposta vazia abre o ritual da manhã', async () => {
     await handleResponse(response(ADD_TASK_ACTION, {}, '   '));
     expect(createTask).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/tarefa/nova');
+    expect(router.push).toHaveBeenCalledWith('/manha');
   });
 
   it('se criar falhar, mostra o erro', async () => {

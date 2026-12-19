@@ -7,7 +7,7 @@ import {
   type Result,
   type TaskKind,
 } from '@/core/rules-engine';
-import { previewDueAt } from '@/features/tasks';
+import { previewDueAt, quickTimes } from '@/features/tasks';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -61,6 +61,7 @@ type TaskFormProps = {
 export function TaskForm({ value, onChange, now, autoFocus }: TaskFormProps) {
   const theme = useTheme();
   const preview = previewFor(value);
+  const quick = quickTimes(now);
   const lateEndOfDay =
     preview.ok && value.kind === 'end_of_day' && differenceInCalendarDays(preview.value, now) >= 1;
 
@@ -89,6 +90,18 @@ export function TaskForm({ value, onChange, now, autoFocus }: TaskFormProps) {
           ]}
         />
       </View>
+
+      {value.kind === 'timed' ? (
+        <View style={styles.group}>
+          <Text style={[styles.label, { color: theme.text }]}>Atalhos</Text>
+          <ChoiceChips
+            accessibilityLabel="Atalhos de horário"
+            value={quick.find((q) => q.at === value.dueAt)?.at ?? null}
+            onChange={(dueAt) => onChange({ ...value, dueAt })}
+            options={quick.map((q) => ({ value: q.at, label: q.label }))}
+          />
+        </View>
+      ) : null}
 
       {value.kind === 'timed' ? (
         <DueAtPicker

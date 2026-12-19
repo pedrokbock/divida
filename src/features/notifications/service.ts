@@ -167,7 +167,7 @@ async function scheduleMorning(settings: NotificationSettings): Promise<void> {
       title: MORNING_TITLE,
       body: MORNING_BODY,
       categoryIdentifier: MORNING_CATEGORY,
-      data: { kind: 'morning' satisfies NotificationKind, url: '/tarefa/nova' },
+      data: { kind: 'morning' satisfies NotificationKind, url: '/manha' },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -243,7 +243,7 @@ export async function handleResponse(response: Notifications.NotificationRespons
     await Notifications.dismissNotificationAsync(request.identifier).catch(() => {});
     const title = response.userText?.trim() ?? '';
     if (!title) {
-      router.push('/tarefa/nova');
+      router.push('/manha');
       return;
     }
     const result = await createTask({ title, kind: 'end_of_day' });

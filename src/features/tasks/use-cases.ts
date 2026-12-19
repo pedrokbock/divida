@@ -177,6 +177,16 @@ export function archiveTask(id: string, reason: string): Promise<Result<Task>> {
   });
 }
 
+/** Cria a mesma tarefa pra amanhã ("repetir amanhã"). A original não muda. */
+export function repeatTaskTomorrow(id: string): Promise<Result<Task>> {
+  return guarded('repeatTaskTomorrow', async () => {
+    const task = await repo.findTask(id);
+    if (!task) return fail(NOT_FOUND);
+    const at = now();
+    return createTask(rules.repeatTomorrowInput(task, at, utcOffset(at)));
+  });
+}
+
 export function rescheduleTask(id: string, newDueAt: number): Promise<Result<Task>> {
   return guarded('rescheduleTask', async () => {
     const task = await repo.findTask(id);

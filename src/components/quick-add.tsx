@@ -1,0 +1,127 @@
+// Criação rápida na tela Hoje (proposta de 19/12/2026, ideia 1): escreve e
+// confirma. Sem horário no texto, vence no fim do dia; "às 18h", "amanhã" e
+// "sexta 9h" viram tarefa com horário. "Mais opções" abre o formulário completo.
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Spacing } from '@/constants/theme';
+import { createTask, previewDueAt, quickAddInput } from '@/features/tasks';
+import { useTheme } from '@/hooks/use-theme';
+import { utcOffset } from '@/lib/clock';
+
+import { formatWhen } from './format';
+
+export function QuickAdd({ now }: { now: number }) {
+  const theme = useTheme();
+  const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const input = text.trim() ? quickAddInput(text, now, utcOffset(now)) : null;
+  const preview = input
+    ? previewDueAt(
+        input.kind === 'timed' ? { kind: 'timed', dueAt: input.dueAt } : { kind: 'end_of_day' },
+      )
+    : null;
+
+  async function submit() {
+    if (!input || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await createTask(input);
+      if (result.ok) setText('');
+      else setError(result.error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const helper = error
+    ? error
+    : preview === null
+      ? 'Sem horário, vence às 23h59. Ex.: "ligar pro banco às 18h".'
+      : preview.ok
+        ? `${input?.title} · vence ${formatWhen(preview.value, now)}`
+        : preview.error;
+  const helperColor = error || (preview && !preview.ok) ? theme.danger : theme.textSecondary;
+
+  return (
+    <View style={styles.wrap}>
+      <View
+        style={[
+          styles.row,
+          { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+        ]}
+      >
+        <TextInput
+          value={text}
+          onChangeText={(t) => {
+            setText(t);
+            setError(null);
+          }}
+          onSubmitEditing={submit}
+          placeholder="O que você vai fazer?"
+          placeholderTextColor={theme.textSecondary}
+          accessibilityLabel="Nova tarefa rápida"
+          returnKeyType="done"
+          submitBehavior="submit"
+          maxLength={200}
+          style={[styles.input, { color: theme.text }]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Criar tarefa"
+          accessibilityState={{ disabled: !input || saving }}
+          disabled={!input || saving}
+          onPress={submit}
+          style={({ pressed }) => [
+            styles.add,
+            {
+              backgroundColor: input ? theme.primary : theme.backgroundSelected,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+        >
+          <Text style={[styles.addText, { color: input ? theme.onPrimary : theme.textSecondary }]}>
+            +
+          </Text>
+        </Pressable>
+      </View>
+      <View style={styles.footer}>
+        <Text style={[styles.helper, { color: helperColor }]} numberOfLines={2}>
+          {helper}
+        </Text>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/tarefa/nova')} hitSlop={8}>
+          <Text style={[styles.more, { color: theme.primary }]}>Mais opções</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: Spacing.one },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.one,
+    minHeight: 56,
+  },
+  input: { flex: 1, fontSize: 17, paddingVertical: Spacing.two },
+  add: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addText: { fontSize: 26, fontWeight: 600, lineHeight: 30 },
+  footer: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
+  helper: { flex: 1, fontSize: 13, lineHeight: 18 },
+  more: { fontSize: 13, fontWeight: 700 },
+});
