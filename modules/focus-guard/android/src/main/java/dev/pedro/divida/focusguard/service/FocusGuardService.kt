@@ -203,7 +203,7 @@ class FocusGuardService : Service() {
     lastShownAt = elapsed
 
     if (decision == FrictionPolicy.Decision.BLOCK) {
-      BlockScreen.show(this, "app", entry.overdue)
+      BlockScreen.show(this, "app", entry.overdue, foreground)
       GuardEventLog.record(this, "blocked_app", JSONObject()
         .put("package", foreground).put("overdue", entry.overdue.size).toString())
     } else {

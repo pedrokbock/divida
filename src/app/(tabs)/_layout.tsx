@@ -2,6 +2,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { usePermissionPrompt } from '@/hooks/use-permission-prompt';
 
 // Abas: Hoje, Acertos, Controle (de uso, com o contrato), Ajustes.
 // Ícones: Material Symbols no Android (`md`, desenhados pelo expo-symbols a partir
@@ -9,6 +10,8 @@ import { Colors } from '@/constants/theme';
 export default function TabsLayout() {
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  // Faltando permissão, o assistente abre sozinho uma vez por abertura do app.
+  usePermissionPrompt();
 
   return (
     <NativeTabs
