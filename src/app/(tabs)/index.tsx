@@ -13,41 +13,15 @@ import { groupOpenTasks, plural } from '@/components/task-groups';
 import { TaskRow } from '@/components/task-row';
 import { AgendaSection } from '@/features/calendar';
 import { useDebt, useOpenTasks, type TaskView } from '@/features/tasks';
-import { useGuardStatus, type GuardStatus } from '@/hooks/use-guard-status';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
-
-/** Aviso do bloqueio: módulo ausente, permissão faltando ou serviço parado. */
-function guardWarning(guard: GuardStatus): { title: string; body: string } | null {
-  if (!guard.available) {
-    return {
-      title: 'Bloqueio indisponível neste build',
-      body: 'O módulo nativo não foi encontrado. Sem ele, nada é bloqueado.',
-    };
-  }
-  if (guard.missing.length > 0) {
-    return {
-      title: 'O bloqueio precisa de permissões',
-      body: `${guard.missing.length === 1 ? 'Falta 1 permissão' : `Faltam ${guard.missing.length} permissões`}. Sem elas, os vídeos curtos não são bloqueados.`,
-    };
-  }
-  if (!guard.serviceRunning) {
-    return {
-      title: 'O serviço de bloqueio está parado',
-      body: 'As permissões estão certas, mas o serviço não está rodando.',
-    };
-  }
-  return null;
-}
 
 export default function TodayScreen() {
   const theme = useTheme();
   const now = useNow();
   const tasks = useOpenTasks();
   const debt = useDebt();
-  const guard = useGuardStatus();
   const { overdue, today, upcoming } = groupOpenTasks(tasks, now);
-  const warning = guardWarning(guard);
 
   const open = (task: TaskView) =>
     router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
@@ -70,17 +44,6 @@ export default function TodayScreen() {
       {debt.hasDebt ? (
         <Notice tone="danger" strong title="Vídeos curtos bloqueados">
           {`${plural(debt.overdue.length, 'tarefa atrasada', 'tarefas atrasadas')}. Conclua ou arquive com justificativa pra destravar Reels, Shorts, TikTok e Kwai.`}
-        </Notice>
-      ) : null}
-
-      {warning ? (
-        <Notice
-          tone="warning"
-          title={warning.title}
-          onPress={() => router.push('/permissoes')}
-          actionLabel="Ver permissões"
-        >
-          {warning.body}
         </Notice>
       ) : null}
 

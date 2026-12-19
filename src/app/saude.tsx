@@ -1,5 +1,5 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
-import type { GuardHealthInfo, PermissionKind } from 'focus-guard';
+import type { GuardHealthInfo } from 'focus-guard';
 import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Section } from '@/components/section';
 import { Spacing } from '@/constants/theme';
 import { ABSENCE_THRESHOLD_MS } from '@/core/rules-engine';
 import { getDeviceInfoSafe } from '@/features/guard/device-info';
+import { permissionGuide, UNKNOWN_DEVICE } from '@/features/guard/permission-guide';
 import { formatDurationMs } from '@/features/guard/diagnostics';
 import { syncNativeGuardEvents } from '@/features/guard/events-sync';
 import { evaluateAbsenceDebts, loadRecentOffIntervals } from '@/features/guard/health';
@@ -24,37 +25,6 @@ import { guardNative, NO_HEALTH } from '@/features/guard/native';
 import { PERMISSION_KEYS, useGuardStatus } from '@/hooks/use-guard-status';
 import { useTheme } from '@/hooks/use-theme';
 import { now as clockNow } from '@/lib/clock';
-
-const PERMISSION_INFO: Record<PermissionKind, { title: string; why: string }> = {
-  usageAccess: {
-    title: 'Acesso ao uso',
-    why: 'Deixa o Dívida saber qual app está na frente, pra bloquear TikTok e Kwai quando houver tarefa atrasada.',
-  },
-  overlay: {
-    title: 'Sobrepor a outros apps',
-    why: 'Permite abrir a tela de bloqueio por cima do app bloqueado.',
-  },
-  batteryOptimization: {
-    title: 'Bateria sem otimização',
-    why: 'Impede que o Android (principalmente o Samsung) mate o serviço de bloqueio em segundo plano.',
-  },
-  notifications: {
-    title: 'Notificações',
-    why: 'Notificação fixa do serviço, aviso na hora se o bloqueio desligar e lembretes antes de vencer.',
-  },
-  accessibility: {
-    title: 'Acessibilidade',
-    why: 'Lê a tela do Instagram e do YouTube pra bloquear só Reels e Shorts, deixando feed, direct e o resto livres.',
-  },
-};
-
-/** Dica extra por fabricante: o ajuste padrão de bateria não basta nesses aparelhos. */
-const OEM_BATTERY_TIP: Record<string, string> = {
-  samsung:
-    'No Samsung, confira também Ajustes > Bateria > Limites de uso em segundo plano: o Dívida não pode estar em "Apps em suspensão" nem em "Apps em suspensão profunda".',
-  xiaomi:
-    'Na Xiaomi, ligue também a "Inicialização automática" do Dívida e deixe a economia de bateria do app em "Sem restrições".',
-};
 
 /** Espera curta antes de reler o estado do serviço (ele sobe e desce em segundo plano). */
 const SERVICE_REFRESH_DELAY_MS = 600;
@@ -83,7 +53,9 @@ export default function HealthScreen() {
   const guard = useGuardStatus();
   const [data, setData] = useState<Data | null>(null);
   const device = getDeviceInfoSafe();
-  const manufacturer = device.ok ? device.info.manufacturer.toLowerCase() : '';
+  const deviceRef = device.ok
+    ? { manufacturer: device.info.manufacturer, sdk: device.info.sdk }
+    : UNKNOWN_DEVICE;
 
   const reload = useCallback(async () => {
     await syncNativeGuardEvents();
@@ -206,9 +178,12 @@ export default function HealthScreen() {
       </Section>
 
       <Section title="Passo a passo" count={pending.length || undefined}>
+        {pending.length > 0 ? (
+          <Button label="Configurar com o assistente" onPress={() => router.push('/permissoes')} />
+        ) : null}
         {steps.map(({ kind, granted }, index) => {
-          const info = PERMISSION_INFO[kind];
-          const tip = kind === 'batteryOptimization' ? OEM_BATTERY_TIP[manufacturer] : undefined;
+          const info = permissionGuide(kind, deviceRef);
+          const tip = info.tip;
           return (
             <View
               key={kind}
