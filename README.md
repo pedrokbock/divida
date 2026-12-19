@@ -13,7 +13,7 @@ App Android que junta tarefas e bloqueio de distração. Tarefa prometida que ve
 - **Dois tipos de tarefa:** fim do dia (vence às 23h59) ou com horário (vence na hora marcada, no mínimo 1h depois de criada).
 - **Rascunho de 1 hora:** logo depois de criada, a tarefa pode ser editada ou apagada. Depois vira promessa travada: não se apaga, só se conclui (ou se reagenda uma vez, antes de vencer).
 - **Um degrau só:** qualquer tarefa atrasada bloqueia todos os vídeos curtos do contrato.
-- **Área da vergonha:** arquivar uma tarefa atrasada exige uma justificativa de 50+ caracteres e fica registrado.
+- **Acertos:** arquivar uma tarefa atrasada exige uma justificativa de 50+ caracteres e fica registrado.
 - **Contrato de rigidez:** escolhe os alvos e trava por 21 dias. Endurecer vale na hora; afrouxar só depois da trava e com espera de 24h.
 
 ## Arquitetura

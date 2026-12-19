@@ -3,7 +3,7 @@ import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
-// Abas: Hoje, Vergonha, Contrato, Ajustes.
+// Abas: Hoje, Acertos, Contrato, Ajustes.
 // Ícones: Material Symbols no Android (`md`, desenhados pelo expo-symbols a partir
 // da fonte que vem no pacote JS) e SF Symbols no iOS (`sf`).
 export default function TabsLayout() {
@@ -21,8 +21,8 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon md="today" sf="calendar" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="vergonha">
-        <NativeTabs.Trigger.Label>Vergonha</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="acertos">
+        <NativeTabs.Trigger.Label>Acertos</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="sentiment_dissatisfied" sf="face.dashed" />
       </NativeTabs.Trigger>
 

@@ -110,7 +110,7 @@ export default function BackupScreen() {
 
       <Section
         title="Exportar"
-        hint="Gera um arquivo JSON com tarefas, histórico, área da vergonha, contratos, log de guarda e ajustes."
+        hint="Gera um arquivo JSON com tarefas, histórico, acertos, contratos, log de guarda e ajustes."
       >
         <Button
           label="Exportar backup"

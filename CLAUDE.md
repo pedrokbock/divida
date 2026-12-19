@@ -30,7 +30,7 @@ Regras específicas do Expo (SDK, comandos, docs versionadas): ver `AGENTS.md`.
 ## Regras do produto que mais afetam código
 
 - Dois tipos de tarefa: `end_of_day` (vence 23h59) e `timed` (vence na hora). Fim do dia criada depois das 23h vale o dia seguinte.
-- Primeira hora depois de criada: rascunho (edita, apaga). Depois: travada, só conclui; se vencer, conclui ou arquiva com justificativa (área da vergonha). Tarefa travada não se apaga.
+- Primeira hora depois de criada: rascunho (edita, apaga). Depois: travada, só conclui; se vencer, conclui ou arquiva com justificativa (Acertos). Tarefa travada não se apaga.
 - Bloqueio de um degrau só: qualquer tarefa atrasada bloqueia todo vídeo curto. Feed, direct e o resto do YouTube nunca bloqueiam.
 - Contrato de rigidez travado por 21 dias; endurecer vale na hora, afrouxar só depois do prazo e com espera de 24h.
 

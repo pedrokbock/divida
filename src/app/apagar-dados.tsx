@@ -69,7 +69,7 @@ export default function WipeDataScreen() {
   function confirmAndWipe() {
     Alert.alert(
       'Apagar tudo agora?',
-      'Tarefas, histórico, área da vergonha, contrato e ajustes somem deste aparelho. Não dá pra desfazer.',
+      'Tarefas, histórico, acertos, contrato e ajustes somem deste aparelho. Não dá pra desfazer.',
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: 'Apagar tudo', style: 'destructive', onPress: () => void wipe() },
@@ -97,7 +97,7 @@ export default function WipeDataScreen() {
       }
       // Estado inicial: volta pra aba Hoje, sem histórico de navegação.
       if (router.canDismiss()) router.dismissAll();
-      router.replace('/(tabs)/index');
+      router.replace('/');
       Alert.alert('Pronto', 'Todos os seus dados foram apagados deste aparelho.');
     } catch (e) {
       console.warn('[apagar-dados] erro inesperado', e);
@@ -112,9 +112,9 @@ export default function WipeDataScreen() {
   return (
     <Screen>
       <Notice tone="danger" title="Isto apaga tudo e não tem volta">
-        Apaga do aparelho as tarefas, o histórico, a área da vergonha, o contrato, os ajustes e o
-        registro do bloqueio; para o serviço de bloqueio e cancela as notificações. Nada disso
-        existe fora do celular, então não há cópia pra recuperar.
+        Apaga do aparelho as tarefas, o histórico, os acertos, o contrato, os ajustes e o registro
+        do bloqueio; para o serviço de bloqueio e cancela as notificações. Nada disso existe fora do
+        celular, então não há cópia pra recuperar.
       </Notice>
 
       {status?.kind === 'idle' ? (

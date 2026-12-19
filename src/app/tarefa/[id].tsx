@@ -336,7 +336,7 @@ function OverdueActions({ task, now, busy, run, onComplete }: ActionsProps) {
 
       <Section
         title="Arquivar com justificativa"
-        hint="A tarefa vai pra área da vergonha com o que você prometeu, quando venceu e o que você escrever aqui. Destrava, mas fica registrado."
+        hint="A tarefa vai pros Acertos com o que você prometeu, quando venceu e o que você escrever aqui. Destrava, mas fica registrado."
       >
         <TextField
           label="Por que não foi feita?"
@@ -353,7 +353,7 @@ function OverdueActions({ task, now, busy, run, onComplete }: ActionsProps) {
           helperTone={enough ? 'success' : 'default'}
         />
         <Button
-          label="Arquivar na área da vergonha"
+          label="Arquivar com justificativa"
           variant="danger"
           onPress={() => void run('archive', () => archiveTask(task.id, reason.trim()))}
           loading={busy === 'archive'}
@@ -383,7 +383,7 @@ function ArchivedInfo({ task, now }: { task: TaskView; now: number }) {
   const theme = useTheme();
   return (
     <>
-      <Notice tone="danger" title="Arquivada na área da vergonha">
+      <Notice tone="danger" title="Arquivada nos Acertos">
         {`Venceu ${formatWhen(task.dueAt, now)}${task.archivedAt !== null ? ` e foi arquivada ${formatWhen(task.archivedAt, now)}` : ''}.`}
       </Notice>
       <Section title="Justificativa">

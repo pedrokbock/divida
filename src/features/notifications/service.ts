@@ -248,8 +248,8 @@ export async function handleResponse(response: Notifications.NotificationRespons
     }
     const result = await createTask({ title, kind: 'end_of_day' });
     if (result.ok) {
-      // A aba Hoje (index do grupo de abas); "/" não aparece nas rotas tipadas.
-      router.navigate('/(tabs)/index');
+      // A aba Hoje (index do grupo de abas).
+      router.navigate('/');
     } else {
       Alert.alert('Não deu pra criar a tarefa', result.error);
     }

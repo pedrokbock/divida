@@ -4,7 +4,7 @@ Data: 17/12/2026 · Status: aceito
 
 ## Contexto
 
-Sem backend, trocar de celular ou reinstalar o app perde tarefas, área da vergonha, contratos e o log de guarda. Um backup exportável resolve, mas um import livre seria a saída mais fácil das regras: exportar, editar o JSON (tarefa atrasada vira concluída, contrato afrouxado) e importar por cima.
+Sem backend, trocar de celular ou reinstalar o app perde tarefas, acertos, contratos e o log de guarda. Um backup exportável resolve, mas um import livre seria a saída mais fácil das regras: exportar, editar o JSON (tarefa atrasada vira concluída, contrato afrouxado) e importar por cima.
 
 ## Decisão
 

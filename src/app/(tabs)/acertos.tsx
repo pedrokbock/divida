@@ -26,7 +26,7 @@ export default function ShameScreen() {
     <Screen tab>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-          Área da vergonha
+          Acertos de contas
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Promessas que venceram e foram arquivadas, com a justificativa que você escreveu.

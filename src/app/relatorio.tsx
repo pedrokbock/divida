@@ -168,7 +168,7 @@ function ReportBody({ data }: { data: ReportData }) {
             }
           />
           <Stat
-            label="Arquivadas (vergonha)"
+            label="Arquivadas com justificativa"
             value={String(current.debts.archived)}
             diff={
               previous

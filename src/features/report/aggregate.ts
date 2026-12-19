@@ -93,7 +93,7 @@ export interface Report {
     completedOnTime: number;
     /** Concluídas com atraso no intervalo: dívida paga. */
     paidLate: number;
-    /** Arquivadas com justificativa no intervalo (área da vergonha). */
+    /** Arquivadas com justificativa no intervalo (Acertos). */
     archived: number;
     /** Tempo com pelo menos uma tarefa atrasada, dentro do intervalo. */
     debtMs: number;
