@@ -5,6 +5,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export const PHASE_LABEL: Record<TaskPhase, string> = {
+  undated: 'Sem data',
   draft: 'Rascunho',
   locked: 'Travada',
   overdue: 'Atrasada',
@@ -17,6 +18,7 @@ export function PhaseBadge({ phase }: { phase: TaskPhase }) {
   const theme = useTheme();
 
   const colors = {
+    undated: { bg: theme.backgroundSelected, fg: theme.textSecondary },
     draft: { bg: theme.warningSoft, fg: theme.warning },
     locked: { bg: theme.backgroundSelected, fg: theme.text },
     overdue: { bg: theme.danger, fg: theme.onDanger },

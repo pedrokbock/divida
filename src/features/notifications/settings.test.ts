@@ -10,6 +10,9 @@ describe('parseNotificationSettings', () => {
       morningHour: 8,
       morningMinute: 0,
       taskRemindersEnabled: true,
+      morningSecondEnabled: true,
+      endOfDayReminderEnabled: true,
+      urgentP1Enabled: false,
     });
   });
 
@@ -24,12 +27,15 @@ describe('parseNotificationSettings', () => {
       morningHour: 7,
       morningMinute: 30,
       taskRemindersEnabled: false,
+      urgentP1Enabled: true,
     });
     expect(parseNotificationSettings(raw)).toEqual({
+      ...DEFAULT_NOTIFICATION_SETTINGS,
       morningEnabled: false,
       morningHour: 7,
       morningMinute: 30,
       taskRemindersEnabled: false,
+      urgentP1Enabled: true,
     });
   });
 

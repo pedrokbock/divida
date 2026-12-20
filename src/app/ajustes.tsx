@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { CalendarSettings } from '@/features/calendar/settings-ui';
 import { formatTime } from '@/features/notifications';
 import { variantFeatures } from '@/features/variant';
@@ -28,10 +28,8 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.flex}>
-      <SafeAreaView style={styles.flex} edges={['top']}>
+      <SafeAreaView style={styles.flex} edges={['bottom']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="subtitle">Ajustes</ThemedText>
-
           {permission.state && permission.state !== 'granted' ? (
             <Section title="Permissão">
               <ButtonRow
@@ -139,7 +137,7 @@ const styles = StyleSheet.create({
   content: {
     gap: Spacing.four,
     padding: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
+    paddingBottom: Spacing.four,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',

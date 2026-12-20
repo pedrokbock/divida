@@ -10,12 +10,19 @@
 import {
   ALL_APP_TARGETS,
   ALL_CONTENT_TARGETS,
+  DEFAULT_PRIORITY,
+  INBOX_PROJECT_ID,
+  isValidColor,
   legacyRules,
   type AppRule,
   type AppTarget,
   type ContentTarget,
   type Contract,
+  type Label,
+  type Priority,
+  type Project,
   type Result,
+  type Section,
   type TaskEventType,
   type TaskKind,
   type TaskStatus,
@@ -24,8 +31,12 @@ import {
 import { parseRules } from '@/features/contract/mapping';
 
 export const BACKUP_APP_ID = 'divida';
-/** 2: contratos com `rules` (regras por app, 18/12/2026). O 1, com `apps` e `content`, ainda importa. */
-export const BACKUP_FORMAT_VERSION = 2;
+/**
+ * 3: modelo de tarefas no estilo Todoist (ADR 0014): projetos, seções, etiquetas,
+ * prioridade, sub-tarefas, data planejada e prazo nulo. O 2 (contratos com `rules`,
+ * 18/12/2026) e o 1 (`apps` e `content`) ainda importam: o que faltar ganha o padrão.
+ */
+export const BACKUP_FORMAT_VERSION = 3;
 
 /**
  * Chaves de settings que são do aparelho, não do usuário: não saem no backup e,
@@ -43,6 +54,8 @@ const TASK_EVENT_TYPES: readonly TaskEventType[] = [
   'done',
   'archived',
   'deleted',
+  'uncompleted',
+  'date_changed',
 ];
 
 /** Maior instante aceito (o limite do Date do JavaScript, ano 275760). */
@@ -57,13 +70,27 @@ export interface BackupTask {
   id: string;
   title: string;
   kind: TaskKind;
-  dueAt: number;
+  /** Prazo final; nulo = tarefa sem data. */
+  dueAt: number | null;
+  plannedAt: number | null;
   status: TaskStatus;
   doneAt: number | null;
   archivedAt: number | null;
   archiveReason: string | null;
   reschedules: number;
   createdAt: number;
+  projectId: string;
+  sectionId: string | null;
+  parentId: string | null;
+  priority: Priority;
+  recurrenceId: string | null;
+  sortOrder: number;
+}
+
+/** Etiqueta aplicada a uma tarefa. */
+export interface BackupTaskLabel {
+  taskId: string;
+  labelId: string;
 }
 
 export interface BackupTaskEvent {
@@ -107,6 +134,11 @@ export interface BackupAbsenceDebt {
 }
 
 export interface BackupData {
+  /** Opcionais no arquivo (formatos 1 e 2 não têm); ausentes viram lista vazia. */
+  projects: Project[];
+  sections: Section[];
+  labels: Label[];
+  taskLabels: BackupTaskLabel[];
   tasks: BackupTask[];
   taskEvents: BackupTaskEvent[];
   contracts: BackupContract[];
@@ -139,6 +171,10 @@ export function buildBackup(data: BackupData, exportedAt: number): BackupFile {
     app: BACKUP_APP_ID,
     formatVersion: BACKUP_FORMAT_VERSION,
     exportedAt,
+    projects: data.projects,
+    sections: data.sections,
+    labels: data.labels,
+    taskLabels: data.taskLabels,
     tasks: data.tasks,
     taskEvents: data.taskEvents,
     contracts: data.contracts,
@@ -304,6 +340,37 @@ class FieldReader {
     return v as T;
   }
 
+  /** Inteiro opcional: ausente vira `fallback`. */
+  optionalInt(field: string, min: number, max: number, fallback: number): number | undefined {
+    return field in this.obj ? this.int(field, min, max) : fallback;
+  }
+
+  /** Texto ou null opcional: ausente vira null. */
+  optionalStringOrNull(field: string): string | null | undefined {
+    return field in this.obj ? this.stringOrNull(field) : null;
+  }
+
+  /** Timestamp ou null opcional: ausente vira `fallback`. */
+  optionalTimestampOrNull(field: string, fallback: number | null): number | null | undefined {
+    return field in this.obj ? this.timestampOrNull(field) : fallback;
+  }
+
+  boolean(field: string): boolean | undefined {
+    const v = this.obj[field];
+    if (!(field in this.obj)) return this.fail(field, 'está faltando');
+    if (typeof v !== 'boolean') {
+      return this.fail(field, `deveria ser verdadeiro/falso, veio ${describe(v)}`);
+    }
+    return v;
+  }
+
+  color(field: string): string | undefined {
+    const v = this.string(field);
+    if (v === undefined) return undefined;
+    if (!isValidColor(v)) return this.fail(field, `deveria ser uma cor #RRGGBB, veio "${v}"`);
+    return v;
+  }
+
   /** Campo presente no objeto? */
   has(field: string): boolean {
     return field in this.obj;
@@ -387,6 +454,14 @@ const TASK_FIELDS = [
   'archiveReason',
   'reschedules',
   'createdAt',
+  // Formato 3 em diante (ausentes nos formatos 1 e 2).
+  'plannedAt',
+  'projectId',
+  'sectionId',
+  'parentId',
+  'priority',
+  'recurrenceId',
+  'sortOrder',
 ] as const;
 
 function readTask(r: FieldReader, out: Collector, where: string): BackupTask | undefined {
@@ -395,15 +470,28 @@ function readTask(r: FieldReader, out: Collector, where: string): BackupTask | u
     id: r.string('id'),
     title: r.string('title'),
     kind: r.oneOf('kind', TASK_KINDS),
-    dueAt: r.timestamp('dueAt'),
+    dueAt: r.timestampOrNull('dueAt'),
     status: r.oneOf('status', TASK_STATUSES),
     doneAt: r.timestampOrNull('doneAt'),
     archivedAt: r.timestampOrNull('archivedAt'),
     archiveReason: r.stringOrNull('archiveReason'),
     reschedules: r.int('reschedules', 0, 1_000),
     createdAt: r.timestamp('createdAt'),
+    // Backup antigo: a data planejada nasce igual ao prazo (como na migração).
+    plannedAt: undefined as number | null | undefined,
+    projectId: r.has('projectId') ? r.string('projectId') : INBOX_PROJECT_ID,
+    sectionId: r.optionalStringOrNull('sectionId'),
+    parentId: r.optionalStringOrNull('parentId'),
+    priority: r.optionalInt('priority', 1, 4, DEFAULT_PRIORITY) as Priority | undefined,
+    recurrenceId: r.optionalStringOrNull('recurrenceId'),
+    sortOrder: r.optionalInt('sortOrder', 0, MAX_TIMESTAMP, 0),
   };
+  task.plannedAt = r.optionalTimestampOrNull('plannedAt', task.dueAt ?? null);
   if (!complete(task)) return undefined;
+  if (task.parentId === task.id) {
+    out.add(`${where} ("${task.title}"): é passo dela mesma.`);
+    return undefined;
+  }
 
   // Coerência do status com as datas (o que os casos de uso sempre gravam juntos).
   const bad = (msg: string) => out.add(`${where} ("${task.title}"): ${msg}.`);
@@ -492,6 +580,56 @@ function readContract(r: FieldReader, out: Collector, where: string): BackupCont
     return undefined;
   }
   return c;
+}
+
+const PROJECT_FIELDS = ['id', 'name', 'color', 'favorite', 'sortOrder', 'createdAt'] as const;
+
+function readProject(r: FieldReader): Project | undefined {
+  r.onlyKnown(PROJECT_FIELDS);
+  const p = {
+    id: r.string('id'),
+    name: r.string('name'),
+    color: r.color('color'),
+    favorite: r.boolean('favorite'),
+    sortOrder: r.int('sortOrder', 0, MAX_TIMESTAMP),
+    createdAt: r.timestamp('createdAt'),
+  };
+  return complete(p) ? p : undefined;
+}
+
+const SECTION_FIELDS = ['id', 'projectId', 'name', 'sortOrder', 'createdAt'] as const;
+
+function readSection(r: FieldReader): Section | undefined {
+  r.onlyKnown(SECTION_FIELDS);
+  const s = {
+    id: r.string('id'),
+    projectId: r.string('projectId'),
+    name: r.string('name'),
+    sortOrder: r.int('sortOrder', 0, MAX_TIMESTAMP),
+    createdAt: r.timestamp('createdAt'),
+  };
+  return complete(s) ? s : undefined;
+}
+
+const LABEL_FIELDS = ['id', 'name', 'color', 'createdAt'] as const;
+
+function readLabel(r: FieldReader): Label | undefined {
+  r.onlyKnown(LABEL_FIELDS);
+  const l = {
+    id: r.string('id'),
+    name: r.string('name'),
+    color: r.color('color'),
+    createdAt: r.timestamp('createdAt'),
+  };
+  return complete(l) ? l : undefined;
+}
+
+const TASK_LABEL_FIELDS = ['taskId', 'labelId'] as const;
+
+function readTaskLabel(r: FieldReader): BackupTaskLabel | undefined {
+  r.onlyKnown(TASK_LABEL_FIELDS);
+  const t = { taskId: r.string('taskId'), labelId: r.string('labelId') };
+  return complete(t) ? t : undefined;
 }
 
 const GUARD_EVENT_FIELDS = ['id', 'type', 'at', 'meta'] as const;
@@ -600,6 +738,10 @@ const ROOT_FIELDS = [
   'app',
   'formatVersion',
   'exportedAt',
+  'projects',
+  'sections',
+  'labels',
+  'taskLabels',
   'tasks',
   'taskEvents',
   'contracts',
@@ -640,6 +782,17 @@ export function validateBackup(input: unknown): ValidationResult {
   root.onlyKnown(ROOT_FIELDS);
   const exportedAt = root.timestamp('exportedAt');
 
+  // Campos do formato 3: backup antigo (1 e 2) não tem e continua válido.
+  const optionalList = <T>(
+    field: string,
+    label: string,
+    each: (r: FieldReader) => T | undefined,
+  ): T[] => (field in input ? readList(input, field, label, out, (r) => each(r)) : []);
+  const projects = optionalList('projects', 'Projeto', readProject);
+  const sections = optionalList('sections', 'Seção', readSection);
+  const labels = optionalList('labels', 'Etiqueta', readLabel);
+  const taskLabels = optionalList('taskLabels', 'Etiqueta de tarefa', readTaskLabel);
+
   const tasks = readList(input, 'tasks', 'Tarefa', out, (r, _o, where) => readTask(r, out, where));
   const taskEvents = readList(input, 'taskEvents', 'Evento de tarefa', out, (r, _o, where) =>
     readTaskEvent(r, out, where),
@@ -669,8 +822,52 @@ export function validateBackup(input: unknown): ValidationResult {
   checkUnique(usageDaily, (u) => `${u.day} ${u.package}`, 'Uso diário', out);
 
   checkUnique(absenceDebts, (a) => a.id, 'Id de dívida por ausência', out);
+  checkUnique(projects, (p) => p.id, 'Id de projeto', out);
+  checkUnique(sections, (s) => s.id, 'Id de seção', out);
+  checkUnique(labels, (l) => l.id, 'Id de etiqueta', out);
+  checkUnique(taskLabels, (t) => `${t.taskId} ${t.labelId}`, 'Etiqueta de tarefa', out);
 
+  // A Entrada sempre existe no aparelho: se o arquivo não a traz, vale a que já está lá.
+  const projectIds = new Set([INBOX_PROJECT_ID, ...projects.map((p) => p.id)]);
+  const sectionById = new Map(sections.map((s) => [s.id, s]));
+  const labelIds = new Set(labels.map((l) => l.id));
+  for (const section of sections) {
+    if (!projectIds.has(section.projectId)) {
+      out.add(`Seção "${section.name}" aponta pra projeto que não está no backup.`);
+    }
+  }
   const taskIds = new Set(tasks.map((t) => t.id));
+  const parentOf = new Map(tasks.map((t) => [t.id, t.parentId]));
+  for (const task of tasks) {
+    if (!projectIds.has(task.projectId)) {
+      out.add(`Tarefa "${task.title}" aponta pra projeto que não está no backup.`);
+    }
+    if (task.sectionId !== null && sectionById.get(task.sectionId)?.projectId !== task.projectId) {
+      out.add(`Tarefa "${task.title}" aponta pra seção que não é do projeto dela.`);
+    }
+    if (task.parentId !== null) {
+      if (!taskIds.has(task.parentId)) {
+        out.add(`Tarefa "${task.title}" é passo de uma tarefa que não está no backup.`);
+      } else {
+        // Ciclo de pais (A é pai de B, B é pai de A) deixaria as duas sem cobrar.
+        const seen = new Set<string>([task.id]);
+        for (let p = parentOf.get(task.id); p != null; p = parentOf.get(p)) {
+          if (seen.has(p)) {
+            out.add(`Tarefa "${task.title}" está num ciclo de passos.`);
+            break;
+          }
+          seen.add(p);
+        }
+      }
+    }
+  }
+  for (const tl of taskLabels) {
+    if (!taskIds.has(tl.taskId) || !labelIds.has(tl.labelId)) {
+      out.add('Etiqueta de tarefa aponta pra tarefa ou etiqueta que não está no backup.');
+      break;
+    }
+  }
+
   for (const debt of absenceDebts) {
     if (!taskIds.has(debt.taskId)) {
       out.add(`Dívida por ausência "${debt.id}" aponta pra tarefa que não está no backup.`);
@@ -689,6 +886,10 @@ export function validateBackup(input: unknown): ValidationResult {
       app: BACKUP_APP_ID,
       formatVersion: BACKUP_FORMAT_VERSION,
       exportedAt,
+      projects,
+      sections,
+      labels,
+      taskLabels,
       tasks,
       taskEvents,
       contracts,
@@ -720,6 +921,7 @@ export function parseBackup(text: string): ValidationResult {
 
 /** Resumo pra tela ("3 tarefas, 1 contrato..."). */
 export function summarizeBackup(data: Pick<BackupData, 'tasks' | 'contracts'>): string {
+  // (Projetos, seções e etiquetas entram junto, mas o resumo fala só do que pesa: tarefas e contratos.)
   const t = data.tasks.length;
   const c = data.contracts.length;
   const tasks = t === 1 ? '1 tarefa' : `${t} tarefas`;

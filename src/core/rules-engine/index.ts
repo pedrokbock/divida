@@ -1,12 +1,14 @@
 // API pública do rules-engine. Quem está fora da pasta importa só daqui.
 // Assinaturas fixadas no início da fase 2. Implementações por assunto:
-// task.ts (tarefas), contract.ts (contrato de rigidez), timeline.ts (snapshot
+// task.ts (tarefas), subtasks.ts (passos), undo.ts (desfazer conclusão), organize.ts (projetos, prioridade, datas), recurrence.ts (ocorrências), contract.ts (contrato de rigidez), timeline.ts (snapshot
 // lido pelo Kotlin), rules.ts (regras por app do contrato), focus.ts (eventos "[foco]" da agenda), routine.ts (rotinas), time.ts (horário local com fuso explícito).
 export * from './types';
 export { isOverdue } from './overdue';
 export {
   computeDueAt,
   dueAtFor,
+  firstDeadlineFor,
+  plannedAtFor,
   taskPhase,
   canEdit,
   canDelete,
@@ -16,6 +18,34 @@ export {
   hasDebt,
   repeatTomorrowInput,
 } from './task';
+export type { PhaseOptions } from './task';
+export {
+  activeParentOf,
+  chargingTasks,
+  completeWithSteps,
+  descendantsOf,
+  isActiveStep,
+  overdueTasks,
+} from './subtasks';
+export type { DatedTask } from './subtasks';
+export { isUndoFree, stepsToReopen, uncompleteTask, undoWindowEndsAt } from './undo';
+export type { UndoKind, UndoOutcome } from './undo';
+export { overdueByRecurrence } from './recurrence';
+export {
+  COLOR_PALETTE,
+  DEFAULT_COLOR,
+  MAX_NAME_LENGTH,
+  canChangeProject,
+  canSetParent,
+  changePlannedAt,
+  giveFirstDate,
+  isPriority,
+  isValidColor,
+  moveTask,
+  normalizeColor,
+  normalizeName,
+  setPriority,
+} from './organize';
 export { activeContract, pendingContract, planContractChange } from './contract';
 export type { ContractChange } from './contract';
 export { compileTimeline } from './timeline';

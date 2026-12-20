@@ -1,0 +1,141 @@
+import {
+  countByDay,
+  dayKey,
+  groupByDay,
+  monthGrid,
+  taskDay,
+  weekOffsetOf,
+  weekStrip,
+} from './group-by-day';
+
+const at = (m: number, d: number, h = 12, min = 0) => new Date(2026, m - 1, d, h, min).getTime();
+// 20/12/2026 é domingo.
+const NOW = at(12, 20, 10);
+
+const task = (id: string, plannedAt: number | null, dueAt: number | null) => ({
+  id,
+  plannedAt,
+  dueAt,
+});
+const event = (id: string, start: number, end: number, allDay = false) => ({
+  id,
+  start,
+  end,
+  allDay,
+});
+
+describe('taskDay', () => {
+  it('prefere a data planejada ao prazo', () => {
+    expect(taskDay(task('a', at(12, 22), at(12, 25)))).toBe(at(12, 22, 0));
+  });
+  it('usa o prazo sem data planejada e null sem nada', () => {
+    expect(taskDay(task('a', null, at(12, 25, 23, 59)))).toBe(at(12, 25, 0));
+    expect(taskDay(task('a', null, null))).toBeNull();
+  });
+});
+
+describe('groupByDay', () => {
+  it('agrupa por dia, ordena e separa atrasadas e sem data', () => {
+    const g = groupByDay(
+      [
+        task('late', null, at(12, 18, 23, 59)),
+        task('b', null, at(12, 23, 23, 59)),
+        task('a', at(12, 21), at(12, 30)),
+        task('c', at(12, 21), null),
+        task('none', null, null),
+      ],
+      [],
+      NOW,
+    );
+    expect(g.earlier.map((t) => t.id)).toEqual(['late']);
+    expect(g.undated.map((t) => t.id)).toEqual(['none']);
+    expect(g.days.map((d) => [d.key, d.tasks.map((t) => t.id)])).toEqual([
+      ['2026-12-21', ['a', 'c']],
+      ['2026-12-23', ['b']],
+    ]);
+  });
+
+  it('põe evento no meio, dia inteiro primeiro, e repete o que cruza dias', () => {
+    const g = groupByDay(
+      [task('t', at(12, 21), null)],
+      [
+        event('x', at(12, 21, 15), at(12, 21, 16)),
+        event('y', at(12, 21, 9), at(12, 21, 10)),
+        event('d', at(12, 21, 0), at(12, 22, 0), true),
+        event('multi', at(12, 24, 20), at(12, 26, 8)),
+      ],
+      NOW,
+    );
+    expect(g.days.map((d) => d.key)).toEqual([
+      '2026-12-21',
+      '2026-12-24',
+      '2026-12-25',
+      '2026-12-26',
+    ]);
+    expect(g.days[0].events.map((e) => e.id)).toEqual(['d', 'y', 'x']);
+    expect(g.days[0].tasks).toHaveLength(1);
+  });
+
+  it('evento que termina à meia-noite não toca o dia seguinte', () => {
+    const g = groupByDay([], [event('e', at(12, 20, 22), at(12, 21, 0))], NOW);
+    expect(g.days.map((d) => d.key)).toEqual(['2026-12-20']);
+  });
+
+  it('ignora o que vem antes de `from` e mantém o que já passou hoje', () => {
+    const g = groupByDay(
+      [task('a', at(12, 21), null), task('b', at(12, 23), null)],
+      [event('e', at(12, 20, 8), at(12, 20, 9))],
+      NOW,
+      { from: at(12, 22) },
+    );
+    expect(g.days.map((d) => d.key)).toEqual(['2026-12-23']);
+  });
+
+  it('estado vazio', () => {
+    expect(groupByDay([], [], NOW)).toEqual({ earlier: [], days: [], undated: [] });
+  });
+});
+
+describe('weekStrip', () => {
+  it('traz segunda a domingo com contagem e o dia de hoje', () => {
+    const counts = countByDay([task('a', at(12, 21), null), task('b', null, at(12, 21, 23, 59))]);
+    const week = weekStrip(NOW, 0, counts);
+    expect(week.map((c) => c.key)).toEqual([
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]);
+    expect(week[6].isToday).toBe(true);
+    expect(week[0].isPast).toBe(true);
+    const next = weekStrip(NOW, 1, counts);
+    expect(next[0].key).toBe('2026-12-21');
+    expect(next[0].count).toBe(2);
+  });
+});
+
+describe('monthGrid', () => {
+  it('completa semanas e marca dias de fora', () => {
+    const { weeks } = monthGrid(NOW, 0, new Map());
+    expect(weeks.every((w) => w.length === 7)).toBe(true);
+    expect(weeks[0][0].key).toBe('2026-11-30');
+    expect(weeks[0][0].outside).toBe(true);
+    expect(weeks.flat().filter((c) => !c.outside)).toHaveLength(31);
+    expect(weeks.flat().find((c) => c.isToday)?.key).toBe('2026-12-20');
+  });
+  it('desloca de mês', () => {
+    const { month } = monthGrid(NOW, 1, new Map());
+    expect(dayKey(month)).toBe('2027-01-01');
+  });
+});
+
+describe('weekOffsetOf', () => {
+  it('conta semanas a partir da de hoje', () => {
+    expect(weekOffsetOf(at(12, 20), NOW)).toBe(0);
+    expect(weekOffsetOf(at(12, 21), NOW)).toBe(1);
+    expect(weekOffsetOf(at(12, 10), NOW)).toBe(-1);
+  });
+});

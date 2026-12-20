@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Fab } from '@/components/fab';
 import { GuardBanner } from '@/components/guard-banner';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { guardBanner } from '@/features/guard/permission-prompt';
@@ -74,6 +75,7 @@ function Frame({ children, tab = false, footer, top }: ScreenProps & { top: Reac
           <View style={styles.inner}>{footer}</View>
         </View>
       ) : null}
+      {tab ? <Fab /> : null}
     </KeyboardAvoidingView>
   );
 }

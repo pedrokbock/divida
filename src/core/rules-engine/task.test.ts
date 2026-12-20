@@ -11,6 +11,7 @@ import {
   taskPhase,
   type Result,
   type Task,
+  TASK_DEFAULTS,
 } from './index';
 
 const MIN = 60 * 1000;
@@ -21,6 +22,8 @@ const due = Date.UTC(2026, 11, 17, 20, 0); // 17:00 em Brasília
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
+    ...TASK_DEFAULTS,
+    plannedAt: due,
     id: 't1',
     title: 'Mandar o relatório',
     kind: 'timed',
@@ -139,7 +142,7 @@ describe('completeTask', () => {
   it('conclusão atrasada guarda a hora real e sai da fase atrasada', () => {
     const now = due + 3 * HOUR;
     const result = value(completeTask(task(), now));
-    expect(result.doneAt).toBeGreaterThan(result.dueAt);
+    expect(result.doneAt).toBeGreaterThan(result.dueAt ?? Infinity);
     expect(taskPhase(result, now)).toBe('done');
   });
 
@@ -214,7 +217,8 @@ describe('rescheduleTask', () => {
 
   it('reagenda tarefa travada antes de vencer', () => {
     const result = value(rescheduleTask(task(), due + HOUR, locked));
-    expect(result).toEqual({ ...task(), dueAt: due + HOUR, reschedules: 1 });
+    // A data planejada acompanha o prazo quando eram o mesmo instante.
+    expect(result).toEqual({ ...task(), dueAt: due + HOUR, plannedAt: due + HOUR, reschedules: 1 });
   });
 
   it('reagenda no último milissegundo do prazo', () => {

@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
+import { TASK_DEFAULTS } from '@/core/rules-engine';
 import { createTask, listOpenTasks } from '@/features/tasks';
 import { now } from '@/lib/clock';
 
@@ -12,6 +13,7 @@ import {
   applySchedules,
   CHANNEL_MORNING,
   CHANNEL_TASKS,
+  CHANNEL_URGENT,
   handleResponse,
   MORNING_CATEGORY,
   rescheduleTaskReminders,
@@ -24,9 +26,10 @@ import {
 
 // jest.mock sobe pro topo do arquivo na hora de rodar (babel-jest).
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { DEFAULT: 5, HIGH: 6 },
+  AndroidImportance: { DEFAULT: 5, HIGH: 6, MAX: 7 },
   SchedulableTriggerInputTypes: { DAILY: 'daily', DATE: 'date' },
   DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+  setNotificationChannelAsync: jest.fn(async () => null),
   cancelScheduledNotificationAsync: jest.fn(async () => {}),
   scheduleNotificationAsync: jest.fn(async (r: { identifier: string }) => r.identifier),
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
@@ -34,7 +37,7 @@ jest.mock('expo-notifications', () => ({
 }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/data/db', () => ({ db: {} }));
-jest.mock('@/lib/clock', () => ({ now: jest.fn() }));
+jest.mock('@/lib/clock', () => ({ now: jest.fn(), utcOffset: jest.fn(() => -180) }));
 jest.mock('@/features/tasks', () => ({
   createTask: jest.fn(),
   listOpenTasks: jest.fn(async () => []),
@@ -100,6 +103,7 @@ describe('rescheduleTaskReminders', () => {
     ] as never);
     jest.mocked(listOpenTasks).mockResolvedValue([
       {
+        ...TASK_DEFAULTS,
         id: 'a',
         title: 'Pagar a conta',
         kind: 'timed',
@@ -117,7 +121,7 @@ describe('rescheduleTaskReminders', () => {
 
     expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('task-reminder:velha:60');
     expect(N.cancelScheduledNotificationAsync).not.toHaveBeenCalledWith(MORNING_IDENTIFIER);
-    expect(scheduledIds()).toEqual(['task-reminder:a:60', 'task-reminder:a:15']);
+    expect(scheduledIds()).toEqual(['task-reminder:a:60', 'task-reminder:a:15', 'morning-second']);
     const first = N.scheduleNotificationAsync.mock.calls[0][0];
     expect(first.trigger).toEqual({ type: 'date', date: NOW + HOUR, channelId: CHANNEL_TASKS });
     expect(first.content.data).toMatchObject({ url: '/tarefa/a', taskId: 'a' });
@@ -130,8 +134,42 @@ describe('rescheduleTaskReminders', () => {
     ] as never);
     await rescheduleTaskReminders();
     expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('task-reminder:x:15');
-    expect(N.scheduleNotificationAsync).not.toHaveBeenCalled();
-    expect(listOpenTasks).not.toHaveBeenCalled();
+    expect(scheduledIds()).toEqual(['morning-second']);
+  });
+
+  it('P1 com o lembrete urgente ligado usa o canal de alta importância', async () => {
+    settingsWith({ urgentP1Enabled: true });
+    jest.mocked(listOpenTasks).mockResolvedValue([
+      {
+        ...TASK_DEFAULTS,
+        id: 'p',
+        title: 'Entregar',
+        kind: 'timed',
+        dueAt: NOW + 2 * HOUR,
+        priority: 1,
+        status: 'open',
+        doneAt: null,
+        archivedAt: null,
+        archiveReason: null,
+        reschedules: 0,
+        createdAt: NOW - HOUR,
+      },
+    ]);
+    await rescheduleTaskReminders();
+    const urgent = N.scheduleNotificationAsync.mock.calls.find(
+      (c) => c[0].identifier === 'task-reminder:p:urgent',
+    )?.[0];
+    expect(urgent?.trigger).toMatchObject({ channelId: CHANNEL_URGENT });
+  });
+
+  it('segundo aviso das 10h: agendado sem tarefa do dia; desligado, só cancela', async () => {
+    await rescheduleTaskReminders();
+    expect(scheduledIds()).toContain('morning-second');
+    jest.clearAllMocks();
+    settingsWith({ morningSecondEnabled: false });
+    await rescheduleTaskReminders();
+    expect(scheduledIds()).not.toContain('morning-second');
+    expect(N.cancelScheduledNotificationAsync).toHaveBeenCalledWith('morning-second');
   });
 });
 

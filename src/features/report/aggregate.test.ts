@@ -1,4 +1,4 @@
-import { isOverdue, type Task } from '@/core/rules-engine';
+import { isOverdue, TASK_DEFAULTS, type Task } from '@/core/rules-engine';
 
 import {
   buildReport,
@@ -24,9 +24,11 @@ const brt = (y: number, mo: number, d: number, h = 0, mi = 0) =>
 const WEEK: Range = { from: brt(2026, 12, 14), to: brt(2026, 12, 21) };
 
 let seq = 0;
+// (Tarefa sem data e passos de outra tarefa ficam fora das dívidas do relatório: testes no fim.)
 function task(patch: Partial<Task> & { dueAt: number }): Task {
   seq += 1;
   return {
+    ...TASK_DEFAULTS,
     id: `t${seq}`,
     title: `Tarefa ${seq}`,
     kind: 'timed',
@@ -332,6 +334,21 @@ describe('buildReport', () => {
       (WEEK.to - brt(2026, 12, 19, 10)) + // aberta até o fim da semana
       (brt(2026, 12, 14, 10) - WEEK.from); // a da semana anterior, desde segunda 00h
     expect(r.debts.debtMs).toBe(expected);
+  });
+
+  it('tarefa sem data e passo de outra tarefa nunca foram dívida', () => {
+    const parent = task({ dueAt: brt(2026, 12, 19, 10) });
+    const tasks = [
+      parent,
+      // Passo vencido no meio da semana: só a pai cobra.
+      task({ dueAt: brt(2026, 12, 15, 10), parentId: parent.id }),
+      // Sem prazo: nunca atrasa.
+      { ...task({ dueAt: 0 }), dueAt: null },
+    ];
+    const r = buildReport(input({ tasks }));
+    expect(r.debts.overdue).toBe(1);
+    expect(r.debts.debtMs).toBe(WEEK.to - brt(2026, 12, 19, 10));
+    expect(overdueInterval(tasks[2])).toBeNull();
   });
 
   it('semana em andamento: vencimento depois de agora não conta como vencida', () => {

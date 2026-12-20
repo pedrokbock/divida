@@ -139,6 +139,8 @@ export function unionLength(intervals: readonly Interval[], range: Range): numbe
  * foi concluída ou arquivada. Aberta continua atrasada sem fim. null se nunca atrasou.
  */
 export function overdueInterval(task: Task): Interval | null {
+  // Sem prazo nunca atrasa.
+  if (task.dueAt === null) return null;
   const resolvedAt =
     task.status === 'done'
       ? task.doneAt
@@ -220,7 +222,10 @@ const inRange = (at: number | null, range: Range): at is number =>
   at !== null && at >= range.from && at < range.to;
 
 export function buildReport(input: ReportInput): Report {
-  const { range, offset, tasks, guardEvents, usage } = input;
+  const { range, offset, guardEvents, usage } = input;
+  // Só a tarefa pai cobra: passo de outra tarefa nunca foi dívida (ADR 0014).
+  const ids = new Set(input.tasks.map((t) => t.id));
+  const tasks = input.tasks.filter((t) => t.parentId === null || !ids.has(t.parentId));
 
   // Tempo de tela: usage_daily é por dia, então conta o dia inteiro de cada dia
   // que encosta no intervalo.
@@ -256,6 +261,8 @@ export function buildReport(input: ReportInput): Report {
   let paidLate = 0;
   let archived = 0;
   for (const task of tasks) {
+    // Sem prazo não cobra.
+    if (task.dueAt === null) continue;
     const onTime = task.doneAt !== null && task.doneAt <= task.dueAt;
     // Venceu no intervalo (dueAt < to <= agora) sem ter sido concluída a tempo.
     if (inRange(task.dueAt, range) && !onTime) overdue += 1;

@@ -11,7 +11,9 @@ import { QuickAdd } from '@/components/quick-add';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { groupOpenTasks, plural } from '@/components/task-groups';
+import { useTaskRowMeta } from '@/components/task-hooks';
 import { TaskRow } from '@/components/task-row';
+import { UndoToastHost, useUndoToastActive } from '@/components/undo-toast';
 import { AgendaSection } from '@/features/calendar';
 import { useDebt, useOpenTasks, type TaskView } from '@/features/tasks';
 import { useNow } from '@/hooks/use-now';
@@ -22,16 +24,22 @@ export default function TodayScreen() {
   const now = useNow();
   const tasks = useOpenTasks();
   const debt = useDebt();
-  const { overdue, today, upcoming } = groupOpenTasks(tasks, now);
+  const meta = useTaskRowMeta();
+  const undoActive = useUndoToastActive();
+  const { overdue, today, upcoming, undated } = groupOpenTasks(tasks, now);
+  const visible = overdue.length + today.length;
+  const elsewhere = upcoming.length + undated.length;
 
   const open = (task: TaskView) =>
     router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
 
   const renderRows = (list: TaskView[]) =>
-    list.map((t) => <TaskRow key={t.id} task={t} now={now} onPress={() => open(t)} />);
+    list.map((t) => (
+      <TaskRow key={t.id} task={t} now={now} meta={meta(t)} onPress={() => open(t)} />
+    ));
 
   return (
-    <Screen tab>
+    <Screen tab footer={undoActive ? <UndoToastHost inline /> : undefined}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           Hoje
@@ -47,7 +55,7 @@ export default function TodayScreen() {
 
       <QuickAdd now={now} />
 
-      {tasks.length === 0 ? (
+      {visible === 0 && elsewhere === 0 ? (
         <EmptyState
           title="Nenhuma tarefa aberta"
           message="Escreva acima o que vai fazer hoje. Se vencer sem estar feita, os vídeos curtos travam até você resolver."
@@ -77,10 +85,19 @@ export default function TodayScreen() {
         </Section>
       ) : null}
 
-      {upcoming.length > 0 ? (
-        <Section title="Próximas" count={upcoming.length}>
-          {renderRows(upcoming)}
-        </Section>
+      {visible === 0 && elsewhere > 0 ? (
+        <Text style={[styles.date, { color: theme.textSecondary }]}>Nada pra hoje.</Text>
+      ) : null}
+
+      {elsewhere > 0 ? (
+        <Text style={[styles.elsewhere, { color: theme.textSecondary }]}>
+          {plural(
+            elsewhere,
+            'tarefa em outro dia ou sem data',
+            'tarefas em outros dias ou sem data',
+          )}
+          {': veja em Em breve e Navegar.'}
+        </Text>
       ) : null}
     </Screen>
   );
@@ -120,4 +137,5 @@ const styles = StyleSheet.create({
   header: { gap: 2 },
   title: { fontSize: 34, fontFamily: DisplayFont.bold, lineHeight: 40, letterSpacing: -0.7 },
   date: { fontSize: 15, fontWeight: 500 },
+  elsewhere: { fontSize: 13, lineHeight: 18 },
 });

@@ -12,6 +12,7 @@ import {
   type AppRule,
   type Contract,
   type Task,
+  TASK_DEFAULTS,
 } from './index';
 
 const HOUR = 60 * 60 * 1000;
@@ -128,7 +129,8 @@ describe('legacyRules e defaultRules', () => {
 describe('ponta a ponta: o teste do Pedro de 17/12', () => {
   // Contrato assinado, tarefa de fim do dia ainda no prazo. Com "sempre", o
   // Reels já fica bloqueado; com "com dívida", só depois do vencimento.
-  const task: Task = {
+  const task: Task & { dueAt: number } = {
+    ...TASK_DEFAULTS,
     id: 't1',
     title: 'Codar',
     kind: 'end_of_day',

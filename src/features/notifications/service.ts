@@ -7,9 +7,17 @@ import { router } from 'expo-router';
 import { Alert, Platform } from 'react-native';
 
 import { createTask, listOpenTasks, subscribeTasksChanged } from '@/features/tasks';
-import { now } from '@/lib/clock';
+import { now, utcOffset } from '@/lib/clock';
 
-import { isTaskReminderIdentifier, MORNING_IDENTIFIER, planTaskReminders } from './schedule';
+import {
+  isTaskReminderIdentifier,
+  MORNING_IDENTIFIER,
+  MORNING_SECOND_BODY,
+  MORNING_SECOND_IDENTIFIER,
+  MORNING_SECOND_TITLE,
+  planMorningSecond,
+  planTaskReminders,
+} from './schedule';
 import {
   loadNotificationSettings,
   saveNotificationSettings,
@@ -21,6 +29,14 @@ import {
 /** Canais Android. Depois de criado, o Android não deixa mudar a importância. */
 export const CHANNEL_TASKS = 'task-reminders';
 export const CHANNEL_MORNING = 'morning-plan';
+/**
+ * Lembrete urgente das P1: importância máxima e `bypassDnd`, que fura o modo
+ * "Não perturbe" se o Pedro der esse acesso ao app nas configurações do Android.
+ * LIMITAÇÃO: o alarme em tela cheia (full-screen intent, por cima do silencioso
+ * e da tela bloqueada) não existe no expo-notifications; exigiria módulo nativo
+ * (modules/focus-guard). Aqui só vai a notificação heads-up, com som e vibração.
+ */
+export const CHANNEL_URGENT = 'urgent-p1';
 
 /** Categoria da notificação de manhã (sem ":" nem "-", ver doc do expo-notifications). */
 export const MORNING_CATEGORY = 'morning_plan';
@@ -87,13 +103,22 @@ async function setupChannels(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_TASKS, {
     name: 'Lembretes de tarefas',
-    description: 'Avisos 1 hora e 15 minutos antes de uma tarefa vencer.',
+    description:
+      'Avisos 1 hora e 15 minutos antes de uma tarefa vencer, e às 21h nas de fim do dia.',
     importance: AndroidImportance.HIGH,
   });
   await Notifications.setNotificationChannelAsync(CHANNEL_MORNING, {
     name: 'Planejamento do dia',
     description: 'Lembrete de manhã pra prometer as tarefas do dia.',
     importance: AndroidImportance.DEFAULT,
+  });
+  await Notifications.setNotificationChannelAsync(CHANNEL_URGENT, {
+    name: 'Lembrete urgente (P1)',
+    description: 'Aviso alto, 5 minutos antes de uma tarefa P1 vencer.',
+    importance: AndroidImportance.MAX,
+    bypassDnd: true,
+    enableVibrate: true,
+    vibrationPattern: [0, 500, 250, 500],
   });
 }
 
@@ -148,13 +173,17 @@ export function applySchedules(): Promise<void> {
     const settings = await loadNotificationSettings();
     await scheduleMorning(settings);
     await replaceTaskReminders(settings);
+    await scheduleMorningSecond(settings);
   });
 }
 
 /** Cancela os avisos de tarefa e agenda de novo (a notificação de manhã fica). */
 export function rescheduleTaskReminders(): Promise<void> {
   return enqueue(async () => {
-    await replaceTaskReminders(await loadNotificationSettings());
+    const settings = await loadNotificationSettings();
+    await replaceTaskReminders(settings);
+    // Criar tarefa hoje tira o segundo aviso de hoje (e deixa o de amanhã).
+    await scheduleMorningSecond(settings);
   });
 }
 
@@ -178,6 +207,39 @@ async function scheduleMorning(settings: NotificationSettings): Promise<void> {
   });
 }
 
+/**
+ * Segundo aviso das 10h: um disparo único (DATE), recalculado a cada mudança de
+ * tarefa e ao abrir o app. Se já existe tarefa criada no dia, vai pro dia
+ * seguinte. Não planejar não vira dívida: é só lembrete.
+ */
+async function scheduleMorningSecond(settings: NotificationSettings): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(MORNING_SECOND_IDENTIFIER);
+  if (!settings.morningEnabled || !settings.morningSecondEnabled) return;
+  const current = now();
+  const fireAt = planMorningSecond(
+    await listOpenTasks(),
+    current,
+    settings.morningHour,
+    settings.morningMinute,
+    utcOffset(current),
+  );
+  if (fireAt === null) return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: MORNING_SECOND_IDENTIFIER,
+    content: {
+      title: MORNING_SECOND_TITLE,
+      body: MORNING_SECOND_BODY,
+      categoryIdentifier: MORNING_CATEGORY,
+      data: { kind: 'morning' satisfies NotificationKind, url: '/manha' },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: fireAt,
+      channelId: CHANNEL_MORNING,
+    },
+  });
+}
+
 async function replaceTaskReminders(settings: NotificationSettings): Promise<void> {
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
@@ -188,7 +250,11 @@ async function replaceTaskReminders(settings: NotificationSettings): Promise<voi
   if (!settings.taskRemindersEnabled) return;
 
   const tasks = await listOpenTasks();
-  const plan = planTaskReminders(tasks, now());
+  const plan = planTaskReminders(tasks, now(), {
+    utcOffset: utcOffset(),
+    endOfDayEnabled: settings.endOfDayReminderEnabled,
+    urgentP1Enabled: settings.urgentP1Enabled,
+  });
   for (const r of plan) {
     await Notifications.scheduleNotificationAsync({
       identifier: r.identifier,
@@ -204,7 +270,7 @@ async function replaceTaskReminders(settings: NotificationSettings): Promise<voi
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: r.fireAt,
-        channelId: CHANNEL_TASKS,
+        channelId: r.channel === 'urgent' ? CHANNEL_URGENT : CHANNEL_TASKS,
       },
     });
   }

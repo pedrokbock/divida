@@ -9,7 +9,7 @@
 // 3. absenceTask: monta a tarefa já vencida "Explicar ausência do bloqueio".
 import { activeContract, effectiveHistory } from './contract';
 import { hasRuleScope } from './rules';
-import { ABSENCE_THRESHOLD_MS, type Contract, type Task } from './types';
+import { ABSENCE_THRESHOLD_MS, TASK_DEFAULTS, type Contract, type Task } from './types';
 
 /** Evento do log de guarda, com o meta já convertido de JSON. */
 export interface GuardSignal {
@@ -252,11 +252,14 @@ export function planAbsenceDebts(
  * justificativa (Acertos). Título e id vêm de quem chama.
  */
 export function absenceTask(charge: AbsenceCharge, id: string, title: string, now: number): Task {
+  const dueAt = Math.min(charge.end, now - 1);
   return {
+    ...TASK_DEFAULTS,
     id,
     title,
     kind: 'timed',
-    dueAt: Math.min(charge.end, now - 1),
+    dueAt,
+    plannedAt: dueAt,
     status: 'open',
     doneAt: null,
     archivedAt: null,

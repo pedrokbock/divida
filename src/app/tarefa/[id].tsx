@@ -24,9 +24,14 @@ import {
   toNewTaskInput,
   type TaskFormValue,
 } from '@/components/task-form';
+import { SubtaskList } from '@/components/subtask-list';
+import { TaskDates } from '@/components/task-dates';
+import { useTaskRowMeta } from '@/components/task-hooks';
+import { TaskOrganizer } from '@/components/task-organizer';
 import { dueLine } from '@/components/task-row';
 import { TextField } from '@/components/text-field';
 import { ARCHIVE_REASON_MIN_LENGTH, MAX_RESCHEDULES, type Result } from '@/core/rules-engine';
+import { PRIORITY_COLOR, priorityName, canUndoFree } from '@/features/tasks/view-extra';
 import {
   archiveTask,
   completeTask,
@@ -34,6 +39,7 @@ import {
   editTask,
   repeatTaskTomorrow,
   rescheduleTask,
+  uncompleteTask,
   useTask,
   type TaskView,
 } from '@/features/tasks';
@@ -90,6 +96,9 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
   }
 
   const complete = () => void run('complete', () => completeTask(task.id));
+  const meta = useTaskRowMeta()(task);
+  const open = task.status === 'open';
+  const priorityColor = PRIORITY_COLOR[task.priority];
 
   return (
     <Screen>
@@ -107,6 +116,30 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
             ? ` · reagendada ${task.reschedules} ${task.reschedules === 1 ? 'vez' : 'vezes'}`
             : ''}
         </Text>
+        {task.priority !== 4 || meta.project || meta.labels.length > 0 ? (
+          <View style={styles.chips}>
+            {priorityColor ? (
+              <View style={[styles.chip, { backgroundColor: `${priorityColor}26` }]}>
+                <Text style={[styles.chipText, { color: priorityColor }]}>
+                  {priorityName(task.priority)}
+                </Text>
+              </View>
+            ) : null}
+            {meta.project ? (
+              <View style={styles.chip}>
+                <View style={[styles.dot, { backgroundColor: meta.project.color }]} />
+                <Text style={[styles.chipText, { color: theme.textSecondary }]}>
+                  {meta.project.name}
+                </Text>
+              </View>
+            ) : null}
+            {meta.labels.map((l) => (
+              <View key={l.id} style={[styles.chip, { backgroundColor: `${l.color}26` }]}>
+                <Text style={[styles.chipText, { color: l.color }]}>{l.name}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       {error ? (
@@ -115,7 +148,7 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
         </Notice>
       ) : null}
 
-      {task.phase === 'draft' ? (
+      {task.phase === 'draft' || task.phase === 'undated' ? (
         <DraftActions task={task} now={now} busy={busy} run={run} onComplete={complete} />
       ) : null}
       {task.phase === 'locked' ? (
@@ -124,8 +157,14 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
       {task.phase === 'overdue' ? (
         <OverdueActions task={task} now={now} busy={busy} run={run} onComplete={complete} />
       ) : null}
-      {task.phase === 'done' ? <DoneInfo task={task} now={now} /> : null}
+      {task.phase === 'done' ? <DoneInfo task={task} now={now} onError={setError} /> : null}
       {task.phase === 'archived' ? <ArchivedInfo task={task} now={now} /> : null}
+
+      {task.status !== 'archived' ? (
+        <SubtaskList parentId={task.id} editable={open} onError={setError} />
+      ) : null}
+      {open && !task.isStep ? <TaskDates task={task} now={now} onError={setError} /> : null}
+      {open ? <TaskOrganizer task={task} isStep={task.isStep} onError={setError} /> : null}
     </Screen>
   );
 }
@@ -143,11 +182,13 @@ type ActionsProps = {
 function DraftActions({ task, now, busy, run, onComplete }: ActionsProps) {
   const [editing, setEditing] = useState<TaskFormValue | null>(null);
 
+  const undated = task.dueAt === null;
+
   function startEdit() {
     setEditing({
       title: task.title,
       kind: task.kind,
-      dueAt: task.kind === 'timed' ? task.dueAt : defaultTimedDueAt(now),
+      dueAt: task.kind === 'timed' && task.dueAt !== null ? task.dueAt : defaultTimedDueAt(now),
     });
   }
 
@@ -157,9 +198,11 @@ function DraftActions({ task, now, busy, run, onComplete }: ActionsProps) {
     const ok = await run('edit', () =>
       editTask(
         task.id,
-        input.kind === 'timed'
-          ? { title: input.title, kind: 'timed', dueAt: input.dueAt }
-          : { title: input.title, kind: 'end_of_day' },
+        undated
+          ? { title: input.title }
+          : input.kind === 'timed'
+            ? { title: input.title, kind: 'timed', dueAt: input.dueAt }
+            : { title: input.title, kind: 'end_of_day' },
       ),
     );
     if (ok) setEditing(null);
@@ -194,7 +237,17 @@ function DraftActions({ task, now, busy, run, onComplete }: ActionsProps) {
       <>
         {lockNotice}
         <Section title="Editar">
-          <TaskForm value={editing} onChange={setEditing} now={now} />
+          {undated ? (
+            <TextField
+              label="Título"
+              value={editing.title}
+              onChangeText={(title) => setEditing({ ...editing, title })}
+              maxLength={200}
+              returnKeyType="done"
+            />
+          ) : (
+            <TaskForm value={editing} onChange={setEditing} now={now} />
+          )}
           <Button
             label="Salvar alterações"
             onPress={saveEdit}
@@ -230,10 +283,15 @@ function DraftActions({ task, now, busy, run, onComplete }: ActionsProps) {
 
 // ---------- Travada: concluir ou reagendar (uma vez) ----------
 
+/** Prazo atual (a tarefa travada ou atrasada sempre tem; o createdAt nunca é usado na prática). */
+function dueOf(task: TaskView): number {
+  return task.dueAt ?? task.createdAt;
+}
+
 function defaultReschedule(task: TaskView): number {
   return task.kind === 'timed'
-    ? nextSlot(task.dueAt + 60 * 60 * 1000)
-    : endOfLocalDay(task.dueAt + 24 * 60 * 60 * 1000);
+    ? nextSlot(dueOf(task) + 60 * 60 * 1000)
+    : endOfLocalDay(dueOf(task) + 24 * 60 * 60 * 1000);
 }
 
 function LockedActions({ task, now, busy, run, onComplete }: ActionsProps) {
@@ -295,7 +353,7 @@ function LockedActions({ task, now, busy, run, onComplete }: ActionsProps) {
               onChange={setNewDueAt}
               mode={task.kind === 'timed' ? 'datetime' : 'date'}
               now={now}
-              minAt={task.dueAt + 60_000}
+              minAt={dueOf(task) + 60_000}
             />
             <Text style={[styles.previewText, { color: theme.text }]}>
               Novo prazo: {formatWhen(newDueAt, now)}
@@ -304,7 +362,7 @@ function LockedActions({ task, now, busy, run, onComplete }: ActionsProps) {
               label="Confirmar reagendamento"
               onPress={confirmReschedule}
               loading={busy === 'reschedule'}
-              disabled={busy !== null || newDueAt <= task.dueAt}
+              disabled={busy !== null || newDueAt <= dueOf(task)}
             />
             <Button label="Cancelar" variant="ghost" onPress={() => setNewDueAt(null)} />
           </>
@@ -325,7 +383,7 @@ function OverdueActions({ task, now, busy, run, onComplete }: ActionsProps) {
   return (
     <>
       <Notice tone="danger" strong title="Esta tarefa está bloqueando os vídeos curtos">
-        {`Venceu há ${formatDistance(task.dueAt, now)}. Pra destravar: conclua, ou arquive com uma justificativa escrita.`}
+        {`Venceu há ${formatDistance(dueOf(task), now)}. Pra destravar: conclua, ou arquive com uma justificativa escrita.`}
       </Notice>
 
       <Button
@@ -367,9 +425,53 @@ function OverdueActions({ task, now, busy, run, onComplete }: ActionsProps) {
 
 // ---------- Só leitura ----------
 
-function DoneInfo({ task, now }: { task: TaskView; now: number }) {
-  const late = task.doneAt !== null && task.doneAt > task.dueAt;
+function DoneInfo({
+  task,
+  now,
+  onError,
+}: {
+  task: TaskView;
+  now: number;
+  onError: (message: string | null) => void;
+}) {
+  const late = task.doneAt !== null && task.dueAt !== null && task.doneAt > task.dueAt;
   const [repeating, setRepeating] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const free = canUndoFree(task, now);
+
+  async function undo() {
+    setUndoing(true);
+    onError(null);
+    try {
+      const result = await uncompleteTask(task.id);
+      if (!result.ok) {
+        onError(result.error);
+        return;
+      }
+      if (result.value.returnsDebt) {
+        Alert.alert(
+          'A dívida voltou',
+          'O prazo desta tarefa já tinha vencido: ela reabriu atrasada e os vídeos curtos travam de novo até você concluir ou arquivar.',
+        );
+      }
+    } finally {
+      setUndoing(false);
+    }
+  }
+
+  function confirmReopen() {
+    const overdue = task.dueAt !== null && now > task.dueAt;
+    Alert.alert(
+      'Reabrir a tarefa?',
+      overdue
+        ? 'O prazo já venceu: ela volta atrasada e a dívida (o bloqueio) volta na hora.'
+        : 'Ela volta pra lista de abertas.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Reabrir', onPress: () => void undo() },
+      ],
+    );
+  }
 
   async function repeat() {
     setRepeating(true);
@@ -379,7 +481,12 @@ function DoneInfo({ task, now }: { task: TaskView; now: number }) {
         Alert.alert('Não deu pra repetir', result.error);
         return;
       }
-      Alert.alert('Pronto', `Criada pra ${formatWhen(result.value.dueAt, now)}.`);
+      Alert.alert(
+        'Pronto',
+        result.value.dueAt === null
+          ? 'Criada sem data.'
+          : `Criada pra ${formatWhen(result.value.dueAt, now)}.`,
+      );
     } finally {
       setRepeating(false);
     }
@@ -388,12 +495,23 @@ function DoneInfo({ task, now }: { task: TaskView; now: number }) {
   return (
     <>
       <Notice tone="success" title="Concluída">
-        {task.doneAt === null
+        {task.doneAt === null || task.dueAt === null
           ? 'Promessa cumprida.'
           : late
             ? `Concluída ${formatWhen(task.doneAt, now)}, ${formatDistance(task.dueAt, task.doneAt)} depois do prazo (${formatWhen(task.dueAt, now)}).`
             : `Concluída ${formatWhen(task.doneAt, now)}, dentro do prazo (${formatWhen(task.dueAt, now)}).`}
       </Notice>
+      {free ? (
+        <Button
+          label="Desfazer conclusão"
+          variant="secondary"
+          onPress={() => void undo()}
+          loading={undoing}
+          accessibilityHint="Reabre a tarefa; vale por 5 minutos depois de concluir"
+        />
+      ) : (
+        <Button label="Reabrir tarefa" variant="ghost" onPress={confirmReopen} loading={undoing} />
+      )}
       <Button
         label="Fazer de novo amanhã"
         variant="secondary"
@@ -410,7 +528,7 @@ function ArchivedInfo({ task, now }: { task: TaskView; now: number }) {
   return (
     <>
       <Notice tone="danger" title="Arquivada nos Acertos">
-        {`Venceu ${formatWhen(task.dueAt, now)}${task.archivedAt !== null ? ` e foi arquivada ${formatWhen(task.archivedAt, now)}` : ''}.`}
+        {`Venceu ${formatWhen(dueOf(task), now)}${task.archivedAt !== null ? ` e foi arquivada ${formatWhen(task.archivedAt, now)}` : ''}.`}
       </Notice>
       <Section title="Justificativa">
         <View style={[styles.quote, { borderLeftColor: theme.danger }]}>
@@ -429,6 +547,17 @@ const styles = StyleSheet.create({
   title: { fontSize: 26, fontFamily: DisplayFont.bold, lineHeight: 32, letterSpacing: -0.4 },
   due: { fontSize: 16, fontWeight: 600 },
   meta: { fontSize: 13 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: Spacing.one },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  chipText: { fontSize: 12, fontWeight: 600 },
   previewText: { fontSize: 16, fontWeight: 700 },
   quote: { borderLeftWidth: 3, paddingLeft: Spacing.three, paddingVertical: Spacing.one },
   quoteText: { fontSize: 16, lineHeight: 24, fontStyle: 'italic' },

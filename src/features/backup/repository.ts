@@ -8,11 +8,17 @@ import {
   absenceDebts,
   contract,
   guardEvents,
+  labels,
+  projects,
+  sections,
   settings,
   taskEvents,
+  taskLabels,
   tasks,
   usageDaily,
 } from '@/data/schema';
+import { rowToLabel, rowToProject, rowToSection } from '@/data/organization-repo';
+import { rowToTask } from '@/data/tasks-repo';
 import { contractToRow, rowsToContracts } from '@/features/contract/mapping';
 
 import {
@@ -36,29 +42,37 @@ function chunks<T>(rows: readonly T[]): T[][] {
 export class ImportNotAllowedError extends Error {}
 
 export async function readAllForBackup(): Promise<BackupData> {
-  const [taskRows, eventRows, contractRows, guardRows, usageRows, settingRows, absenceRows] =
-    await Promise.all([
-      db.select().from(tasks).all(),
-      db.select().from(taskEvents).all(),
-      db.select().from(contract).all(),
-      db.select().from(guardEvents).all(),
-      db.select().from(usageDaily).all(),
-      db.select().from(settings).all(),
-      db.select().from(absenceDebts).all(),
-    ]);
+  const [
+    taskRows,
+    eventRows,
+    contractRows,
+    guardRows,
+    usageRows,
+    settingRows,
+    absenceRows,
+    projectRows,
+    sectionRows,
+    labelRows,
+    taskLabelRows,
+  ] = await Promise.all([
+    db.select().from(tasks).all(),
+    db.select().from(taskEvents).all(),
+    db.select().from(contract).all(),
+    db.select().from(guardEvents).all(),
+    db.select().from(usageDaily).all(),
+    db.select().from(settings).all(),
+    db.select().from(absenceDebts).all(),
+    db.select().from(projects).all(),
+    db.select().from(sections).all(),
+    db.select().from(labels).all(),
+    db.select().from(taskLabels).all(),
+  ]);
   return {
-    tasks: taskRows.map((t) => ({
-      id: t.id,
-      title: t.title,
-      kind: t.kind,
-      dueAt: t.dueAt,
-      status: t.status,
-      doneAt: t.doneAt ?? null,
-      archivedAt: t.archivedAt ?? null,
-      archiveReason: t.archiveReason ?? null,
-      reschedules: t.reschedules,
-      createdAt: t.createdAt,
-    })),
+    projects: projectRows.map(rowToProject),
+    sections: sectionRows.map(rowToSection),
+    labels: labelRows.map(rowToLabel),
+    taskLabels: taskLabelRows,
+    tasks: taskRows.map(rowToTask),
     // O tipo no banco é texto livre; o validador do import confere os valores.
     taskEvents: eventRows.map((e) => ({
       id: e.id,
@@ -102,7 +116,18 @@ export async function writeBackup(
     const allowed = checkImportAllowed(countIn(tx));
     if (!allowed.ok) throw new ImportNotAllowedError(allowed.error);
 
+    // A Entrada já existe no aparelho: o arquivo atualiza nome, cor e favorito dela.
+    for (const project of backup.projects) {
+      const { id, ...fields } = project;
+      tx.insert(projects)
+        .values(project)
+        .onConflictDoUpdate({ target: projects.id, set: fields })
+        .run();
+    }
+    for (const rows of chunks(backup.sections)) tx.insert(sections).values(rows).run();
+    for (const rows of chunks(backup.labels)) tx.insert(labels).values(rows).run();
     for (const rows of chunks(backup.tasks)) tx.insert(tasks).values(rows).run();
+    for (const rows of chunks(backup.taskLabels)) tx.insert(taskLabels).values(rows).run();
     for (const rows of chunks(backup.taskEvents)) tx.insert(taskEvents).values(rows).run();
     for (const rows of chunks(backup.contracts.map(contractToRow))) {
       tx.insert(contract).values(rows).run();

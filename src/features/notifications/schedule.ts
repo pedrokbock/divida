@@ -1,6 +1,6 @@
 // Cálculo puro dos horários das notificações. Nada de Expo aqui: recebe as
 // tarefas, o `now` e o fuso, devolve o que agendar. Testado em schedule.test.ts.
-import type { Task, UtcOffsetMinutes } from '@/core/rules-engine';
+import { chargingTasks, type Task, type UtcOffsetMinutes } from '@/core/rules-engine';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -30,9 +30,15 @@ export interface PlannedReminder {
   fireAt: number;
   title: string;
   body: string;
+  /** `urgent` usa o canal de alta importância que passa pelo silencioso. */
+  channel: 'tasks' | 'urgent';
 }
 
-type ReminderTask = Pick<Task, 'id' | 'title' | 'dueAt' | 'status'>;
+/** Tarefas que o planejamento lê: a lista completa, pra achar quem de fato cobra. */
+type ReminderTask = Task;
+
+const END_OF_DAY_SUFFIX = 'eod';
+const URGENT_SUFFIX = 'urgent';
 
 /** Identificador estável de um aviso: muda se a tarefa ou o deslocamento mudam. */
 export function taskReminderIdentifier(taskId: string, beforeMs: number): string {
@@ -43,34 +49,116 @@ export function isTaskReminderIdentifier(identifier: string): boolean {
   return identifier.startsWith(TASK_REMINDER_PREFIX);
 }
 
-/** Texto do aviso. */
+/** Vídeos curtos que trancam quando uma tarefa vence (texto dos avisos). */
+export const LOCKED_APPS_TEXT = 'Reels, Shorts, TikTok e Kwai';
+
+/** Texto do aviso de 1h e 15 min. */
 export function taskReminderBody(title: string, label: string): string {
-  return `Vence em ${label}: ${title}. Se vencer, os vídeos curtos travam.`;
+  return `Vence em ${label}: ${title}. Se vencer, ${LOCKED_APPS_TEXT} trancam.`;
+}
+
+/** Hora (local) do aviso das tarefas de fim do dia. */
+export const END_OF_DAY_REMINDER_HOUR = 21;
+
+/** Antecedência do lembrete urgente das P1. */
+export const URGENT_BEFORE_MS = 5 * MINUTE_MS;
+
+/** Segundo aviso da manhã (só se nada foi planejado até lá). */
+export const MORNING_SECOND_HOUR = 10;
+export const MORNING_SECOND_IDENTIFIER = 'morning-second';
+
+export const TASK_REMINDER_TITLE = 'Tarefa perto de vencer';
+export const END_OF_DAY_TITLE = 'Falta cumprir o dia';
+export const URGENT_TITLE = 'P1 vencendo agora';
+export const MORNING_SECOND_TITLE = 'Ainda dá pra planejar o dia';
+export const MORNING_SECOND_BODY =
+  'Nada planejado hoje. Sem planejar não vira dívida, é só um lembrete.';
+
+export interface ReminderOptions {
+  /** Fuso local em minutos (Brasília = -180), pra achar o dia do prazo. */
+  utcOffset: UtcOffsetMinutes;
+  /** Liga o aviso das 21h da tarefa de fim do dia (padrão: ligado). */
+  endOfDayEnabled?: boolean;
+  /** Liga o lembrete urgente das P1 (padrão: desligado). */
+  urgentP1Enabled?: boolean;
 }
 
 /**
- * Avisos a agendar: para cada tarefa aberta, 1h e 15 min antes do vencimento,
- * só os que ainda estão no futuro. Ordenados pelo horário, no máximo
- * `MAX_TASK_REMINDERS`.
+ * Avisos a agendar. Só cobra quem `chargingTasks` diz que cobra: aberta, com
+ * prazo e que não é passo de pai ativo (sem prazo, passo, concluída e arquivada
+ * nunca avisam). Pra cada uma: 1h e 15 min antes do prazo; fim do dia ganha um
+ * aviso às 21h do dia do prazo; P1 ganha o lembrete urgente (se ligado). Só o
+ * que ainda está no futuro, ordenado pelo horário, no máximo `MAX_TASK_REMINDERS`.
  */
-export function planTaskReminders(tasks: readonly ReminderTask[], now: number): PlannedReminder[] {
+export function planTaskReminders(
+  tasks: readonly ReminderTask[],
+  now: number,
+  options: ReminderOptions,
+): PlannedReminder[] {
+  const { utcOffset, endOfDayEnabled = true, urgentP1Enabled = false } = options;
   const planned: PlannedReminder[] = [];
-  for (const task of tasks) {
-    if (task.status !== 'open') continue;
+  const push = (r: PlannedReminder) => {
+    if (r.fireAt > now) planned.push(r);
+  };
+  for (const task of chargingTasks(tasks)) {
     for (const offset of TASK_REMINDER_OFFSETS) {
-      const fireAt = task.dueAt - offset.beforeMs;
-      if (fireAt <= now) continue;
-      planned.push({
+      push({
         identifier: taskReminderIdentifier(task.id, offset.beforeMs),
         taskId: task.id,
-        fireAt,
-        title: 'Tarefa perto de vencer',
+        fireAt: task.dueAt - offset.beforeMs,
+        title: TASK_REMINDER_TITLE,
         body: taskReminderBody(task.title, offset.label),
+        channel: 'tasks',
+      });
+    }
+    if (endOfDayEnabled && task.kind === 'end_of_day') {
+      const offsetMs = utcOffset * MINUTE_MS;
+      const localDayStart = Math.floor((task.dueAt + offsetMs) / DAY_MS) * DAY_MS;
+      push({
+        identifier: `${TASK_REMINDER_PREFIX}${task.id}:${END_OF_DAY_SUFFIX}`,
+        taskId: task.id,
+        fireAt: localDayStart + END_OF_DAY_REMINDER_HOUR * 60 * MINUTE_MS - offsetMs,
+        title: END_OF_DAY_TITLE,
+        body: `Vence hoje às 23h59: ${task.title}. Se vencer, ${LOCKED_APPS_TEXT} trancam.`,
+        channel: 'tasks',
+      });
+    }
+    if (urgentP1Enabled && task.priority === 1) {
+      push({
+        identifier: `${TASK_REMINDER_PREFIX}${task.id}:${URGENT_SUFFIX}`,
+        taskId: task.id,
+        fireAt: task.dueAt - URGENT_BEFORE_MS,
+        title: URGENT_TITLE,
+        body: `Vence em 5 minutos: ${task.title}. ${LOCKED_APPS_TEXT} trancam em seguida.`,
+        channel: 'urgent',
       });
     }
   }
   planned.sort((a, b) => a.fireAt - b.fireAt || a.identifier.localeCompare(b.identifier));
   return planned.slice(0, MAX_TASK_REMINDERS);
+}
+
+/**
+ * Segundo aviso da manhã: próximo 10h local (estritamente depois de `now`) em
+ * que nada ainda tenha sido planejado. "Planejado" = alguma tarefa criada
+ * naquele dia local. Se esse dia já tem tarefa criada, vale o 10h do dia
+ * seguinte. Devolve null se o aviso da manhã é às 10h ou depois (o segundo
+ * não faria sentido). Como depende das tarefas, o serviço recalcula a cada
+ * mudança de tarefa e ao abrir o app.
+ */
+export function planMorningSecond(
+  tasks: readonly Pick<Task, 'createdAt'>[],
+  now: number,
+  morningHour: number,
+  morningMinute: number,
+  utcOffset: UtcOffsetMinutes,
+): number | null {
+  if (morningHour * 60 + morningMinute >= MORNING_SECOND_HOUR * 60) return null;
+  const offsetMs = utcOffset * MINUTE_MS;
+  let fireAt = nextMorningAt(now, MORNING_SECOND_HOUR, 0, utcOffset);
+  const start = Math.floor((fireAt + offsetMs) / DAY_MS) * DAY_MS - offsetMs;
+  if (tasks.some((t) => t.createdAt >= start && t.createdAt < start + DAY_MS)) fireAt += DAY_MS;
+  return fireAt;
 }
 
 /**
