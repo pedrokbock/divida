@@ -6,7 +6,7 @@ App Android que junta tarefas e bloqueio de distração. Tarefa prometida que ve
 
 > **GIF em breve:** criar uma tarefa, deixar vencer, ver o TikTok bloqueado e destravar concluindo.
 
-> Em desenvolvimento: fase 2 (spikes do bloqueio). Código integrado e testado; falta a validação no aparelho.
+> Em desenvolvimento. O bloqueio passou no teste do aparelho (fase 2, ADR 0010); tarefas, Controle de uso, agenda, voz e rotinas estão codados e esperando o teste no celular.
 
 ## Como funciona
 
@@ -15,6 +15,10 @@ App Android que junta tarefas e bloqueio de distração. Tarefa prometida que ve
 - **Um degrau só:** qualquer tarefa atrasada bloqueia todos os vídeos curtos do contrato.
 - **Acertos:** arquivar uma tarefa atrasada exige uma justificativa de 50+ caracteres e fica registrado.
 - **Contrato de rigidez:** escolhe os alvos e trava por 21 dias. Endurecer vale na hora; afrouxar só depois da trava e com espera de 24h.
+- **Controle de uso:** uma lista à parte, "sempre bloqueado", que vale sem tarefa e sem contrato (ADR 0011).
+- **Criação rápida e voz:** escreve ou dita "pagar a luz amanhã às 10h" na tela Hoje e o prazo sai do texto.
+- **Rotinas:** tarefas que se repetem nos dias escolhidos; a de amanhã já chega travada (ADR 0013).
+- **Agenda:** lê a agenda do Android, sem login. Evento com `[foco]` no título tranca os vídeos curtos no horário dele (ADR 0012).
 
 ## Arquitetura
 
@@ -38,7 +42,7 @@ Decisões registradas em [`docs/adr`](docs/adr); formato do snapshot em [`docs/t
 ## Stack
 
 - Expo SDK 58 (development build, sem Expo Go) · React Native · TypeScript estrito
-- Expo Router · `expo-sqlite` + Drizzle ORM · Zod · date-fns · `expo-notifications`
+- Expo Router · `expo-sqlite` + Drizzle ORM · Zod · date-fns · `expo-notifications` · `expo-calendar` · `expo-speech-recognition`
 - Kotlin (módulo próprio) com testes JVM
 - Jest · ESLint · Prettier · GitHub Actions · EAS Build
 
