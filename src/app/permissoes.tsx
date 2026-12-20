@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { guardNative } from '@/features/guard/native';
 import { describeDevice, permissionGuide } from '@/features/guard/permission-guide';
 import { currentDevice, nextMissing } from '@/features/guard/permission-prompt';
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   progress: { fontSize: 13, fontWeight: 600 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
-  big: { fontSize: 28, fontWeight: 800, lineHeight: 34 },
+  big: { fontSize: 28, fontFamily: DisplayFont.bold, lineHeight: 34, letterSpacing: -0.5 },
   body: { fontSize: 16, lineHeight: 23 },
   card: { padding: Spacing.three, borderRadius: 16, gap: Spacing.three },
   cardTitle: { fontSize: 15, fontWeight: 700 },

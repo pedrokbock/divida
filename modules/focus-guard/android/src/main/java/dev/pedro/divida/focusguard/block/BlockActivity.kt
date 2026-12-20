@@ -117,7 +117,7 @@ class BlockActivity : Activity() {
       letterSpacing = 0.08f
       setPadding(0, dp(20), 0, 0)
     })
-    top.addView(text(copy.title, 34f, Color.WHITE, bold = true).apply {
+    top.addView(text(copy.title, 34f, TEXT, bold = true).apply {
       setPadding(0, dp(10), 0, 0)
       setLineSpacing(0f, 1.05f)
     })
@@ -169,7 +169,7 @@ class BlockActivity : Activity() {
     orientation = LinearLayout.VERTICAL
     setPadding(dp(16), dp(14), dp(16), dp(14))
     background = rounded(CARD, dp(16).toFloat(), stroke = ACCENT)
-    addView(text(task.title, 16f, Color.WHITE, bold = true))
+    addView(text(task.title, 16f, TEXT, bold = true))
     addView(text(task.late, 13f, ACCENT).apply { setPadding(0, dp(4), 0, 0) })
   }
 
@@ -179,7 +179,7 @@ class BlockActivity : Activity() {
       gravity = Gravity.CENTER
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
       setTypeface(typeface, Typeface.BOLD)
-      setTextColor(if (filled) BACKGROUND else Color.WHITE)
+      setTextColor(if (filled) BACKGROUND else TEXT)
       background = if (filled) rounded(PRIMARY, dp(16).toFloat())
       else rounded(Color.TRANSPARENT, dp(16).toFloat(), stroke = OUTLINE)
       isClickable = true
@@ -211,8 +211,9 @@ class BlockActivity : Activity() {
     const val EXTRA_DUE_AT = "dev.pedro.divida.focusguard.DUE_AT"
     const val EXTRA_PACKAGE = "dev.pedro.divida.focusguard.PACKAGE"
     private const val MAX_TASKS = 3
-    // Cores provisórias (direção A, "Grafite"): trocar quando a direção visual for escolhida.
+    // Direção visual A (Grafite), escolhida em 19/12/2026: a mesma do app.
     private val BACKGROUND = Color.rgb(0x0E, 0x0F, 0x11)
+    private val TEXT = Color.rgb(0xF2, 0xF2, 0xEE)
     private val CARD = Color.rgb(0x1A, 0x1C, 0x1F)
     private val BADGE = Color.rgb(0x2A, 0x1E, 0x14)
     private val MUTED = Color.rgb(0xB7, 0xBA, 0xC0)

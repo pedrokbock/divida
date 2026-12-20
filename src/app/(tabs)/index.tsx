@@ -4,9 +4,10 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { EmptyState } from '@/components/empty-state';
 import { capitalize } from '@/components/format';
-import { Notice } from '@/components/notice';
+import { QuickAdd } from '@/components/quick-add';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { groupOpenTasks, plural } from '@/components/task-groups';
@@ -25,7 +26,6 @@ export default function TodayScreen() {
 
   const open = (task: TaskView) =>
     router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
-  const newTask = () => router.push('/tarefa/nova');
 
   const renderRows = (list: TaskView[]) =>
     list.map((t) => <TaskRow key={t.id} task={t} now={now} onPress={() => open(t)} />);
@@ -41,22 +41,22 @@ export default function TodayScreen() {
         </Text>
       </View>
 
-      {debt.hasDebt ? (
-        <Notice tone="danger" strong title="Vídeos curtos bloqueados">
-          {`${plural(debt.overdue.length, 'tarefa atrasada', 'tarefas atrasadas')}. Conclua ou arquive com justificativa pra destravar Reels, Shorts, TikTok e Kwai.`}
-        </Notice>
-      ) : null}
+      {debt.hasDebt ? <DebtCard count={debt.overdue.length} /> : null}
 
       <AgendaSection now={now} />
 
-      <Button label="+ Nova tarefa" onPress={newTask} />
+      <QuickAdd now={now} />
 
       {tasks.length === 0 ? (
         <EmptyState
           title="Nenhuma tarefa aberta"
-          message="Prometa a si mesmo o que vai fazer hoje. Se vencer sem estar feita, os vídeos curtos travam até você resolver."
+          message="Escreva acima o que vai fazer hoje. Se vencer sem estar feita, os vídeos curtos travam até você resolver."
         >
-          <Button label="Criar a primeira tarefa" variant="secondary" onPress={newTask} />
+          <Button
+            label="Planejar o dia"
+            variant="secondary"
+            onPress={() => router.push('/manha')}
+          />
         </EmptyState>
       ) : null}
 
@@ -86,8 +86,38 @@ export default function TodayScreen() {
   );
 }
 
+/** Cartão laranja da dívida: o número grande e o que está bloqueado. */
+function DebtCard({ count }: { count: number }) {
+  const theme = useTheme();
+  const label = count === 1 ? 'tarefa atrasada.' : 'tarefas atrasadas.';
+  return (
+    <View
+      accessible
+      accessibilityRole="summary"
+      accessibilityLabel={`${plural(count, 'tarefa atrasada', 'tarefas atrasadas')}. Os apps da dívida ficam bloqueados até você concluir ou arquivar com justificativa.`}
+      style={[styles.debt, { backgroundColor: theme.danger }]}
+    >
+      <Text style={[styles.debtCount, { color: theme.onDanger }]}>{count}</Text>
+      <Text style={[styles.debtText, { color: theme.onDanger }]}>
+        <Text style={styles.debtStrong}>{label}</Text>
+        {'\nOs apps da dívida ficam bloqueados até você acertar.'}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  debt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: Spacing.three,
+    borderRadius: 20,
+  },
+  debtCount: { fontSize: 44, lineHeight: 48, fontFamily: DisplayFont.bold },
+  debtText: { flex: 1, fontSize: 14, lineHeight: 19 },
+  debtStrong: { fontWeight: 700 },
   header: { gap: 2 },
-  title: { fontSize: 34, fontWeight: 700, lineHeight: 40 },
+  title: { fontSize: 34, fontFamily: DisplayFont.bold, lineHeight: 40, letterSpacing: -0.7 },
   date: { fontSize: 15, fontWeight: 500 },
 });

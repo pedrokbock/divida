@@ -176,3 +176,40 @@ export function rescheduleTask(task: Task, newDueAt: number, now: number): Resul
 export function hasDebt(tasks: readonly Task[], now: number): boolean {
   return tasks.some((task) => isOverdue(task, now));
 }
+
+/**
+ * Tarefa igual pra amanhã ("repetir amanhã"). Fim do dia só existe pra hoje, então
+ * vira "com horário" às 23h59 de amanhã (mesma convenção do parser de voz). Com
+ * horário: mesmo horário local, amanhã; se cair dentro da hora de rascunho (ex.:
+ * 00h30 repetida às 23h50), vai pro dia seguinte.
+ */
+export function repeatTomorrowInput(
+  task: Pick<Task, 'title' | 'kind' | 'dueAt'>,
+  now: number,
+  offset: UtcOffsetMinutes,
+): NewTaskInput {
+  const today = localParts(now, offset);
+  if (task.kind === 'end_of_day') {
+    return {
+      title: task.title,
+      kind: 'timed',
+      dueAt: endOfLocalDay(today.year, today.month, today.day + 1, offset),
+    };
+  }
+  const due = localParts(task.dueAt, offset);
+  const minute = new Date(task.dueAt + offset * 60_000).getUTCMinutes();
+  let dueAt = localToInstant(
+    today.year,
+    today.month,
+    today.day + 1,
+    due.hour,
+    minute,
+    0,
+    0,
+    offset,
+  );
+  if (dueAt <= now + DRAFT_WINDOW_MS) {
+    dueAt = localToInstant(today.year, today.month, today.day + 2, due.hour, minute, 0, 0, offset);
+  }
+  return { title: task.title, kind: 'timed', dueAt };
+}

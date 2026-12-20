@@ -13,6 +13,7 @@ import {
   editTask,
   listOpenTasks,
   previewDueAt,
+  repeatTaskTomorrow,
   rescheduleTask,
 } from './use-cases';
 
@@ -268,6 +269,27 @@ describe('rescheduleTask', () => {
       meta: { from: 5_000_000, to: 6_000_000 },
     });
     expect(emit).toHaveBeenCalled();
+  });
+});
+
+describe('repeatTaskTomorrow', () => {
+  it('cria tarefa nova com o pedido do rules-engine e não mexe na original', async () => {
+    db.findTask.mockResolvedValue(task({ status: 'done', doneAt: NOW }));
+    r.computeDueAt.mockReturnValue(ok(9_000_000));
+    const res = await repeatTaskTomorrow('t1');
+    expect(res.ok).toBe(true);
+    // Fim do dia vira "com horário" amanhã (repeatTomorrowInput real, sem mock).
+    expect(r.computeDueAt.mock.calls[0][0]).toMatchObject({
+      title: 'Mandar o relatório',
+      kind: 'timed',
+    });
+    expect(db.insertTaskWithEvent).toHaveBeenCalledTimes(1);
+    expect(db.updateTaskWithEvent).not.toHaveBeenCalled();
+  });
+
+  it('tarefa que não existe', async () => {
+    db.findTask.mockResolvedValue(null);
+    expect((await repeatTaskTomorrow('x')).ok).toBe(false);
   });
 });
 

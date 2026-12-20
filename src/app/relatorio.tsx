@@ -8,7 +8,7 @@ import { ChoiceChips } from '@/components/choice-chips';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { useContractState } from '@/features/contract';
 import {
   compare,
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   cardBig: { width: '100%' },
   cardSmall: { flexGrow: 1, flexBasis: '45%' },
   cardLabel: { fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' },
-  value: { fontSize: 22, fontWeight: 700 },
-  valueBig: { fontSize: 32, fontWeight: 700 },
+  value: { fontSize: 22, fontFamily: DisplayFont.bold },
+  valueBig: { fontSize: 32, fontFamily: DisplayFont.bold },
   detail: { fontSize: 13, fontWeight: 600 },
 });

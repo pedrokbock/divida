@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { InstalledApp } from 'focus-guard';
 
-import { Spacing } from '@/constants/theme';
+import { DisplayFont, Spacing } from '@/constants/theme';
 import { isProtectedPackage } from '@/core/rules-engine';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     padding: Spacing.four,
     paddingBottom: Spacing.two,
   },
-  title: { fontSize: 22, fontWeight: 700 },
+  title: { fontSize: 22, fontFamily: DisplayFont.bold },
   close: { fontSize: 16, fontWeight: 600 },
   search: {
     marginHorizontal: Spacing.four,

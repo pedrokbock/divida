@@ -30,8 +30,8 @@ export function Button({
 
   const palette = {
     primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
-    secondary: { bg: theme.backgroundElement, fg: theme.text, border: theme.border },
-    danger: { bg: theme.danger, fg: '#ffffff', border: theme.danger },
+    secondary: { bg: 'transparent', fg: theme.text, border: theme.backgroundSelected },
+    danger: { bg: theme.danger, fg: theme.onDanger, border: theme.danger },
     ghost: { bg: 'transparent', fg: theme.primary, border: 'transparent' },
   }[variant];
 
@@ -62,10 +62,10 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

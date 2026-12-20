@@ -1,5 +1,7 @@
 // Lista das regras por app da tela Controle de uso: pra cada app, o que bloquear
-// (inteiro ou só Reels/Shorts) e quando (sempre ou com dívida).
+// (inteiro ou só Reels/Shorts) e, se `showWhen` deixar, quando (sempre ou com
+// dívida). Desde o ADR 0011 a escolha de "quando" só aparece em regra "sempre"
+// antiga do contrato; o resto é decidido pela seção onde a regra está.
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { InstalledApp } from 'focus-guard';
@@ -23,11 +25,16 @@ export function RuleList({
   installed,
   onChange,
   disabled,
+  showWhen = () => true,
+  removeLabel = 'Tirar',
 }: {
   rules: AppRule[];
   installed: InstalledApp[];
   onChange: (next: AppRule[]) => void;
   disabled?: boolean;
+  /** Mostra a escolha de "quando" nesta regra? */
+  showWhen?: (rule: AppRule) => boolean;
+  removeLabel?: string;
 }) {
   const sorted = [...rules].sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   const update = (packageName: string, patch: Partial<AppRule>) =>
@@ -43,6 +50,8 @@ export function RuleList({
           rule={rule}
           app={installed.find((a) => a.package === rule.packageName)}
           disabled={disabled}
+          showWhen={showWhen(rule)}
+          removeLabel={removeLabel}
           onScope={(scope) => update(rule.packageName, { scope })}
           onWhen={(when) => update(rule.packageName, { when })}
           onRemove={() => remove(rule.packageName)}
@@ -56,6 +65,8 @@ function RuleCard({
   rule,
   app,
   disabled,
+  showWhen,
+  removeLabel,
   onScope,
   onWhen,
   onRemove,
@@ -63,6 +74,8 @@ function RuleCard({
   rule: AppRule;
   app: InstalledApp | undefined;
   disabled?: boolean;
+  showWhen: boolean;
+  removeLabel: string;
   onScope: (scope: BlockScope) => void;
   onWhen: (when: BlockWhen) => void;
   onRemove: () => void;
@@ -105,7 +118,7 @@ function RuleCard({
           hitSlop={8}
           style={({ pressed }) => [styles.remove, { opacity: pressed ? 0.5 : 1 }]}
         >
-          <Text style={[styles.removeText, { color: theme.textSecondary }]}>Tirar</Text>
+          <Text style={[styles.removeText, { color: theme.textSecondary }]}>{removeLabel}</Text>
         </Pressable>
       </View>
 
@@ -124,16 +137,18 @@ function RuleCard({
         <Text style={[styles.note, { color: theme.textSecondary }]}>Bloqueia o app inteiro.</Text>
       )}
 
-      <View style={styles.field}>
-        <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Quando</Text>
-        <ChoiceChips
-          layout="segmented"
-          accessibilityLabel={`Quando bloquear o ${rule.label}`}
-          options={WHEN_OPTIONS}
-          value={rule.when}
-          onChange={onWhen}
-        />
-      </View>
+      {showWhen ? (
+        <View style={styles.field}>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Quando</Text>
+          <ChoiceChips
+            layout="segmented"
+            accessibilityLabel={`Quando bloquear o ${rule.label}`}
+            options={WHEN_OPTIONS}
+            value={rule.when}
+            onChange={onWhen}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }

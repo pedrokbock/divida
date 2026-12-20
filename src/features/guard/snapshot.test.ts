@@ -68,6 +68,7 @@ jest.mock('@/data/settings-repo', () => ({ getSetting: jest.fn(), setSetting: je
 jest.mock('@/data/tasks-repo', () => ({ findOpenTasks: jest.fn() }));
 jest.mock('@/features/calendar/cache', () => ({ loadFocusEvents: jest.fn(async () => []) }));
 jest.mock('@/features/contract', () => ({ loadContracts: jest.fn(async () => []) }));
+jest.mock('@/features/usage-control', () => ({ loadUsageRules: jest.fn(async () => []) }));
 jest.mock('@/lib/clock', () => ({ now: () => 1_000 }));
 jest.mock('@/core/rules-engine', () => ({
   ...jest.requireActual('@/core/rules-engine'),
@@ -116,7 +117,7 @@ describe('refreshGuardSnapshot', () => {
     const tasks = [{ id: 't1' } as Task];
     jest.mocked(findOpenTasks).mockResolvedValue(tasks);
     await refreshGuardSnapshot();
-    expect(compile).toHaveBeenCalledWith(tasks, [], 1_000, 1, []);
+    expect(compile).toHaveBeenCalledWith(tasks, [], 1_000, 1, [], []);
     expect(fs.__ops).toEqual([
       `mkdir ${URI.slice(0, URI.lastIndexOf('/'))}`,
       `write ${URI}.tmp`,

@@ -1,11 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { TaskView } from '@/features/tasks';
+import { completeTask, type TaskView } from '@/features/tasks';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { capitalize, formatDistance, formatLocksIn, formatWhen } from './format';
-import { PhaseBadge } from './phase-badge';
 
 /** Linha de vencimento por extenso, de acordo com a fase. */
 export function dueLine(task: TaskView, now: number): string {
@@ -37,64 +36,117 @@ export function phaseLine(task: TaskView, now: number): string | null {
   }
 }
 
+/** Linha curta embaixo do título, no formato da lista (direção Grafite). */
+export function rowSubtitle(task: TaskView, now: number): string {
+  switch (task.phase) {
+    case 'overdue':
+      return `Venceu ${formatWhen(task.dueAt, now)} · conclua ou arquive`;
+    case 'draft':
+      return `Vence ${formatWhen(task.dueAt, now)} · ${formatLocksIn(task.draftEndsAt, now)}`;
+    case 'locked':
+      return `Vence ${formatWhen(task.dueAt, now)} · travada`;
+    default:
+      return capitalize(dueLine(task, now));
+  }
+}
+
 type TaskRowProps = {
   task: TaskView;
   now: number;
   onPress: () => void;
 };
 
-/** Item de lista de tarefa: título, vencimento por extenso e fase. */
+/**
+ * Item de lista de tarefa: caixa de concluir, título e uma linha de prazo e fase.
+ * Concluir pela caixa pede confirmação (não tem volta).
+ */
 export function TaskRow({ task, now, onPress }: TaskRowProps) {
   const theme = useTheme();
   const overdue = task.phase === 'overdue';
-  const extra = phaseLine(task, now);
+  const done = task.phase === 'done';
+  const open = task.status === 'open';
+  const subtitle = rowSubtitle(task, now);
+
+  function confirmComplete() {
+    Alert.alert('Concluir a tarefa?', task.title, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Concluir',
+        onPress: () => {
+          void completeTask(task.id).then((r) => {
+            if (!r.ok) Alert.alert('Não deu pra concluir', r.error);
+          });
+        },
+      },
+    ]);
+  }
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${task.title}. ${dueLine(task, now)}.${extra ? ` ${extra}.` : ''}`}
+      accessibilityLabel={`${task.title}. ${subtitle}.`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
         {
-          backgroundColor: theme.backgroundElement,
-          borderColor: overdue ? theme.danger : theme.border,
-          borderWidth: overdue ? 2 : StyleSheet.hairlineWidth,
-          opacity: pressed ? 0.75 : 1,
+          backgroundColor: done ? 'transparent' : theme.backgroundElement,
+          borderColor: overdue ? theme.danger : 'transparent',
+          opacity: done ? 0.55 : pressed ? 0.75 : 1,
         },
       ]}
     >
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: theme.text }]} numberOfLines={3}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={`Concluir ${task.title}`}
+        accessibilityState={{ checked: done, disabled: !open }}
+        disabled={!open}
+        onPress={confirmComplete}
+        hitSlop={12}
+        style={[
+          styles.check,
+          done
+            ? { backgroundColor: theme.primary, borderColor: theme.primary }
+            : { borderColor: overdue ? theme.danger : theme.backgroundSelected },
+        ]}
+      >
+        {done ? <Text style={[styles.checkMark, { color: theme.onPrimary }]}>✓</Text> : null}
+      </Pressable>
+      <View style={styles.body}>
+        <Text
+          style={[styles.title, { color: theme.text }, done && styles.doneTitle]}
+          numberOfLines={3}
+        >
           {task.title}
         </Text>
-        <PhaseBadge phase={task.phase} />
+        <Text style={[styles.subtitle, { color: overdue ? theme.danger : theme.textSecondary }]}>
+          {subtitle}
+        </Text>
       </View>
-      <Text style={[styles.due, { color: overdue ? theme.danger : theme.text }]}>
-        {capitalize(dueLine(task, now))}
-      </Text>
-      {extra ? <Text style={[styles.extra, { color: theme.textSecondary }]}>{extra}</Text> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    padding: Spacing.three,
-    borderRadius: 12,
-    gap: Spacing.one,
-  },
-  header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.two,
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: 14,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 16,
+    borderWidth: 1,
   },
-  title: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: 600,
-    lineHeight: 22,
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  due: { fontSize: 14, fontWeight: 500 },
-  extra: { fontSize: 13 },
+  checkMark: { fontSize: 15, fontWeight: 800, lineHeight: 18 },
+  body: { flex: 1, gap: 3 },
+  title: { fontSize: 16, fontWeight: 600, lineHeight: 21 },
+  doneTitle: { textDecorationLine: 'line-through' },
+  subtitle: { fontSize: 13, lineHeight: 18 },
 });
