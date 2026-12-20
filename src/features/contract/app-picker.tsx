@@ -17,6 +17,7 @@ import type { InstalledApp } from 'focus-guard';
 
 import { DisplayFont, Spacing } from '@/constants/theme';
 import { isProtectedPackage } from '@/core/rules-engine';
+import { variantFeatures } from '@/features/variant';
 import { useTheme } from '@/hooks/use-theme';
 
 import { iconUri } from './use-installed-apps';
@@ -74,6 +75,12 @@ export function AppPicker({
             },
           ]}
         />
+        {variantFeatures.contentTargets ? (
+          <Text style={[styles.hint, { color: theme.textSecondary }]}>
+            Instagram e YouTube podem ter só os Reels ou os Shorts bloqueados. Os outros apps são
+            bloqueados inteiros.
+          </Text>
+        ) : null}
         {loading ? (
           <ActivityIndicator style={styles.loading} color={theme.text} />
         ) : (
@@ -138,6 +145,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     fontSize: 16,
   },
+  hint: { marginHorizontal: Spacing.four, marginBottom: Spacing.two, fontSize: 13, lineHeight: 18 },
   loading: { marginTop: Spacing.five },
   listContent: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.five },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56 },

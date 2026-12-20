@@ -42,9 +42,17 @@ export function RuleList({
   const remove = (packageName: string) =>
     onChange(rules.filter((r) => r.packageName !== packageName));
 
+  // Apps que não estão neste celular ficam numa linha só no fim: a regra continua
+  // valendo (se instalar, bloqueia), mas não ocupa a tela com escolhas inúteis.
+  // Lista de instalados vazia = a leitura falhou; aí mostra tudo como antes.
+  const present = new Set(installed.map((a) => a.package));
+  const isAbsent = (r: AppRule) => installed.length > 0 && !present.has(r.packageName);
+  const shown = sorted.filter((r) => !isAbsent(r));
+  const absent = sorted.filter(isAbsent);
+
   return (
     <View style={styles.list}>
-      {sorted.map((rule) => (
+      {shown.map((rule) => (
         <RuleCard
           key={rule.packageName}
           rule={rule}
@@ -56,6 +64,52 @@ export function RuleList({
           onWhen={(when) => update(rule.packageName, { when })}
           onRemove={() => remove(rule.packageName)}
         />
+      ))}
+      {absent.length > 0 ? (
+        <AbsentCard
+          rules={absent}
+          disabled={disabled}
+          removeLabel={removeLabel}
+          onRemove={remove}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function AbsentCard({
+  rules,
+  disabled,
+  removeLabel,
+  onRemove,
+}: {
+  rules: AppRule[];
+  disabled?: boolean;
+  removeLabel: string;
+  onRemove: (packageName: string) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.card, styles.absent, { borderColor: theme.border }]}>
+      <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>
+        Não estão neste celular (bloqueiam se você instalar)
+      </Text>
+      {rules.map((rule) => (
+        <View key={rule.packageName} style={styles.absentRow}>
+          <Text style={[styles.absentLabel, { color: theme.text }]} numberOfLines={1}>
+            {rule.label}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Tirar ${rule.label} do controle`}
+            disabled={disabled}
+            onPress={() => onRemove(rule.packageName)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.remove, { opacity: pressed ? 0.5 : 1 }]}
+          >
+            <Text style={[styles.removeText, { color: theme.textSecondary }]}>{removeLabel}</Text>
+          </Pressable>
+        </View>
       ))}
     </View>
   );
@@ -104,11 +158,6 @@ function RuleCard({
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
             {rule.label}
           </Text>
-          {app === undefined ? (
-            <Text style={[styles.note, { color: theme.textSecondary }]}>
-              Não está instalado agora
-            </Text>
-          ) : null}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -134,7 +183,11 @@ function RuleCard({
           />
         </View>
       ) : (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>Bloqueia o app inteiro.</Text>
+        <Text style={[styles.note, { color: theme.textSecondary }]}>
+          {variantFeatures.contentTargets
+            ? 'Bloqueia o app inteiro. Bloquear só uma parte do app dá apenas nos Reels do Instagram e nos Shorts do YouTube.'
+            : 'Bloqueia o app inteiro.'}
+        </Text>
       )}
 
       {showWhen ? (
@@ -165,4 +218,7 @@ const styles = StyleSheet.create({
   removeText: { fontSize: 14, fontWeight: 600 },
   field: { gap: Spacing.two },
   fieldLabel: { fontSize: 13, fontWeight: 600 },
+  absent: { gap: Spacing.one, borderStyle: 'dashed' },
+  absentRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  absentLabel: { flex: 1, fontSize: 15 },
 });
