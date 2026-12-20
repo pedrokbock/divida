@@ -1,5 +1,7 @@
 # Spike 7: login Google e leitura da agenda no aparelho
 
+> **Superado em 20/12/2026 pelo ADR 0012:** a agenda é lida do próprio Android com o `expo-calendar`, sem login. Este spike fica como registro.
+
 Objetivo: provar que o app lê o Google Agenda (só leitura) no Galaxy M35, sem backend, e que continua lendo **por uma semana sem pedir login de novo** (critério de pronto da fase 7 em `FASES.md`).
 
 O que já está pronto e não depende do spike:

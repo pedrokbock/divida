@@ -35,6 +35,17 @@ function rulesOf(c: Contract | null): AppRule[] {
   return c ? c.rules.map((r) => ({ ...r })) : defaultRules(variantFeatures.contentTargets);
 }
 
+/**
+ * Sem contrato, a lista de saída só sugere os apps que estão neste celular
+ * (ex.: sem Kwai instalado, o Kwai não aparece). Lista vazia de apps (leitura
+ * falhou) mantém tudo, pra não sumir com a sugestão.
+ */
+function onlyInstalled(rules: AppRule[], installed: readonly InstalledApp[]): AppRule[] {
+  if (installed.length === 0) return rules;
+  const present = new Set(installed.map((a) => a.package));
+  return rules.filter((r) => present.has(r.packageName));
+}
+
 /** Regra de saída pra um app recém-escolhido: só o vídeo curto quando dá, com dívida. */
 function newRule(app: InstalledApp): AppRule {
   const canShort = shortVideoTarget(app.package) !== null && variantFeatures.contentTargets;
@@ -64,6 +75,13 @@ export default function ControlScreen() {
   if (shownActiveId !== activeId) {
     setShownActiveId(activeId);
     setRules(rulesOf(active));
+  }
+
+  // A lista de saída (sem contrato) é podada quando os apps instalados chegam.
+  const [pruned, setPruned] = useState(false);
+  if (!pruned && !active && !loading) {
+    setPruned(true);
+    setRules((current) => onlyInstalled(current, installed));
   }
 
   const selection = { rules };

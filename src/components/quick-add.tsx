@@ -1,12 +1,14 @@
 // Criação rápida na tela Hoje (proposta de 19/12/2026, ideia 1): escreve e
 // confirma. Sem horário no texto, vence no fim do dia; "às 18h", "amanhã" e
 // "sexta 9h" viram tarefa com horário. "Mais opções" abre o formulário completo.
+// O microfone dita o texto (fase 8): o resultado entra no campo e você confirma.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { createTask, previewDueAt, quickAddInput } from '@/features/tasks';
+import { useDictation } from '@/features/voice/use-dictation';
 import { useTheme } from '@/hooks/use-theme';
 import { utcOffset } from '@/lib/clock';
 
@@ -17,6 +19,10 @@ export function QuickAdd({ now }: { now: number }) {
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dictation = useDictation((spoken) => {
+    setText(spoken);
+    setError(null);
+  });
 
   const input = text.trim() ? quickAddInput(text, now, utcOffset(now)) : null;
   const preview = input
@@ -40,12 +46,21 @@ export function QuickAdd({ now }: { now: number }) {
 
   const helper = error
     ? error
-    : preview === null
-      ? 'Sem horário, vence às 23h59. Ex.: "ligar pro banco às 18h".'
-      : preview.ok
-        ? `${input?.title} · vence ${formatWhen(preview.value, now)}`
-        : preview.error;
-  const helperColor = error || (preview && !preview.ok) ? theme.danger : theme.textSecondary;
+    : dictation.listening
+      ? dictation.partial || 'Ouvindo… fale a tarefa e o prazo ("pagar a luz amanhã às 10h").'
+      : dictation.error
+        ? dictation.error
+        : preview === null
+          ? 'Sem horário, vence às 23h59. Ex.: "ligar pro banco às 18h".'
+          : preview.ok
+            ? `${input?.title} · vence ${formatWhen(preview.value, now)}`
+            : preview.error;
+  const helperColor =
+    error || (!dictation.listening && (dictation.error || (preview && !preview.ok)))
+      ? theme.danger
+      : dictation.listening
+        ? theme.primary
+        : theme.textSecondary;
 
   return (
     <View style={styles.wrap}>
@@ -70,6 +85,21 @@ export function QuickAdd({ now }: { now: number }) {
           maxLength={200}
           style={[styles.input, { color: theme.text }]}
         />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={dictation.listening ? 'Parar de ouvir' : 'Ditar a tarefa'}
+          onPress={() => (dictation.listening ? dictation.stop() : void dictation.start())}
+          hitSlop={4}
+          style={({ pressed }) => [
+            styles.mic,
+            {
+              backgroundColor: dictation.listening ? theme.dangerSoft : 'transparent',
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}
+        >
+          <MicIcon color={dictation.listening ? theme.danger : theme.textSecondary} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Criar tarefa"
@@ -101,6 +131,17 @@ export function QuickAdd({ now }: { now: number }) {
   );
 }
 
+/** Microfone desenhado com Views (sem pacote de ícones). */
+function MicIcon({ color }: { color: string }) {
+  return (
+    <View style={styles.micIcon}>
+      <View style={[styles.micHead, { borderColor: color }]} />
+      <View style={[styles.micCup, { borderColor: color }]} />
+      <View style={[styles.micStem, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.one },
   row: {
@@ -120,6 +161,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  mic: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: Spacing.one,
+  },
+  micIcon: { width: 18, height: 22, alignItems: 'center' },
+  micHead: { width: 9, height: 13, borderRadius: 5, borderWidth: 2 },
+  micCup: {
+    position: 'absolute',
+    top: 6,
+    width: 16,
+    height: 11,
+    borderBottomLeftRadius: 8,
+    borderBottomRightRadius: 8,
+    borderWidth: 2,
+    borderTopWidth: 0,
+  },
+  micStem: { width: 2, height: 5, marginTop: 3 },
   addText: { fontSize: 26, fontWeight: 600, lineHeight: 30 },
   footer: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   helper: { flex: 1, fontSize: 13, lineHeight: 18 },

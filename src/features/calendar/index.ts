@@ -3,7 +3,13 @@
 export type { CalendarEvent, CalendarPort } from './calendar-port';
 export { FakeCalendar, NoopCalendar } from './calendar-port';
 export { loadFocusEvents, subscribeCalendarChanged } from './cache';
-export { calendarPort, refreshCalendar } from './port';
+export {
+  CALENDAR_ENABLED_KEY,
+  connectCalendar,
+  disconnectCalendar,
+  isCalendarConnected,
+  refreshCalendar,
+} from './port';
 export { useTodayAgenda } from './hooks';
 export { AgendaSection } from './agenda-section';
 export type { AgendaItem, TodayAgenda } from './view';

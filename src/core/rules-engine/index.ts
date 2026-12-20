@@ -1,7 +1,7 @@
 // API pública do rules-engine. Quem está fora da pasta importa só daqui.
 // Assinaturas fixadas no início da fase 2. Implementações por assunto:
 // task.ts (tarefas), contract.ts (contrato de rigidez), timeline.ts (snapshot
-// lido pelo Kotlin), rules.ts (regras por app do contrato), focus.ts (eventos "[foco]" da agenda), time.ts (horário local com fuso explícito).
+// lido pelo Kotlin), rules.ts (regras por app do contrato), focus.ts (eventos "[foco]" da agenda), routine.ts (rotinas), time.ts (horário local com fuso explícito).
 export * from './types';
 export { isOverdue } from './overdue';
 export {
@@ -52,5 +52,16 @@ export type {
   GuardSignal,
   OffInterval,
 } from './absence';
+export {
+  ALL_WEEKDAYS,
+  ROUTINE_CREATED_KEEP_DAYS,
+  WORKDAYS,
+  describeWeekdays,
+  localDayKey,
+  markRoutineDays,
+  normalizeRoutine,
+  routineOccurrences,
+} from './routine';
+export type { Routine, RoutineCreatedDays, RoutineOccurrence, Weekday } from './routine';
 export { FOCUS_TAG, focusEventsAt, focusStatus, isFocusEvent, isFocusTitle } from './focus';
 export type { FocusEvent, FocusStatus } from './focus';
