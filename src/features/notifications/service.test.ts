@@ -7,6 +7,7 @@ import { TASK_DEFAULTS } from '@/core/rules-engine';
 import { createTask, listOpenTasks } from '@/features/tasks';
 import { now } from '@/lib/clock';
 
+import { getP1AlarmPort } from './p1-alarm-native';
 import { MORNING_IDENTIFIER } from './schedule';
 import {
   ADD_TASK_ACTION,
@@ -35,6 +36,7 @@ jest.mock('expo-notifications', () => ({
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   dismissNotificationAsync: jest.fn(async () => {}),
 }));
+jest.mock('./p1-alarm-native', () => ({ getP1AlarmPort: jest.fn(() => null) }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 jest.mock('@/data/db', () => ({ db: {} }));
 jest.mock('@/lib/clock', () => ({ now: jest.fn(), utcOffset: jest.fn(() => -180) }));
@@ -160,6 +162,42 @@ describe('rescheduleTaskReminders', () => {
       (c) => c[0].identifier === 'task-reminder:p:urgent',
     )?.[0];
     expect(urgent?.trigger).toMatchObject({ channelId: CHANNEL_URGENT });
+  });
+
+  it('P1 vira alarme nativo (sem notificação) quando o módulo está disponível', async () => {
+    settingsWith({ urgentP1Enabled: true });
+    const port = {
+      getStatus: () => ({ fullScreenIntent: true, exactAlarm: true }),
+      schedule: jest.fn(),
+      cancelAll: jest.fn(),
+    };
+    jest.mocked(getP1AlarmPort).mockReturnValue(port);
+    jest.mocked(listOpenTasks).mockResolvedValue([
+      {
+        ...TASK_DEFAULTS,
+        id: 'p',
+        title: 'Entregar',
+        kind: 'timed',
+        dueAt: NOW + 2 * HOUR,
+        priority: 1,
+        status: 'open',
+        doneAt: null,
+        archivedAt: null,
+        archiveReason: null,
+        reschedules: 0,
+        createdAt: NOW - HOUR,
+      },
+    ]);
+    await rescheduleTaskReminders();
+    expect(port.cancelAll).toHaveBeenCalled();
+    expect(port.schedule).toHaveBeenCalledWith(
+      'task-reminder:p:urgent',
+      'p',
+      'Entregar',
+      NOW + 2 * HOUR - 5 * 60 * 1000,
+    );
+    expect(scheduledIds()).not.toContain('task-reminder:p:urgent');
+    jest.mocked(getP1AlarmPort).mockReturnValue(null);
   });
 
   it('segundo aviso das 10h: agendado sem tarefa do dia; desligado, só cancela', async () => {

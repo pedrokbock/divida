@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manifesto do módulo p1-alarm. O Gradle junta este arquivo ao manifesto do app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+  <!-- Tela cheia por cima da tela bloqueada (Android 14+ pode revogar nos ajustes). -->
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+  <!-- Alarme exato. No Android 13+ o app.json já traz USE_EXACT_ALARM; antes disso vale este. -->
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+  <application>
+    <!-- Dispara quando o alarme da P1 chega na hora. -->
+    <receiver
+        android:name="dev.pedro.divida.p1alarm.P1AlarmReceiver"
+        android:exported="false" />
+
+    <!-- Reagenda os alarmes depois de ligar o celular ou atualizar o app. -->
+    <receiver
+        android:name="dev.pedro.divida.p1alarm.P1AlarmBootReceiver"
+        android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Tela do alarme: acende a tela, aparece sobre o bloqueio, tarefa própria. -->
+    <activity
+        android:name="dev.pedro.divida.p1alarm.P1AlarmActivity"
+        android:exported="false"
+        android:excludeFromRecents="true"
+        android:launchMode="singleTask"
+        android:taskAffinity="dev.pedro.divida.p1alarm"
+        android:showWhenLocked="true"
+        android:turnScreenOn="true"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        tools:targetApi="27" />
+  </application>
+</manifest>

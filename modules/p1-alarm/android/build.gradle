@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.pedro.divida.p1alarm'
+version = '0.1.0'
+
+android {
+  namespace "dev.pedro.divida.p1alarm"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  implementation "androidx.core:core-ktx:1.13.1"
+
+  // Testes JVM da lógica pura (P1AlarmLogic) e do armazenamento (org.json de referência).
+  testImplementation "junit:junit:4.13.2"
+  testImplementation "org.json:json:20240303"
+}
