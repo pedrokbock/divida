@@ -11,7 +11,7 @@ A fase 7 previa login com o Google (OAuth) pra ler o Google Agenda, e a fase 8 o
 **Agenda**
 
 - `expo-calendar` lê os calendários visíveis do Android. O Google Agenda já sincroniza com eles, então não há login, servidor nem token que vence.
-- Só leitura: o plugin pede `READ_CALENDAR` e `WRITE_CALENDAR`. O `WRITE_CALENDAR` sai do manifesto pelo `android.blockedPermissions` do `app.json`.
+- Só leitura nesta fase: o plugin pede `READ_CALENDAR` e `WRITE_CALENDAR`, e o `WRITE_CALENDAR` saía do manifesto pelo `android.blockedPermissions` do `app.json`. **Nota (fase 6): a escrita foi liberada, ver ADR 0016.**
 - Desligada por padrão. Liga em Ajustes > Agenda, que pede a permissão e grava `calendar.enabled = '1'` em settings.
 - A porta (`CalendarPort`) não muda. O `port.ts` escolhe a cada sincronização entre `NoopCalendar` (desligada ou sem permissão) e `DeviceCalendar`. O `expo-calendar` é importado tarde, só quando precisa.
 - Repetições de evento recorrente voltam do Android com o mesmo id. O id na porta vira `id@início`.

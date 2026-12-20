@@ -1,4 +1,4 @@
-import { mapDeviceEvents } from './device-mapping';
+import { mapDeviceEvents, readableCalendars } from './device-mapping';
 
 const at = (h: number, m = 0) => new Date(2026, 11, 20, h, m).getTime();
 
@@ -48,5 +48,19 @@ describe('mapDeviceEvents', () => {
       { id: 'd', title: '  ', startDate: new Date(at(0)), endDate: new Date(at(23)), allDay: true },
     ]);
     expect(e).toMatchObject({ title: '(sem título)', allDay: true });
+  });
+});
+
+describe('calendário próprio', () => {
+  const cals = [
+    { id: '1', title: 'Pessoal', ownerAccount: 'pedro@gmail.com' },
+    { id: '2', title: 'Dívida', ownerAccount: 'divida' },
+    { id: '3', title: 'Dívida (cópia)', ownerAccount: null },
+    { id: '4', title: 'Escondido', isVisible: false },
+  ];
+
+  it('não lê o Dívida, pelo id guardado nem pela conta local', () => {
+    expect(readableCalendars(cals, '3').map((c) => c.id)).toEqual(['1']);
+    expect(readableCalendars(cals, null).map((c) => c.id)).toEqual(['1', '3']);
   });
 });
