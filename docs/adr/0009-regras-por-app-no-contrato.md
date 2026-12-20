@@ -7,6 +7,7 @@ Data: 18/12/2026 · Status: aceito
 No primeiro teste no M35, o Pedro assinou o contrato e mesmo assim abriu o Instagram e o TikTok sem bloqueio. Os dados do aparelho mostraram o motivo: a única tarefa estava no prazo, então não havia dívida, e o contrato só bloqueava com dívida. O detector do Reels funcionou: 133 detecções, todas com `targetBlocked=false`.
 
 O pedido dele foi além disso:
+
 - escolher quais apps controlar, entre os instalados;
 - em cada app, bloquear inteiro ou só os Reels/Shorts;
 - poder deixar um app bloqueado mesmo sem tarefa pendente.

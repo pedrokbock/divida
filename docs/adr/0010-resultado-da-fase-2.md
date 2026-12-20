@@ -9,6 +9,7 @@ A fase 2 existia pra responder uma pergunta: o bloqueio funciona de verdade no m
 ## Resultado no M35
 
 Funcionou:
+
 - onboarding das permissões, criação de tarefa e horários;
 - cobrança da tarefa vencida;
 - bloqueio do app inteiro e bloqueio só dos Reels do Instagram, pela tela Controle de uso;
