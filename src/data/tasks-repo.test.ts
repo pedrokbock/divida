@@ -1,4 +1,4 @@
-import type { Task } from '@/core/rules-engine';
+import { TASK_DEFAULTS, type Task } from '@/core/rules-engine';
 
 import { rowToTask, taskToRow } from './tasks-repo';
 
@@ -6,6 +6,7 @@ import { rowToTask, taskToRow } from './tasks-repo';
 jest.mock('./db', () => ({ db: {} }));
 
 const task: Task = {
+  ...TASK_DEFAULTS,
   id: 't1',
   title: 'Mandar o relatório',
   kind: 'timed',

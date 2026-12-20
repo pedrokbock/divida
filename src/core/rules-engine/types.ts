@@ -13,6 +13,12 @@ export const LATE_CREATION_HOUR = 23;
 /** Fim do dia: vence às 23h59 (local), no fim do minuto 23:59:59.999. */
 export const END_OF_DAY = { hour: 23, minute: 59 } as const;
 
+/**
+ * Desfazer conclusão: livre por 5 minutos (corrige um toque errado). Depois
+ * ainda dá pra desfazer, mas se o prazo já venceu a dívida volta na hora.
+ */
+export const UNDO_WINDOW_MS = 5 * 60 * 1000;
+
 /** Reagendamentos permitidos por tarefa travada, só antes de vencer. */
 export const MAX_RESCHEDULES = 1;
 
@@ -58,36 +64,136 @@ export type UtcOffsetMinutes = number;
 export type TaskKind = 'end_of_day' | 'timed';
 export type TaskStatus = 'open' | 'done' | 'archived';
 
+/** Prioridade do Todoist: 1 (mais alta) a 4 (padrão, sem destaque). */
+export type Priority = 1 | 2 | 3 | 4;
+export const DEFAULT_PRIORITY: Priority = 4;
+export const PRIORITIES: readonly Priority[] = [1, 2, 3, 4];
+
+/** Id estável do projeto Entrada (padrão de toda tarefa nova). Criado na migração e no boot. */
+export const INBOX_PROJECT_ID = 'inbox';
+export const INBOX_PROJECT_NAME = 'Entrada';
+
 export interface Task {
   id: string;
   title: string;
+  /** Tipo do prazo. Sem prazo (dueAt nulo) vale o padrão 'end_of_day' e não significa nada. */
   kind: TaskKind;
-  /** Vencimento em epoch ms. */
-  dueAt: number;
+  /**
+   * Prazo final em epoch ms. É o único campo que gera dívida (ADR 0014).
+   * Nulo = tarefa sem data: existe, não cobra, não entra na timeline.
+   */
+  dueAt: number | null;
+  /**
+   * Data planejada em epoch ms: só organiza a semana (passou, fica vermelha, vai
+   * pra outro dia de graça). Nunca gera dívida. Nulo = sem data planejada.
+   */
+  plannedAt: number | null;
   status: TaskStatus;
   doneAt: number | null;
   archivedAt: number | null;
   archiveReason: string | null;
   reschedules: number;
   createdAt: number;
+  projectId: string;
+  sectionId: string | null;
+  /** Sub-tarefa: id da tarefa pai. Só a pai cobra (ver subtasks.ts). */
+  parentId: string | null;
+  priority: Priority;
+  /** Ocorrência de uma rotina/recorrência (id da rotina). Cada ocorrência é uma tarefa própria. */
+  recurrenceId: string | null;
+  /** Ordem dentro do projeto/seção (menor primeiro). */
+  sortOrder: number;
+}
+
+/** Valores de organização de uma tarefa recém-criada, sem projeto, data planejada nem pai. */
+export const TASK_DEFAULTS = {
+  plannedAt: null,
+  projectId: INBOX_PROJECT_ID,
+  sectionId: null,
+  parentId: null,
+  priority: DEFAULT_PRIORITY,
+  recurrenceId: null,
+  sortOrder: 0,
+} as const satisfies Partial<Task>;
+
+/** Projeto (a Entrada é o projeto fixo `INBOX_PROJECT_ID`). */
+export interface Project {
+  id: string;
+  name: string;
+  /** Cor em #RRGGBB. */
+  color: string;
+  favorite: boolean;
+  sortOrder: number;
+  createdAt: number;
+}
+
+export interface Section {
+  id: string;
+  projectId: string;
+  name: string;
+  sortOrder: number;
+  createdAt: number;
+}
+
+export interface Label {
+  id: string;
+  name: string;
+  /** Cor em #RRGGBB. */
+  color: string;
+  createdAt: number;
 }
 
 /** Fase da tarefa num instante, derivada (não fica no banco). */
 export type TaskPhase =
+  | 'undated' // sem prazo: não cobra, edita e apaga à vontade
   | 'draft' // primeira hora: edita, apaga
   | 'locked' // travada, dentro do prazo: só conclui (ou reagenda 1x)
   | 'overdue' // vencida e aberta: bloqueia; conclui ou arquiva
   | 'done'
   | 'archived';
 
-/** O que define o vencimento: o tipo e, se `timed`, o horário escolhido. */
-export type DueInput = { kind: 'end_of_day' } | { kind: 'timed'; dueAt: number };
+/**
+ * O que define o vencimento: o tipo e, se `timed`, o horário escolhido. Em
+ * `end_of_day`, `day` ("AAAA-MM-DD", dia local) escolhe outro dia que não hoje.
+ */
+export type DueInput = { kind: 'end_of_day'; day?: string } | { kind: 'timed'; dueAt: number };
 
-/** Entrada para criar tarefa. `timed` exige `dueAt`; `end_of_day` calcula sozinho. */
-export type NewTaskInput =
-  { title: string; kind: 'end_of_day' } | { title: string; kind: 'timed'; dueAt: number };
+/** Campos opcionais de organização na criação (todos têm padrão). */
+export interface NewTaskExtras {
+  /** Padrão: Entrada. */
+  projectId?: string;
+  sectionId?: string | null;
+  /** Sub-tarefa de outra tarefa. */
+  parentId?: string | null;
+  /** Padrão: 4. */
+  priority?: Priority;
+  /** Etiquetas (ids). */
+  labelIds?: string[];
+  /** Ocorrência de uma rotina/recorrência. */
+  recurrenceId?: string | null;
+  /**
+   * Data planejada. Padrão: igual ao prazo (só data, sem prazo: a data vale como
+   * prazo). Informada, pode ser diferente do prazo ("fazer terça, prazo sexta").
+   */
+  plannedAt?: number | null;
+}
 
-export type TaskEventType = 'created' | 'edited' | 'rescheduled' | 'done' | 'archived' | 'deleted';
+/**
+ * Entrada para criar tarefa. `timed` exige `dueAt`; `end_of_day` calcula sozinho
+ * (hoje, ou `day`); `none` cria a tarefa sem data (não cobra).
+ */
+export type NewTaskInput = { title: string } & NewTaskExtras &
+  ({ kind: 'end_of_day'; day?: string } | { kind: 'timed'; dueAt: number } | { kind: 'none' });
+
+export type TaskEventType =
+  | 'created'
+  | 'edited'
+  | 'rescheduled'
+  | 'done'
+  | 'archived'
+  | 'deleted'
+  | 'uncompleted'
+  | 'date_changed';
 
 // ---------- Contrato e alvos de bloqueio ----------
 

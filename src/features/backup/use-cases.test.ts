@@ -18,7 +18,7 @@ import {
   shareBackupAsText,
   type ExportedBackup,
 } from './use-cases';
-import { legacyRules } from '@/core/rules-engine';
+import { TASK_DEFAULTS, legacyRules } from '@/core/rules-engine';
 
 // jest.mock abaixo é içado pro topo pelo babel-jest, antes desses imports.
 
@@ -74,8 +74,13 @@ const emit = emitTasksChanged as jest.MockedFunction<typeof emitTasksChanged>;
 const schedules = applySchedules as jest.MockedFunction<typeof applySchedules>;
 
 const data: BackupData = {
+  projects: [],
+  sections: [],
+  labels: [],
+  taskLabels: [],
   tasks: [
     {
+      ...TASK_DEFAULTS,
       id: 't1',
       title: 'Estudar',
       kind: 'end_of_day',

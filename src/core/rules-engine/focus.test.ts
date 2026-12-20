@@ -16,6 +16,7 @@ import {
   type AppTarget,
   type ContentTarget,
   type ContractChange as LegacyChange,
+  TASK_DEFAULTS,
 } from './index';
 
 type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
@@ -36,8 +37,10 @@ function event(id: string, start: number, end: number, overrides: Partial<FocusE
   return { id, title: `[foco] ${id}`, start, end, ...overrides } satisfies FocusEvent;
 }
 
-function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task {
+function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task & { dueAt: number } {
   return {
+    ...TASK_DEFAULTS,
+    plannedAt: dueAt,
     id,
     title: `Tarefa ${id}`,
     kind: 'timed',
@@ -49,7 +52,7 @@ function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task {
     reschedules: 0,
     createdAt: now - 2 * HOUR,
     ...overrides,
-  };
+  } as Task & { dueAt: number };
 }
 
 function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
@@ -69,7 +72,7 @@ function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
 }
 
 const fref = (e: FocusEvent) => ({ id: e.id, title: e.title, start: e.start, end: e.end });
-const tref = (t: Task) => ({ id: t.id, title: t.title, dueAt: t.dueAt });
+const tref = (t: Task & { dueAt: number }) => ({ id: t.id, title: t.title, dueAt: t.dueAt });
 
 // Livre com contrato ativo: os apps continuam vigiados (atrito). Sem contrato, passe [].
 const free = (
@@ -476,7 +479,7 @@ describe('compileTimeline: propriedades com eventos e tarefas aleatórios', () =
     // Em qualquer instante, a entrada que vale bate com a regra direta.
     const probes = [now, ...entries.map((e) => e.at), ...entries.map((e) => e.at - 1)];
     for (const e of events) probes.push(e.start, e.start - 1, e.end, e.end - 1);
-    for (const t of tasks) probes.push(t.dueAt, t.dueAt + 1);
+    for (const t of tasks) probes.push(t.dueAt as number, (t.dueAt as number) + 1);
     for (let i = 0; i < 40; i++) probes.push(now + Math.floor(random() * 3 * DAY));
 
     for (const at of probes.filter((p) => p >= now)) {

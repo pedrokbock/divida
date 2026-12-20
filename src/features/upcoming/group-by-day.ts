@@ -1,0 +1,188 @@
+// Agrupamento da aba Em breve: funções puras (recebem `now`), sem React.
+// Dia local, igual ao resto do app. Dia da tarefa = plannedAt ?? dueAt.
+import { addDays, addMonths, format, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
+
+/** O mínimo que o agrupamento precisa de uma tarefa. */
+export interface DatedTask {
+  plannedAt: number | null;
+  dueAt: number | null;
+}
+
+/** O mínimo que o agrupamento precisa de um evento da agenda. */
+export interface DatedEvent {
+  id: string;
+  start: number;
+  end: number;
+  allDay: boolean;
+}
+
+/** Chave do dia local ("2026-12-20"). Ordena como texto. */
+export function dayKey(at: number): string {
+  return format(at, 'yyyy-MM-dd');
+}
+
+/** Dia (epoch ms, 00:00 local) da tarefa, ou null se não tem data nenhuma. */
+export function taskDay(task: DatedTask): number | null {
+  const at = task.plannedAt ?? task.dueAt;
+  return at === null ? null : startOfDay(at).getTime();
+}
+
+export interface DayGroup<T, E> {
+  key: string;
+  /** 00:00 local do dia. */
+  day: number;
+  tasks: T[];
+  events: E[];
+}
+
+export interface UpcomingGroups<T, E> {
+  /** Tarefas com dia antes de hoje (a dívida aparece em Hoje; aqui só um aviso). */
+  earlier: T[];
+  /** Dias de `from` em diante que têm tarefa ou evento, em ordem. */
+  days: DayGroup<T, E>[];
+  /** Tarefas sem data. */
+  undated: T[];
+}
+
+function byStart(a: DatedEvent, b: DatedEvent): number {
+  return (
+    Number(b.allDay) - Number(a.allDay) ||
+    a.start - b.start ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  );
+}
+
+/**
+ * Agrupa por dia local, de `from` (padrão: hoje) em diante. Evento que cruza
+ * dias aparece em cada um deles. A ordem das tarefas dentro do dia é a de
+ * entrada. `horizonDays` limita até onde olhar os eventos (os de longe não
+ * existem no cache mesmo).
+ */
+export function groupByDay<T extends DatedTask, E extends DatedEvent>(
+  tasks: readonly T[],
+  events: readonly E[],
+  now: number,
+  options: { from?: number; horizonDays?: number } = {},
+): UpcomingGroups<T, E> {
+  const today = startOfDay(now).getTime();
+  const from = startOfDay(options.from ?? now).getTime();
+  const horizon = options.horizonDays ?? 366;
+  const limit = addDays(today, horizon).getTime();
+  const map = new Map<string, DayGroup<T, E>>();
+  const slot = (day: number) => {
+    const key = dayKey(day);
+    let g = map.get(key);
+    if (!g) {
+      g = { key, day, tasks: [], events: [] };
+      map.set(key, g);
+    }
+    return g;
+  };
+
+  const earlier: T[] = [];
+  const undated: T[] = [];
+  for (const t of tasks) {
+    const day = taskDay(t);
+    if (day === null) undated.push(t);
+    else if (day < today) earlier.push(t);
+    else if (day >= from) slot(day).tasks.push(t);
+  }
+
+  for (const e of events) {
+    // `end` é exclusivo: evento que termina à meia-noite não toca o dia seguinte.
+    const last = startOfDay(Math.max(e.start, e.end - 1)).getTime();
+    for (let d = Math.max(startOfDay(e.start).getTime(), from); d <= last && d < limit;) {
+      slot(d).events.push(e);
+      d = addDays(d, 1).getTime();
+    }
+  }
+  for (const g of map.values()) g.events.sort(byStart);
+
+  return {
+    earlier,
+    days: [...map.values()].sort((a, b) => a.day - b.day),
+    undated,
+  };
+}
+
+/** Contagem de tarefas (com data) por dia, de hoje em diante. */
+export function countByDay(tasks: readonly DatedTask[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const t of tasks) {
+    const day = taskDay(t);
+    if (day === null) continue;
+    const key = dayKey(day);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
+export interface DayCell {
+  key: string;
+  day: number;
+  /** Número do dia no mês. */
+  label: number;
+  count: number;
+  isToday: boolean;
+  isPast: boolean;
+  /** Só no calendário do mês: dia de outro mês, mostrado esmaecido. */
+  outside: boolean;
+}
+
+function cell(
+  day: number,
+  today: number,
+  counts: ReadonlyMap<string, number>,
+  outside = false,
+): DayCell {
+  const key = dayKey(day);
+  return {
+    key,
+    day,
+    label: new Date(day).getDate(),
+    count: counts.get(key) ?? 0,
+    isToday: day === today,
+    isPast: day < today,
+    outside,
+  };
+}
+
+/** Os 7 dias (segunda a domingo) da semana de `now` deslocada `weekOffset` semanas. */
+export function weekStrip(
+  now: number,
+  weekOffset: number,
+  counts: ReadonlyMap<string, number>,
+): DayCell[] {
+  const today = startOfDay(now).getTime();
+  const start = addDays(startOfWeek(now, { weekStartsOn: 1 }), weekOffset * 7);
+  return Array.from({ length: 7 }, (_, i) => cell(addDays(start, i).getTime(), today, counts));
+}
+
+/** Mês de `now` deslocado `monthOffset` meses, em semanas completas (seg a dom). */
+export function monthGrid(
+  now: number,
+  monthOffset: number,
+  counts: ReadonlyMap<string, number>,
+): { month: number; weeks: DayCell[][] } {
+  const today = startOfDay(now).getTime();
+  const first = startOfMonth(addMonths(now, monthOffset));
+  const gridStart = startOfWeek(first, { weekStartsOn: 1 });
+  const weeks: DayCell[][] = [];
+  for (let w = 0; w < 6; w++) {
+    const row = Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(gridStart, w * 7 + i);
+      return cell(d.getTime(), today, counts, d.getMonth() !== first.getMonth());
+    });
+    // Sexta e sétima linhas só entram se tocam o mês.
+    if (w >= 4 && row.every((c) => c.outside)) break;
+    weeks.push(row);
+  }
+  return { month: first.getTime(), weeks };
+}
+
+/** Deslocamento em semanas de `day` em relação à semana de `now`. */
+export function weekOffsetOf(day: number, now: number): number {
+  const a = startOfWeek(now, { weekStartsOn: 1 });
+  const b = startOfWeek(day, { weekStartsOn: 1 });
+  return Math.round((b.getTime() - a.getTime()) / (7 * 24 * 3600 * 1000));
+}

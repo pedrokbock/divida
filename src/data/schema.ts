@@ -1,12 +1,15 @@
 // Schema do SQLite local (PROJETO.md, seção 4.4). Só o JS acessa o banco; o Kotlin lê o snapshot.
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 export const tasks = sqliteTable('tasks', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
   /** 'end_of_day' (vence 23h59) ou 'timed' (vence na hora marcada). */
   kind: text('kind', { enum: ['end_of_day', 'timed'] }).notNull(),
-  dueAt: integer('due_at').notNull(),
+  /** Prazo final: a dívida nasce dele. Nulo = tarefa sem data (não cobra). */
+  dueAt: integer('due_at'),
+  /** Data planejada: só organiza a semana, nunca gera dívida. */
+  plannedAt: integer('planned_at'),
   status: text('status', { enum: ['open', 'done', 'archived'] })
     .notNull()
     .default('open'),
@@ -15,14 +18,59 @@ export const tasks = sqliteTable('tasks', {
   archiveReason: text('archive_reason'),
   reschedules: integer('reschedules').notNull().default(0),
   createdAt: integer('created_at').notNull(),
+  /** Projeto da tarefa ('inbox' = Entrada). Sem chave estrangeira: a integridade é do repositório. */
+  projectId: text('project_id').notNull().default('inbox'),
+  sectionId: text('section_id'),
+  /** Sub-tarefa: id da tarefa pai. */
+  parentId: text('parent_id'),
+  /** 1 (P1) a 4 (P4, padrão). */
+  priority: integer('priority').notNull().default(4),
+  /** Ocorrência de uma rotina (id da rotina). */
+  recurrenceId: text('recurrence_id'),
+  sortOrder: integer('sort_order').notNull().default(0),
 });
+
+/** Projetos. A Entrada (id 'inbox') é fixa e criada na migração e no boot. */
+export const projects = sqliteTable('projects', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  color: text('color').notNull().default('#808080'),
+  favorite: integer('favorite', { mode: 'boolean' }).notNull().default(false),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const sections = sqliteTable('sections', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull(),
+  name: text('name').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+});
+
+export const labels = sqliteTable('labels', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  color: text('color').notNull().default('#808080'),
+  createdAt: integer('created_at').notNull(),
+});
+
+/** Etiquetas da tarefa (N:N). */
+export const taskLabels = sqliteTable(
+  'task_labels',
+  {
+    taskId: text('task_id').notNull(),
+    labelId: text('label_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.labelId] })],
+);
 
 export const taskEvents = sqliteTable('task_events', {
   id: text('id').primaryKey(),
   taskId: text('task_id')
     .notNull()
     .references(() => tasks.id),
-  /** criada, reagendada, concluída, vencida, arquivada */
+  /** created, edited, rescheduled, done, archived, deleted, uncompleted (desfazer), date_changed */
   type: text('type').notNull(),
   at: integer('at').notNull(),
   meta: text('meta'),

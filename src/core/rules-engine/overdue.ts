@@ -5,11 +5,15 @@ export type { TaskStatus };
 
 export interface OverdueInput {
   status: TaskStatus;
-  /** Vencimento em epoch ms. */
-  dueAt: number;
+  /** Prazo final em epoch ms. Nulo = sem data: nunca vence. */
+  dueAt: number | null;
 }
 
-/** Tarefa aberta cujo prazo já passou. Concluída ou arquivada nunca está atrasada. */
+/**
+ * Tarefa aberta, com prazo, cujo prazo já passou. Concluída, arquivada ou sem
+ * prazo nunca está atrasada. (Sub-tarefa de pai ativo também nunca cobra, mas
+ * isso depende da lista inteira: ver subtasks.ts.)
+ */
 export function isOverdue(task: OverdueInput, now: number): boolean {
-  return task.status === 'open' && now > task.dueAt;
+  return task.status === 'open' && task.dueAt !== null && now > task.dueAt;
 }

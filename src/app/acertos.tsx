@@ -23,11 +23,8 @@ export default function ShameScreen() {
     router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
 
   return (
-    <Screen tab>
+    <Screen>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-          Acertos de contas
-        </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Promessas que venceram e foram arquivadas, com a justificativa que você escreveu.
         </Text>
@@ -82,7 +79,7 @@ function ShameCard({ task, now, onPress }: { task: TaskView; now: number; onPres
       <View style={styles.dates}>
         <Text style={[styles.dateLine, { color: theme.text }]}>
           <Text style={styles.bold}>Venceu: </Text>
-          {formatWhen(task.dueAt, now)}
+          {task.dueAt === null ? 'sem prazo' : formatWhen(task.dueAt, now)}
         </Text>
         <Text style={[styles.dateLine, { color: theme.text }]}>
           <Text style={styles.bold}>Arquivei: </Text>
@@ -100,7 +97,7 @@ function ShameCard({ task, now, onPress }: { task: TaskView; now: number; onPres
 
 function DoneRow({ task, now, onPress }: { task: TaskView; now: number; onPress: () => void }) {
   const theme = useTheme();
-  const late = task.doneAt !== null && task.doneAt > task.dueAt;
+  const late = task.doneAt !== null && task.dueAt !== null && task.doneAt > task.dueAt;
   return (
     <Pressable
       accessibilityRole="button"

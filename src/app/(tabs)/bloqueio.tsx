@@ -1,4 +1,4 @@
-// Tela Controle de uso, em duas listas independentes (ADR 0011):
+// Aba Bloqueio (antes Controle de uso), em duas listas independentes (ADR 0011):
 // - "Sempre bloqueado": vale na hora, sem contrato (usage-control);
 // - "Só com tarefa atrasada": a lista da dívida, presa ao contrato de 21 dias.
 import { router } from 'expo-router';
@@ -140,7 +140,7 @@ export default function ControlScreen() {
     <Screen tab>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-          Controle de uso
+          Bloqueio
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
           Duas listas: o que fica bloqueado sempre e o que só tranca quando você deve alguma tarefa.

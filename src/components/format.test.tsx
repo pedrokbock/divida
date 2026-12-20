@@ -1,5 +1,6 @@
 // Testes das funções puras usadas pelas telas (formatação e agrupamento).
 // Fica em .test.tsx porque o projeto Jest "app" só pega esse padrão fora de features/data.
+import { TASK_DEFAULTS } from '@/core/rules-engine';
 import type { TaskView } from '@/features/tasks';
 
 import { formatDay, formatLocksIn, formatTime, formatWhen, nextSlot } from './format';
@@ -13,6 +14,7 @@ const NOW = at(2026, 12, 17, 14, 26);
 
 function task(partial: Partial<TaskView>): TaskView {
   return {
+    ...TASK_DEFAULTS,
     id: 'x',
     title: 'Tarefa',
     kind: 'timed',
@@ -25,6 +27,8 @@ function task(partial: Partial<TaskView>): TaskView {
     createdAt: NOW,
     phase: 'locked',
     draftEndsAt: NOW + 3_600_000,
+    isStep: false,
+    undoEndsAt: null,
     ...partial,
   };
 }
@@ -81,6 +85,27 @@ describe('groupOpenTasks', () => {
     expect(groups.overdue.map((t) => t.id)).toEqual(['a']);
     expect(groups.today.map((t) => t.id)).toEqual(['b', 'c']);
     expect(groups.upcoming.map((t) => t.id)).toEqual(['d']);
+    expect(groups.undated).toEqual([]);
+  });
+
+  it('não mostra passos, separa sem data e usa a data planejada', () => {
+    const step = task({ id: 's', isStep: true, dueAt: at(2026, 12, 17, 18) });
+    const none = task({ id: 'n', dueAt: null, phase: 'undated' });
+    // Prazo na sexta, mas planejada pra hoje: aparece em Hoje.
+    const planned = task({
+      id: 'p',
+      dueAt: at(2026, 12, 18, 23, 59),
+      plannedAt: at(2026, 12, 17, 23, 59),
+    });
+    // Planejada pra ontem, prazo futuro: continua em Hoje (dá pra replanejar).
+    const passed = task({ id: 'q', dueAt: at(2026, 12, 20, 23, 59), plannedAt: at(2026, 12, 16) });
+
+    const groups = groupOpenTasks([step, none, planned, passed], NOW);
+
+    expect(groups.today.map((t) => t.id)).toEqual(['p', 'q']);
+    expect(groups.undated.map((t) => t.id)).toEqual(['n']);
+    expect(groups.overdue).toEqual([]);
+    expect(groups.upcoming).toEqual([]);
   });
 });
 

@@ -93,7 +93,8 @@ async function run(): Promise<number> {
     const due = routineOccurrences(routines, created, at, offset);
     const done: { routineId: string; day: string }[] = [];
     for (const occurrence of due) {
-      const result = await createTask(occurrence.input);
+      // Cada ocorrência é uma tarefa própria, ligada à rotina (ADR 0014): vencida, é uma dívida separada.
+      const result = await createTask({ ...occurrence.input, recurrenceId: occurrence.routineId });
       if (result.ok) done.push(occurrence);
       else console.warn('[rotinas] tarefa não criada:', result.error);
     }

@@ -15,6 +15,7 @@ import {
   type AppTarget,
   type ContentTarget,
   type ContractChange as LegacyChange,
+  TASK_DEFAULTS,
 } from './index';
 
 type LegacyTargets = { apps?: AppTarget[]; content?: ContentTarget[] };
@@ -30,8 +31,10 @@ const now = Date.UTC(2026, 11, 17, 13, 0); // 10:00 em Brasília
 const TIKTOK = APP_TARGET_PACKAGES.tiktok;
 const KWAI = APP_TARGET_PACKAGES.kwai;
 
-function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task {
+function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task & { dueAt: number } {
   return {
+    ...TASK_DEFAULTS,
+    plannedAt: dueAt,
     id,
     title: `Tarefa ${id}`,
     kind: 'timed',
@@ -43,7 +46,7 @@ function task(id: string, dueAt: number, overrides: Partial<Task> = {}): Task {
     reschedules: 0,
     createdAt: now - 2 * HOUR,
     ...overrides,
-  };
+  } as Task & { dueAt: number };
 }
 
 function contract(overrides: Partial<Contract> & LegacyTargets = {}): Contract {
@@ -88,7 +91,7 @@ const blockedAll = (at: number, overdue: TimelineEntry['overdue']): TimelineEntr
   overdue,
 });
 
-const ref = (t: Task) => ({ id: t.id, title: t.title, dueAt: t.dueAt });
+const ref = (t: Task & { dueAt: number }) => ({ id: t.id, title: t.title, dueAt: t.dueAt });
 
 describe('compileTimeline: cabeçalho', () => {
   it('leva schemaVersion, version, generatedAtWall e os parâmetros do atrito', () => {

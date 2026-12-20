@@ -11,16 +11,33 @@ import {
   type BackupData,
   type BackupFile,
 } from './format';
-import { legacyRules } from '@/core/rules-engine';
+import { TASK_DEFAULTS, legacyRules } from '@/core/rules-engine';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const T0 = Date.UTC(2026, 11, 17, 12, 0); // 17/12/2026 9h00 em Brasília
 
+const BASE_TASK = { ...TASK_DEFAULTS, plannedAt: null };
+
 function sampleData(): BackupData {
   return {
+    projects: [
+      {
+        id: 'inbox',
+        name: 'Entrada',
+        color: '#808080',
+        favorite: false,
+        sortOrder: 0,
+        createdAt: T0,
+      },
+      { id: 'p1', name: 'Saúde', color: '#299438', favorite: true, sortOrder: 1, createdAt: T0 },
+    ],
+    sections: [{ id: 's1', projectId: 'p1', name: 'Treino', sortOrder: 1, createdAt: T0 }],
+    labels: [{ id: 'l1', name: 'rotina', color: '#4073ff', createdAt: T0 }],
+    taskLabels: [{ taskId: 't-open', labelId: 'l1' }],
     tasks: [
       {
+        ...BASE_TASK,
         id: 't-open',
         title: 'Mandar o relatório',
         kind: 'timed',
@@ -33,6 +50,7 @@ function sampleData(): BackupData {
         createdAt: T0,
       },
       {
+        ...BASE_TASK,
         id: 't-done',
         title: 'Pagar a conta',
         kind: 'end_of_day',
@@ -45,6 +63,7 @@ function sampleData(): BackupData {
         createdAt: T0 - DAY,
       },
       {
+        ...BASE_TASK,
         id: 't-arch',
         title: 'Ir à academia',
         kind: 'end_of_day',
@@ -122,6 +141,103 @@ function expectError(input: unknown, fragment: string | RegExp): void {
   if (!hit) throw new Error(`nenhum erro com ${String(fragment)}:\n${errors.join('\n')}`);
 }
 
+describe('formato 3 (modelo de tarefas do Todoist)', () => {
+  it('o formato novo é o 3', () => {
+    expect(BACKUP_FORMAT_VERSION).toBe(3);
+  });
+
+  it('ida e volta guarda projetos, seções, etiquetas, passos e tarefa sem data', () => {
+    const data = sampleData();
+    data.tasks[0] = { ...data.tasks[0], projectId: 'p1', sectionId: 's1', priority: 1 };
+    data.tasks[1] = { ...data.tasks[1], parentId: 't-open', recurrenceId: 'rot' };
+    data.tasks.push({
+      ...BASE_TASK,
+      id: 't-none',
+      title: 'Algum dia',
+      kind: 'end_of_day',
+      dueAt: null,
+      status: 'open',
+      doneAt: null,
+      archivedAt: null,
+      archiveReason: null,
+      reschedules: 0,
+      createdAt: T0,
+    });
+    const file = buildBackup(data, T0);
+    expect(parseBackup(serializeBackup(file))).toEqual({ ok: true, value: file });
+  });
+
+  it('backup antigo (formato 2, sem campos novos) importa: Entrada, P4, data planejada = prazo', () => {
+    const old = raw();
+    old.formatVersion = 2;
+    for (const key of ['projects', 'sections', 'labels', 'taskLabels']) delete old[key];
+    for (const t of old.tasks) {
+      for (const key of [
+        'plannedAt',
+        'projectId',
+        'sectionId',
+        'parentId',
+        'priority',
+        'recurrenceId',
+        'sortOrder',
+      ]) {
+        delete t[key];
+      }
+    }
+    const r = validateBackup(old);
+    if (!r.ok) throw new Error(r.errors.join(' | '));
+    expect(r.value.projects).toEqual([]);
+    expect(r.value.taskLabels).toEqual([]);
+    expect(r.value.tasks[0]).toMatchObject({
+      projectId: 'inbox',
+      sectionId: null,
+      parentId: null,
+      priority: 4,
+      recurrenceId: null,
+      sortOrder: 0,
+      plannedAt: r.value.tasks[0].dueAt,
+    });
+  });
+
+  it('recusa referências quebradas: projeto, seção de outro projeto, pai, etiqueta', () => {
+    const a = raw();
+    a.tasks[0].projectId = 'nao-existe';
+    expectError(a, 'aponta pra projeto que não está no backup');
+    const b = raw();
+    b.tasks[0].sectionId = 's1'; // a seção é do p1, a tarefa está na Entrada
+    expectError(b, 'seção que não é do projeto dela');
+    const c = raw();
+    c.tasks[0].parentId = 'sumiu';
+    expectError(c, 'é passo de uma tarefa que não está no backup');
+    const d = raw();
+    d.taskLabels = [{ taskId: 't-open', labelId: 'zz' }];
+    expectError(d, 'Etiqueta de tarefa aponta');
+  });
+
+  it('recusa ciclo de passos e passo dele mesmo', () => {
+    const a = raw();
+    a.tasks[0].parentId = 't-done';
+    a.tasks[1].parentId = 't-open';
+    expectError(a, 'ciclo de passos');
+    const b = raw();
+    b.tasks[0].parentId = 't-open';
+    expectError(b, 'passo dela mesma');
+  });
+
+  it('valida prioridade, cor e tipo de evento novo', () => {
+    const a = raw();
+    a.tasks[0].priority = 9;
+    expectError(a, 'priority');
+    const b = raw();
+    b.projects[1].color = 'verde';
+    expectError(b, 'cor #RRGGBB');
+    const c = raw();
+    c.taskEvents.push({ id: 'e9', taskId: 't-open', type: 'uncompleted', at: T0, meta: null });
+    c.taskEvents.push({ id: 'e10', taskId: 't-open', type: 'date_changed', at: T0, meta: null });
+    expect(validateBackup(c).ok).toBe(true);
+  });
+});
+
 describe('buildBackup', () => {
   it('põe identificação, versão e data', () => {
     const b = sampleFile();
@@ -155,6 +271,10 @@ describe('ida e volta', () => {
   it('backup vazio (app recém-instalado) também vale', () => {
     const empty = buildBackup(
       {
+        projects: [],
+        sections: [],
+        labels: [],
+        taskLabels: [],
         tasks: [],
         taskEvents: [],
         contracts: [],
@@ -556,6 +676,7 @@ describe('validateBackup: mensagens', () => {
     const r = raw();
     r.tasks = Array.from({ length: 15 }, () => 'ruim');
     r.taskEvents = [];
+    r.taskLabels = [];
     r.absenceDebts = [];
     const errors = errorsOf(r);
     expect(errors).toHaveLength(11);

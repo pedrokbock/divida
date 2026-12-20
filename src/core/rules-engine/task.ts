@@ -1,6 +1,8 @@
 // Regras de tarefa: vencimento, fases, edição, conclusão, arquivamento e reagendamento.
 // PROJETO.md, seções 3.1 e 12. Funções puras: o instante `now` vem sempre de fora.
 import { isOverdue } from './overdue';
+import { localDayKey } from './routine';
+import { overdueTasks } from './subtasks';
 import { localParts, localToInstant } from './time';
 import {
   ARCHIVE_REASON_MIN_LENGTH,
@@ -15,6 +17,8 @@ import {
   type TaskPhase,
   type UtcOffsetMinutes,
 } from './types';
+
+const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function ok<T>(value: T): Result<T> {
   return { ok: true, value };
@@ -38,6 +42,15 @@ function endOfLocalDay(year: number, month: number, day: number, offset: UtcOffs
 export function dueAtFor(input: DueInput, now: number, offset: UtcOffsetMinutes): Result<number> {
   if (input.kind === 'end_of_day') {
     const local = localParts(now, offset);
+    if (input.day !== undefined) {
+      const m = DAY_PATTERN.exec(input.day);
+      if (!m) return fail('Escolha um dia válido para a tarefa.');
+      if (input.day < localDayKey(now, offset)) return fail('Esse dia já passou.');
+      // Hoje, depois das 23h, vale a mesma regra de sempre (cai no fim do dia seguinte).
+      if (input.day > localDayKey(now, offset) || local.hour < LATE_CREATION_HOUR) {
+        return ok(endOfLocalDay(Number(m[1]), Number(m[2]) - 1, Number(m[3]), offset));
+      }
+    }
     // Criada a partir das 23h: a trava de 1h acabaria depois do vencimento, então
     // vale o fim do dia seguinte (o Date.UTC normaliza o dia 32 para o mês seguinte).
     const day = local.hour >= LATE_CREATION_HOUR ? local.day + 1 : local.day;
@@ -55,30 +68,87 @@ export function dueAtFor(input: DueInput, now: number, offset: UtcOffsetMinutes)
   return ok(input.dueAt);
 }
 
-/** Vencimento de uma tarefa nova, validando também o título (ver `dueAtFor`). */
+/**
+ * Prazo de uma tarefa nova, validando também o título (ver `dueAtFor`).
+ * Tarefa sem data (`kind: 'none'`) devolve null: não tem prazo e não cobra.
+ */
 export function computeDueAt(
   input: NewTaskInput,
   now: number,
   offset: UtcOffsetMinutes,
-): Result<number> {
+): Result<number | null> {
   if (input.title.trim().length === 0) {
     return fail('A tarefa precisa de um título.');
+  }
+  if (input.kind === 'none') return ok(null);
+  return dueAtFor(
+    input.kind === 'timed'
+      ? { kind: 'timed', dueAt: input.dueAt }
+      : { kind: 'end_of_day', day: input.day },
+    now,
+    offset,
+  );
+}
+
+/**
+ * Primeiro prazo de uma tarefa que não tinha data (ela passa a cobrar). Como a
+ * tarefa pode ter sido criada há tempo, não vale a margem da hora de rascunho:
+ * basta o prazo estar no futuro. Fim do dia segue as regras de `dueAtFor`.
+ */
+export function firstDeadlineFor(
+  input: DueInput,
+  now: number,
+  offset: UtcOffsetMinutes,
+): Result<number> {
+  if (input.kind === 'timed') {
+    if (!Number.isFinite(input.dueAt) || input.dueAt <= now) {
+      return fail('Escolha um horário no futuro para o prazo.');
+    }
+    return ok(input.dueAt);
   }
   return dueAtFor(input, now, offset);
 }
 
+/**
+ * Instante da data planejada. Diferente do prazo: não tem margem da hora de
+ * rascunho nem a regra das 23h (planejar "hoje" às 23h30 continua sendo hoje).
+ * Fim do dia (sem horário) = 23h59min59.999s do dia (hoje ou `day`); dia passado não vale.
+ */
+export function plannedAtFor(
+  input: DueInput,
+  now: number,
+  offset: UtcOffsetMinutes,
+): Result<number> {
+  if (input.kind === 'timed') {
+    return Number.isFinite(input.dueAt) ? ok(input.dueAt) : fail('Escolha um horário válido.');
+  }
+  const today = localDayKey(now, offset);
+  const day = input.day ?? today;
+  const m = DAY_PATTERN.exec(day);
+  if (!m) return fail('Escolha um dia válido.');
+  if (day < today) return fail('Esse dia já passou.');
+  return ok(endOfLocalDay(Number(m[1]), Number(m[2]) - 1, Number(m[3]), offset));
+}
+
+/** Contexto da fase: o que depende de outras tarefas. */
+export interface PhaseOptions {
+  /** A tarefa é passo de um pai aberto: não cobra, então nunca fica 'overdue'. */
+  parentActive?: boolean;
+}
+
 /** Fase da tarefa no instante `now`. */
-export function taskPhase(task: Task, now: number): TaskPhase {
+export function taskPhase(task: Task, now: number, options: PhaseOptions = {}): TaskPhase {
   if (task.status === 'done') return 'done';
   if (task.status === 'archived') return 'archived';
-  if (isOverdue(task, now)) return 'overdue';
+  if (task.dueAt === null) return 'undated';
+  if (isOverdue(task, now) && options.parentActive !== true) return 'overdue';
   // Rascunho é o intervalo [createdAt, createdAt + 1h). Em exatamente 1h já travou.
   if (now < task.createdAt + DRAFT_WINDOW_MS) return 'draft';
   return 'locked';
 }
 
 /** Motivo, em português, de uma ação só de rascunho não valer na fase atual. */
-function notDraftReason(phase: Exclude<TaskPhase, 'draft'>, action: string): string {
+function notDraftReason(phase: Exclude<TaskPhase, 'draft' | 'undated'>, action: string): string {
   switch (phase) {
     case 'locked':
       return `A tarefa já travou (passou 1 hora desde a criação) e não dá mais para ${action}.`;
@@ -91,16 +161,20 @@ function notDraftReason(phase: Exclude<TaskPhase, 'draft'>, action: string): str
   }
 }
 
-/** Editar título/tipo/prazo: só no rascunho (primeira hora). */
+/** Editar título/tipo/prazo: só no rascunho (primeira hora) ou sem prazo. */
 export function canEdit(task: Task, now: number): Result {
   const phase = taskPhase(task, now);
-  return phase === 'draft' ? ok(undefined) : fail(notDraftReason(phase, 'editar'));
+  return phase === 'draft' || phase === 'undated'
+    ? ok(undefined)
+    : fail(notDraftReason(phase, 'editar'));
 }
 
-/** Apagar: só no rascunho. Tarefa travada não se apaga. */
+/** Apagar: só no rascunho ou sem prazo (não há dívida pra fugir). Tarefa travada não se apaga. */
 export function canDelete(task: Task, now: number): Result {
   const phase = taskPhase(task, now);
-  return phase === 'draft' ? ok(undefined) : fail(notDraftReason(phase, 'apagar'));
+  return phase === 'draft' || phase === 'undated'
+    ? ok(undefined)
+    : fail(notDraftReason(phase, 'apagar'));
 }
 
 /** Concluir: qualquer tarefa aberta (rascunho, travada ou atrasada). Devolve a tarefa concluída. */
@@ -115,8 +189,13 @@ export function completeTask(task: Task, now: number): Result<Task> {
  * (sem contar espaços nas pontas). A justificativa é guardada já sem os espaços das
  * pontas. Os caracteres são contados por ponto de código (um emoji conta como 1).
  */
-export function archiveOverdue(task: Task, reason: string, now: number): Result<Task> {
-  const phase = taskPhase(task, now);
+export function archiveOverdue(
+  task: Task,
+  reason: string,
+  now: number,
+  options: PhaseOptions = {},
+): Result<Task> {
+  const phase = taskPhase(task, now, options);
   if (phase !== 'overdue') {
     switch (phase) {
       case 'done':
@@ -144,9 +223,16 @@ export function archiveOverdue(task: Task, reason: string, now: number): Result<
  * Reagendar: só travada e antes de vencer, no máximo MAX_RESCHEDULES vezes,
  * novo prazo depois do atual. (No rascunho, muda o prazo editando.)
  */
-export function rescheduleTask(task: Task, newDueAt: number, now: number): Result<Task> {
-  const phase = taskPhase(task, now);
+export function rescheduleTask(
+  task: Task,
+  newDueAt: number,
+  now: number,
+  options: PhaseOptions = {},
+): Result<Task> {
+  const phase = taskPhase(task, now, options);
   switch (phase) {
+    case 'undated':
+      return fail('A tarefa não tem prazo. Escolha uma data pra ela, sem reagendar.');
     case 'draft':
       return fail('No rascunho (primeira hora) não precisa reagendar: edite o prazo.');
     case 'overdue':
@@ -165,16 +251,21 @@ export function rescheduleTask(task: Task, newDueAt: number, now: number): Resul
   if (!Number.isFinite(newDueAt)) {
     return fail('Escolha um horário válido para o novo prazo.');
   }
-  if (newDueAt <= task.dueAt) {
+  if (task.dueAt === null || newDueAt <= task.dueAt) {
     return fail('O novo prazo precisa ser depois do prazo atual.');
   }
 
-  return ok({ ...task, dueAt: newDueAt, reschedules: task.reschedules + 1 });
+  // A data planejada acompanha o prazo quando eram o mesmo instante (só data).
+  const plannedAt = task.plannedAt === task.dueAt ? newDueAt : task.plannedAt;
+  return ok({ ...task, dueAt: newDueAt, plannedAt, reschedules: task.reschedules + 1 });
 }
 
-/** Existe alguma tarefa atrasada em `now`? (um degrau só: qualquer uma bloqueia) */
+/**
+ * Existe alguma dívida em `now`? (um degrau só: qualquer tarefa atrasada bloqueia.)
+ * Sem prazo e passo de pai ativo não contam (ver subtasks.ts).
+ */
 export function hasDebt(tasks: readonly Task[], now: number): boolean {
-  return tasks.some((task) => isOverdue(task, now));
+  return overdueTasks(tasks, now).length > 0;
 }
 
 /**
@@ -188,6 +279,7 @@ export function repeatTomorrowInput(
   now: number,
   offset: UtcOffsetMinutes,
 ): NewTaskInput {
+  if (task.dueAt === null) return { title: task.title, kind: 'none' };
   const today = localParts(now, offset);
   if (task.kind === 'end_of_day') {
     return {

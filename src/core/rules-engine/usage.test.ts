@@ -8,6 +8,7 @@ import {
   type Contract,
   type Task,
   type UsageRule,
+  TASK_DEFAULTS,
 } from './index';
 
 const HOUR = 60 * 60 * 1000;
@@ -43,6 +44,7 @@ function contract(rules: AppRule[]): Contract {
 
 function overdueTask(): Task {
   return {
+    ...TASK_DEFAULTS,
     id: 't1',
     title: 'Pagar a conta',
     kind: 'timed',

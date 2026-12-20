@@ -14,6 +14,12 @@ export interface NotificationSettings {
   morningHour: number;
   morningMinute: number;
   taskRemindersEnabled: boolean;
+  /** Segundo aviso às 10h, só se nada foi planejado até lá. */
+  morningSecondEnabled: boolean;
+  /** Aviso às 21h das tarefas de fim do dia. */
+  endOfDayReminderEnabled: boolean;
+  /** Lembrete urgente pras P1 (canal que passa pelo silencioso). Desligado por padrão. */
+  urgentP1Enabled: boolean;
 }
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
@@ -21,6 +27,9 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   morningHour: 8,
   morningMinute: 0,
   taskRemindersEnabled: true,
+  morningSecondEnabled: true,
+  endOfDayReminderEnabled: true,
+  urgentP1Enabled: false,
 };
 
 const schema = z.object({
@@ -28,6 +37,9 @@ const schema = z.object({
   morningHour: z.number().int().min(0).max(23),
   morningMinute: z.number().int().min(0).max(59),
   taskRemindersEnabled: z.boolean(),
+  morningSecondEnabled: z.boolean(),
+  endOfDayReminderEnabled: z.boolean(),
+  urgentP1Enabled: z.boolean(),
 });
 
 /** Lê o JSON guardado. Campo inválido ou ausente fica com o padrão. */

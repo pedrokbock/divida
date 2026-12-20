@@ -9,11 +9,13 @@ import { evaluateAbsenceDebts } from '@/features/guard/health';
 import { initNotifications } from '@/features/notifications';
 import { syncUsageDaily } from '@/features/report/usage-sync';
 import { materializeRoutines } from '@/features/routines/use-cases';
-import { refreshGuardSnapshot } from '@/features/tasks';
+import { ensureInboxProject, refreshGuardSnapshot } from '@/features/tasks';
 
 async function onForeground(): Promise<void> {
   // Ordem: cria as tarefas das rotinas (hoje e amanhã), recompila o bloqueio (o
   // mais importante) e depois o resto.
+  // A Entrada precisa existir antes de qualquer tarefa (o apagar dados esvazia a tabela).
+  await ensureInboxProject();
   await materializeRoutines();
   await refreshGuardSnapshot();
   await syncNativeGuardEvents();

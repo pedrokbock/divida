@@ -13,6 +13,7 @@ function br(year: number, month: number, day: number, h = 0, min = 0, s = 0, ms 
 
 function dueOf(result: ReturnType<typeof computeDueAt>): number {
   if (!result.ok) throw new Error(`esperava ok, veio erro: ${result.error}`);
+  if (result.value === null) throw new Error('esperava um prazo, veio tarefa sem data');
   return result.value;
 }
 

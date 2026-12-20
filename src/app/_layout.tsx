@@ -79,8 +79,24 @@ function AppStack() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="criar"
+        options={{
+          presentation: 'transparentModal',
+          animation: 'fade',
+          headerShown: false,
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      />
       <Stack.Screen name="tarefa/nova" options={{ title: 'Nova tarefa', presentation: 'modal' }} />
       <Stack.Screen name="tarefa/[id]" options={{ title: 'Tarefa' }} />
+      <Stack.Screen name="projeto/novo" options={{ title: 'Projeto' }} />
+      <Stack.Screen name="projeto/[id]" options={{ title: 'Projeto' }} />
+      <Stack.Screen name="etiqueta/[id]" options={{ title: 'Etiqueta' }} />
+      <Stack.Screen name="etiquetas" options={{ title: 'Etiquetas' }} />
+      <Stack.Screen name="prioridade/[p]" options={{ title: 'Prioridade' }} />
+      <Stack.Screen name="acertos" options={{ title: 'Acertos de contas' }} />
+      <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />
       <Stack.Screen name="manha" options={{ title: 'Planejar o dia' }} />
       <Stack.Screen name="rotinas" options={{ title: 'Rotinas' }} />
       <Stack.Screen name="permissoes" options={{ title: 'Permissões' }} />

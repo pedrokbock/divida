@@ -8,6 +8,7 @@ import { activeContract, effectiveHistory } from './contract';
 import { focusEventsAt, focusInstants, sameFocus, type FocusEvent } from './focus';
 import { isOverdue } from './overdue';
 import { mergeUsageRules, ruleTargets } from './rules';
+import { chargingTasks, type DatedTask } from './subtasks';
 import {
   FRICTION_DELAY_MS,
   FRICTION_GRACE_MS,
@@ -21,7 +22,7 @@ import {
 
 /** Estado de bloqueio num instante. */
 function entryAt(
-  tasks: readonly Task[],
+  tasks: readonly DatedTask[],
   contracts: readonly Contract[],
   focusEvents: readonly FocusEvent[],
   usageRules: readonly UsageRule[],
@@ -81,8 +82,11 @@ export function compileTimeline(
   focusEvents: readonly FocusEvent[] = [],
   usageRules: readonly UsageRule[] = [],
 ): Timeline {
+  // Só cobra quem tem prazo e não é passo de pai ativo (ADR 0014): tarefa sem data
+  // nunca entra na timeline.
+  const charging = chargingTasks(tasks);
   const instants = new Set<number>([now]);
-  for (const task of tasks) {
+  for (const task of charging) {
     // Atrasada é `now > dueAt`: passa a contar 1 ms depois do prazo.
     if (task.status === 'open' && task.dueAt + 1 > now) instants.add(task.dueAt + 1);
   }
@@ -93,7 +97,7 @@ export function compileTimeline(
 
   const entries: TimelineEntry[] = [];
   for (const at of [...instants].sort((a, b) => a - b)) {
-    const entry = entryAt(tasks, contracts, focusEvents, usageRules, at);
+    const entry = entryAt(charging, contracts, focusEvents, usageRules, at);
     const previous = entries[entries.length - 1];
     if (previous === undefined || !sameState(previous, entry)) entries.push(entry);
   }
