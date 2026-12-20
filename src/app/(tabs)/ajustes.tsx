@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { CalendarSettings } from '@/features/calendar/settings-ui';
 import { formatTime } from '@/features/notifications';
 import { variantFeatures } from '@/features/variant';
 import {
@@ -19,7 +20,7 @@ import {
 
 const REPO_URL = 'https://github.com/pedrokbock/divida';
 
-// Ajustes: notificações, atalho pra saúde do bloqueio e "Sobre".
+// Ajustes: notificações, agenda, atalho pra saúde do bloqueio e "Sobre".
 export default function SettingsScreen() {
   const { settings, update } = useNotificationSettings();
   const permission = usePermission();
@@ -65,6 +66,11 @@ export default function SettingsScreen() {
           </Section>
 
           <Section title="Tarefas">
+            <ButtonRow
+              label="Rotinas"
+              hint="Tarefas que se repetem nos dias escolhidos (treinar, estudar). O app cria sozinho."
+              onPress={() => router.push('/rotinas')}
+            />
             {settings ? (
               <SwitchRow
                 label="Avisos antes de vencer"
@@ -73,6 +79,10 @@ export default function SettingsScreen() {
                 onChange={(v) => update({ taskRemindersEnabled: v })}
               />
             ) : null}
+          </Section>
+
+          <Section title="Agenda">
+            <CalendarSettings />
           </Section>
 
           <Section title="Relatório">

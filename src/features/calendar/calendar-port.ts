@@ -1,12 +1,12 @@
 // Porta da agenda (PROJETO.md, seção 4.6; FASES.md, fase 7). Só leitura.
-// Mesmo padrão do SyncPort (src/sync): o app fala só com a interface. Hoje há o
-// NoopCalendar (padrão, sem agenda) e o FakeCalendar (testes e dev). A
-// implementação do Google entra depois do spike de OAuth
-// (docs/spikes/7-google-agenda.md), trocando só a instância em index.ts.
+// Mesmo padrão do SyncPort (src/sync): o app fala só com a interface. Há o
+// NoopCalendar (padrão, sem agenda), o FakeCalendar (testes e dev) e o
+// DeviceCalendar (agenda do Android, em device-calendar.ts). A escolha fica em
+// port.ts (ADR 0012).
 
 /** Evento da agenda já normalizado (instantes em epoch ms). */
 export interface CalendarEvent {
-  /** Id estável do evento (no Google, o id da instância, já com a recorrência expandida). */
+  /** Id estável do evento (na agenda do Android, id do evento + início da repetição). */
   id: string;
   title: string;
   /** Início, inclusivo. */
