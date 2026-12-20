@@ -90,6 +90,7 @@ function AppStack() {
       />
       <Stack.Screen name="tarefa/nova" options={{ title: 'Nova tarefa', presentation: 'modal' }} />
       <Stack.Screen name="tarefa/[id]" options={{ title: 'Tarefa' }} />
+      <Stack.Screen name="resolver/[id]" options={{ title: 'Resolver dívida' }} />
       <Stack.Screen name="projeto/novo" options={{ title: 'Projeto' }} />
       <Stack.Screen name="projeto/[id]" options={{ title: 'Projeto' }} />
       <Stack.Screen name="etiqueta/[id]" options={{ title: 'Etiqueta' }} />

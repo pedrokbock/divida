@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.guard.Permissions
+import dev.pedro.divida.focusguard.timeline.LimitHit
 import dev.pedro.divida.focusguard.timeline.OverdueTask
 import org.json.JSONObject
 
@@ -25,12 +26,24 @@ object BlockScreen {
    * [reason]: "app", "instagram_reels", "youtube_shorts"... [packageName]: o app
    * bloqueado, quando é o app inteiro (a tela mostra o nome dele).
    */
-  fun show(context: Context, reason: String, overdue: List<OverdueTask>, packageName: String? = null) {
+  fun show(
+    context: Context,
+    reason: String,
+    overdue: List<OverdueTask>,
+    packageName: String? = null,
+    limit: LimitHit? = null,
+  ) {
     val intent = Intent(context, BlockActivity::class.java)
       .putExtra(BlockActivity.EXTRA_REASON, reason)
+      .putStringArrayListExtra(BlockActivity.EXTRA_IDS, ArrayList(overdue.map { it.id }))
       .putStringArrayListExtra(BlockActivity.EXTRA_TITLES, ArrayList(overdue.map { it.title }))
       .putExtra(BlockActivity.EXTRA_DUE_AT, overdue.map { it.dueAt }.toLongArray())
     if (packageName != null) intent.putExtra(BlockActivity.EXTRA_PACKAGE, packageName)
+    if (limit != null) {
+      intent.putExtra(BlockActivity.EXTRA_LIMIT_LABEL, limit.label)
+        .putExtra(BlockActivity.EXTRA_LIMIT_MS, limit.dailyMs)
+        .putExtra(BlockActivity.EXTRA_LIMIT_USED_MS, limit.usedMs)
+    }
     launch(context, intent, "block_screen")
   }
 

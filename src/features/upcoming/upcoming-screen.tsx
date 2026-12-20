@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EmptyState } from '@/components/empty-state';
 import { capitalize, formatDay } from '@/components/format';
 import { Screen } from '@/components/screen';
+import { useUndoFooter } from '@/components/undo-toast';
 import { Section } from '@/components/section';
 import { plural } from '@/components/task-groups';
 import { TaskRow } from '@/components/task-row';
@@ -34,6 +35,7 @@ const hhmm = (at: number) => format(at, 'HH:mm');
 export function UpcomingScreen() {
   const theme = useTheme();
   const now = useNow();
+  const undoFooter = useUndoFooter();
   const tasks = useOpenTasks();
   const events = useAgendaEvents();
 
@@ -69,7 +71,7 @@ export function UpcomingScreen() {
   const empty = tasks.length === 0 && events.length === 0 && groups.undated.length === 0;
 
   return (
-    <Screen tab>
+    <Screen tab footer={undoFooter}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
           Em breve

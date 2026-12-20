@@ -19,9 +19,11 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.USE_EXACT_ALARM"],
-      "predictiveBackGestureEnabled": false,
-      "blockedPermissions": ["android.permission.WRITE_CALENDAR"]
+      "permissions": [
+        "android.permission.USE_EXACT_ALARM",
+        "android.permission.USE_FULL_SCREEN_INTENT"
+      ],
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "output": "server",
@@ -49,7 +51,7 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "O Dívida lê sua agenda pra mostrar os eventos do dia e os eventos de foco."
+          "calendarPermission": "O Dívida lê sua agenda pra mostrar os eventos do dia e os eventos de foco, e escreve as tarefas com prazo num calendário só dele (Dívida), se você ligar."
         }
       ],
       [

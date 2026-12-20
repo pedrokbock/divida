@@ -8,6 +8,8 @@ import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { CalendarSettings } from '@/features/calendar/settings-ui';
 import { formatTime } from '@/features/notifications';
+import { readStatus } from '@/features/notifications/p1-alarm';
+import { getP1AlarmPort, openP1AlarmSettings } from '@/features/notifications/p1-alarm-native';
 import { variantFeatures } from '@/features/variant';
 import {
   ButtonRow,
@@ -25,6 +27,8 @@ export default function SettingsScreen() {
   const { settings, update } = useNotificationSettings();
   const permission = usePermission();
   const version = Constants.expoConfig?.version ?? '?';
+  // Lido a cada render: ao voltar dos ajustes do Android a tela se atualiza com o app ativo.
+  const p1Status = readStatus(getP1AlarmPort());
 
   return (
     <ThemedView style={styles.flex}>
@@ -75,6 +79,13 @@ export default function SettingsScreen() {
                 hint="1 hora e 15 minutos antes de cada tarefa vencer."
                 value={settings.taskRemindersEnabled}
                 onChange={(v) => update({ taskRemindersEnabled: v })}
+              />
+            ) : null}
+            {p1Status && !p1Status.fullScreenIntent ? (
+              <ButtonRow
+                label="Liberar alarme em tela cheia"
+                hint="Sem isso, o aviso das tarefas P1 vira notificação comum em vez de acender a tela."
+                onPress={() => openP1AlarmSettings('fullScreenIntent')}
               />
             ) : null}
           </Section>

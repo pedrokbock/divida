@@ -12,6 +12,10 @@ import org.json.JSONObject
 object TimelineParser {
   const val SUPPORTED_SCHEMA_VERSION = 1
 
+  /** Faixa aceita pro limite por dia: 1 minuto a 23h59 (mesma do rules-engine). */
+  private const val MIN_LIMIT_MS = 60_000L
+  private const val MAX_LIMIT_MS = 24 * 60 * 60_000L - 60_000L
+
   /** Resultado do parse. Qualquer coisa diferente de [Ok] significa falha aberta. */
   sealed class Result {
     data class Ok(val timeline: Timeline) : Result()
@@ -63,7 +67,43 @@ object TimelineParser {
       blockedContent = stringList(json.optJSONArray("blockedContent")),
       overdue = overdueList(json.optJSONArray("overdue")),
       watchedPackages = stringList(json.optJSONArray("watchedPackages")),
+      timeLimits = timeLimitList(json.optJSONArray("timeLimits")),
     )
+  }
+
+  /**
+   * Limites de tempo (ADR 0017). Limite malformado ou fora da faixa é ignorado sozinho:
+   * nunca invalida o snapshot nem as outras regras (falha aberta: limite que não
+   * se entende não bloqueia).
+   */
+  private fun timeLimitList(array: JSONArray?): List<TimeLimit> {
+    if (array == null) return emptyList()
+    val out = ArrayList<TimeLimit>()
+    for (i in 0 until array.length()) {
+      val limit = try {
+        parseTimeLimit(array.getJSONObject(i))
+      } catch (e: JSONException) {
+        null
+      }
+      if (limit != null) out.add(limit)
+    }
+    return out
+  }
+
+  private fun parseTimeLimit(json: JSONObject): TimeLimit? {
+    val dailyMs = json.getLong("dailyMs")
+    if (dailyMs < MIN_LIMIT_MS || dailyMs > MAX_LIMIT_MS) return null
+    val appsJson = json.getJSONArray("apps")
+    val apps = ArrayList<LimitApp>()
+    for (j in 0 until appsJson.length()) {
+      val app = appsJson.getJSONObject(j)
+      val pkg = app.getString("packageName")
+      if (pkg.isBlank()) continue
+      val content = if (app.has("content") && !app.isNull("content")) app.getString("content") else null
+      apps.add(LimitApp(pkg, content))
+    }
+    if (apps.isEmpty()) return null
+    return TimeLimit(json.getString("id"), json.optString("label", ""), dailyMs, apps)
   }
 
   /**

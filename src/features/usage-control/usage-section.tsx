@@ -17,6 +17,7 @@ import {
   type AppRule,
   type UsageRule,
 } from '@/core/rules-engine';
+import { requireFeature } from '@/features/permissions';
 import { AppPicker } from '@/features/contract/app-picker';
 import { RuleList } from '@/features/contract/rule-list';
 import { variantFeatures } from '@/features/variant';
@@ -75,10 +76,22 @@ export function UsageSection({
     }
   }
 
-  function change(nextAppRules: AppRule[]) {
+  /** Liga o recurso só se as permissões dele estiverem concedidas (pede se faltar). */
+  async function ensurePermissions(next: readonly UsageRule[]): Promise<boolean> {
+    const scopeOf = new Map(rules.map((r) => [r.packageName, r.scope]));
+    const addsShort = next.some(
+      (r) => r.scope === 'short_video' && scopeOf.get(r.packageName) !== 'short_video',
+    );
+    const addsApp = next.some((r) => r.scope === 'app' && scopeOf.get(r.packageName) !== 'app');
+    if (addsShort && !(await requireFeature('blockShortVideo'))) return false;
+    if (addsApp && !(await requireFeature('blockApps'))) return false;
+    return true;
+  }
+
+  async function change(nextAppRules: AppRule[]) {
     const next = toUsageRules(nextAppRules);
     if (loosensUsageRules(rules, next)) setPending(next);
-    else void save(next);
+    else if (await ensurePermissions(next)) await save(next);
   }
 
   return (
@@ -95,7 +108,7 @@ export function UsageSection({
         <RuleList
           rules={toAppRules(rules)}
           installed={installed}
-          onChange={change}
+          onChange={(next) => void change(next)}
           disabled={busy}
           showWhen={() => false}
           removeLabel="Liberar"
@@ -118,7 +131,8 @@ export function UsageSection({
         onClose={() => setPicking(false)}
         onPick={(app) => {
           setPicking(false);
-          void save([...rules, newUsageRule(app)]);
+          const next = [...rules, newUsageRule(app)];
+          void ensurePermissions(next).then((ok) => (ok ? save(next) : undefined));
         }}
       />
 

@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
+import { useUndoFooter } from '@/components/undo-toast';
 import { useOpenTasks } from '@/features/tasks';
 import { useNow } from '@/hooks/use-now';
 
@@ -14,6 +15,7 @@ export function PriorityScreen() {
   const priority = parsePriorityParam(p);
   const tasks = useOpenTasks();
   const now = useNow();
+  const undoFooter = useUndoFooter();
 
   if (priority === null) {
     return (
@@ -24,7 +26,7 @@ export function PriorityScreen() {
   }
 
   return (
-    <Screen>
+    <Screen footer={undoFooter}>
       <Stack.Screen options={{ title: `Prioridade P${priority}` }} />
       <TaskList
         tasks={tasksWithPriority(tasks, priority)}

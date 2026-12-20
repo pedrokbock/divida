@@ -46,3 +46,24 @@ export function useUsageRules(): UsageRule[] {
   const text = data?.[0]?.value ?? null;
   return useMemo(() => parseUsageRules(text).rules, [text]);
 }
+
+export {
+  categoryRulesOf,
+  listAppsWithCategory,
+  loadCategoryApps,
+  loadCategoryRules,
+  previewCategoryRule,
+  setCategoryRule,
+  setManualCategory,
+  syncAppCategories,
+  useCategoryRows,
+  withCategoryRule,
+} from './categories';
+export {
+  buildEntries,
+  planSync,
+  rowsToCategoryApps,
+  type AppCategoryEntry,
+  type CategoryRow,
+} from './categories-mapping';
+export { previewTimeLimit, setTimeLimit, timeLimitsOf } from './time-limits';

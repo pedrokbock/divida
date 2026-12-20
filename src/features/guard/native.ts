@@ -5,8 +5,10 @@
 import type {
   A11yCaptureInfo,
   A11yDiagnosticState,
+  DailyUsage,
   GuardHealthInfo,
   InstalledApp,
+  InstalledAppCategory,
   NativeGuardEvent,
   PackageUsage,
   PermissionKind,
@@ -70,9 +72,20 @@ export const guardNative = {
       return [];
     }
   },
+  /** Pacote e categoria do Android de cada app da gaveta, sem ícone. Sem módulo: lista vazia. */
+  listInstalledCategories: (): InstalledAppCategory[] =>
+    call((m) => m.listInstalledCategories(), []),
   /** Tempo de tela por pacote em [fromMs, toMs). Falha ou sem permissão: lista vazia. */
   getUsageSummary: (fromMs: number, toMs: number, packages: string[]): PackageUsage[] =>
     call((m) => m.getUsageSummary(fromMs, toMs, packages), []),
+  /** O módulo instalado tem getDailyUsage? (build antigo não tem: a aba Uso cai no comportamento antigo). */
+  hasDailyUsage: (): boolean => call((m) => typeof m.getDailyUsage === 'function', false),
+  /**
+   * Uso do dia de todos os apps com ícone, numa consulta só (com `withHours`, também as 24 horas).
+   * null = sem permissão, erro ou módulo antigo (nunca vira zero).
+   */
+  getDailyUsage: (dayStart: number, dayEnd: number, withHours: boolean): DailyUsage | null =>
+    call((m) => m.getDailyUsage(dayStart, dayEnd, withHours), null),
 
   // Modo diagnóstico do Accessibility e capturas de tela (docs/manutencao-accessibility.md).
   getA11yDiagnostic: (): A11yDiagnosticState =>

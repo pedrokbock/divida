@@ -34,6 +34,10 @@ function sampleData(): BackupData {
     ],
     sections: [{ id: 's1', projectId: 'p1', name: 'Treino', sortOrder: 1, createdAt: T0 }],
     labels: [{ id: 'l1', name: 'rotina', color: '#4073ff', createdAt: T0 }],
+    appCategories: [
+      { package: 'com.jogo', androidCategory: 0, manualCategory: null },
+      { package: 'com.x', androidCategory: null, manualCategory: 'social' },
+    ],
     taskLabels: [{ taskId: 't-open', labelId: 'l1' }],
     tasks: [
       {
@@ -142,8 +146,8 @@ function expectError(input: unknown, fragment: string | RegExp): void {
 }
 
 describe('formato 3 (modelo de tarefas do Todoist)', () => {
-  it('o formato novo é o 3', () => {
-    expect(BACKUP_FORMAT_VERSION).toBe(3);
+  it('o formato novo é o 4', () => {
+    expect(BACKUP_FORMAT_VERSION).toBe(5);
   });
 
   it('ida e volta guarda projetos, seções, etiquetas, passos e tarefa sem data', () => {
@@ -281,6 +285,7 @@ describe('ida e volta', () => {
         guardEvents: [],
         usageDaily: [],
         absenceDebts: [],
+        appCategories: [],
         settings: {},
       },
       T0,
@@ -740,5 +745,99 @@ describe('summarizeBackup', () => {
   it('conta tarefas e contratos com plural', () => {
     expect(summarizeBackup(sampleFile())).toBe('3 tarefas e 1 contrato');
     expect(summarizeBackup({ tasks: [], contracts: [] })).toBe('0 tarefas e 0 contratos');
+  });
+});
+
+describe('formato 4 (categorias de apps, ADR 0015)', () => {
+  it('ida e volta guarda categoryRules do contrato e appCategories', () => {
+    const data = sampleData();
+    data.contracts[0] = {
+      ...data.contracts[0],
+      categoryRules: [
+        { category: 'game', when: 'always' },
+        { category: 'social', when: 'debt' },
+      ],
+    };
+    const file = buildBackup(data, T0);
+    const r = parseBackup(serializeBackup(file));
+    expect(r).toEqual({ ok: true, value: file });
+    expect(r.ok && r.value.contracts[0].categoryRules).toHaveLength(2);
+    expect(r.ok && r.value.appCategories).toHaveLength(2);
+  });
+
+  it('backup do formato 3 (sem categorias) importa com listas vazias', () => {
+    const old = raw();
+    old.formatVersion = 3;
+    delete old.appCategories;
+    const r = validateBackup(old);
+    expect(r.ok && r.value.appCategories).toEqual([]);
+    expect(r.ok && r.value.contracts[0].categoryRules).toBeUndefined();
+  });
+
+  it('recusa regra por categoria inválida ou repetida', () => {
+    const a = raw();
+    a.contracts[0].categoryRules = [{ category: 'musica', when: 'always' }];
+    expectError(a, 'campo "categoryRules" tem regra por categoria inválida');
+    const b = raw();
+    b.contracts[0].categoryRules = [
+      { category: 'game', when: 'always' },
+      { category: 'game', when: 'debt' },
+    ];
+    expectError(b, 'campo "categoryRules" tem regra por categoria inválida');
+  });
+
+  it('recusa correção manual com categoria desconhecida e pacote repetido', () => {
+    const a = raw();
+    a.appCategories = [{ package: 'com.a', androidCategory: null, manualCategory: 'musica' }];
+    expectError(a, 'campo "manualCategory" tem categoria inválida');
+    const b = raw();
+    b.appCategories = [
+      { package: 'com.a', androidCategory: null, manualCategory: null },
+      { package: 'com.a', androidCategory: 4, manualCategory: null },
+    ];
+    expectError(b, 'Categoria de app repetido');
+  });
+});
+
+describe('formato 5 (limite de tempo por dia, ADR 0017)', () => {
+  it('ida e volta guarda timeLimits do contrato', () => {
+    const data = sampleData();
+    data.contracts[0] = {
+      ...data.contracts[0],
+      timeLimits: [
+        {
+          target: {
+            packageName: 'com.instagram.android',
+            label: 'Instagram',
+            scope: 'short_video',
+          },
+          dailyMs: 10 * 60 * 1000,
+        },
+        { target: { category: 'game' }, dailyMs: 60 * 60 * 1000 },
+      ],
+    };
+    const file = buildBackup(data, T0);
+    const r = parseBackup(serializeBackup(file));
+    expect(r).toEqual({ ok: true, value: file });
+    expect(r.ok && r.value.contracts[0].timeLimits).toHaveLength(2);
+  });
+
+  it('backup do formato 4 (sem limites) importa sem timeLimits', () => {
+    const old = raw();
+    old.formatVersion = 4;
+    const r = validateBackup(old);
+    expect(r.ok && r.value.contracts[0].timeLimits).toBeUndefined();
+  });
+
+  it('recusa limite inválido ou repetido', () => {
+    const a = raw();
+    a.contracts[0].timeLimits = [{ target: { category: 'game' }, dailyMs: 5 }];
+    expectError(a, 'campo "timeLimits" tem limite de tempo inválido ou repetido');
+    const b = raw();
+    b.contracts[0].timeLimits = [
+      { target: { category: 'game' }, dailyMs: 600000 },
+      { target: { category: 'game' }, dailyMs: 900000 },
+    ];
+    expectError(b, 'campo "timeLimits" tem limite de tempo inválido ou repetido');
   });
 });

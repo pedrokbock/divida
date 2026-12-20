@@ -24,7 +24,9 @@ export function dayKey(at: number): string {
 /** Dia (epoch ms, 00:00 local) da tarefa, ou null se não tem data nenhuma. */
 export function taskDay(task: DatedTask): number | null {
   const at = task.plannedAt ?? task.dueAt;
-  return at === null ? null : startOfDay(at).getTime();
+  // Data corrompida (NaN, texto vindo do banco) vira "sem data" em vez de derrubar a tela.
+  if (at === null || typeof at !== 'number' || !Number.isFinite(at)) return null;
+  return startOfDay(at).getTime();
 }
 
 export interface DayGroup<T, E> {

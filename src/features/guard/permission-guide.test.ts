@@ -51,15 +51,32 @@ describe('androidVersionName e describeDevice', () => {
 });
 
 describe('permissionGuide', () => {
-  it('todo guia tem título, motivo e pelo menos dois passos, em qualquer aparelho', () => {
+  it('todo guia tem título, motivo, 3 passos e o caminho dos menus, em qualquer aparelho', () => {
     for (const device of [M35, MOTO, OLD, UNKNOWN_DEVICE, { manufacturer: 'xiaomi', sdk: 34 }]) {
       for (const kind of KINDS) {
         const guide = permissionGuide(kind, device);
         expect(guide.title.length).toBeGreaterThan(0);
         expect(guide.why.length).toBeGreaterThan(0);
-        expect(guide.steps.length).toBeGreaterThanOrEqual(2);
+        expect(guide.steps).toHaveLength(3);
+        expect(guide.trail.length).toBeGreaterThanOrEqual(3);
+        expect(guide.trail[guide.trail.length - 1]).toMatch(/Dívida|Sem restri|Notificações/);
       }
     }
+  });
+
+  it('só a acessibilidade não abre a tela exata do Android', () => {
+    for (const kind of KINDS) {
+      expect(permissionGuide(kind, M35).opensExact).toBe(kind !== 'accessibility');
+    }
+  });
+
+  it('usa os nomes dos menus da Motorola', () => {
+    expect(permissionGuide('accessibility', MOTO).steps[0]).toContain('Apps baixados');
+    expect(permissionGuide('accessibility', { manufacturer: 'motorola', sdk: 32 }).trail).toContain(
+      'Serviços baixados',
+    );
+    expect(permissionGuide('usageAccess', MOTO).trail).toContain('Acesso especial a apps');
+    expect(permissionGuide('overlay', MOTO).trail).toContain('Exibir sobre outros apps');
   });
 
   it('usa os nomes dos menus da Samsung', () => {

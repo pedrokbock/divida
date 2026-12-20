@@ -42,3 +42,32 @@ export function mapDeviceEvents(raw: readonly RawDeviceEvent[]): CalendarEvent[]
   }
   return events.sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+/** Nome do calendário que o app cria (e também o dono da conta local). */
+export const OWN_CALENDAR_TITLE = 'Dívida';
+export const OWN_CALENDAR_OWNER = 'divida';
+
+/** O pedaço do calendário do expo-calendar que interessa pra reconhecer o "Dívida". */
+export interface RawDeviceCalendar {
+  id: string;
+  title?: string | null;
+  ownerAccount?: string | null;
+  isVisible?: boolean;
+}
+
+/**
+ * É o calendário do próprio app? Pelo id guardado; sem id (ou se o Android o
+ * recriou), pela conta local "divida". Os eventos dele nunca voltam como
+ * eventos de agenda nem como "[foco]".
+ */
+export function isOwnCalendar(c: RawDeviceCalendar, ownId: string | null): boolean {
+  return (ownId !== null && c.id === ownId) || c.ownerAccount === OWN_CALENDAR_OWNER;
+}
+
+/** Calendários de onde se lê: visíveis e que não são o "Dívida". */
+export function readableCalendars<T extends RawDeviceCalendar>(
+  calendars: readonly T[],
+  ownId: string | null,
+): T[] {
+  return calendars.filter((c) => c.isVisible !== false && !isOwnCalendar(c, ownId));
+}

@@ -1,8 +1,9 @@
-// Aba Bloqueio (antes Controle de uso), em duas listas independentes (ADR 0011):
-// - "Sempre bloqueado": vale na hora, sem contrato (usage-control);
-// - "Só com tarefa atrasada": a lista da dívida, presa ao contrato de 21 dias.
+// Aba Bloqueio, em duas camadas (ADR 0011 e 0015):
+// - Controle (vale sempre): "Sempre bloqueado" (na hora, sem contrato) e Categorias
+//   (regra no contrato: endurecer vale na hora, afrouxar espera);
+// - Dívida (só com tarefa atrasada): a lista da dívida, presa ao contrato de 21 dias.
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import type { InstalledApp } from 'focus-guard';
@@ -12,19 +13,30 @@ import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { DisplayFont, Spacing } from '@/constants/theme';
-import { defaultRules, shortVideoTarget, type AppRule, type Contract } from '@/core/rules-engine';
+import {
+  CATEGORY_LABELS,
+  defaultRules,
+  shortVideoTarget,
+  type AppRule,
+  type Contract,
+} from '@/core/rules-engine';
 import { applyContractChange, previewContractChange, useContractState } from '@/features/contract';
 import { AppPicker } from '@/features/contract/app-picker';
 import {
   describePlannedChange,
+  WHEN_LABELS,
   describeRules,
   formatDay,
   formatDayTime,
 } from '@/features/contract/format';
 import { hasAnyRule, sameChange } from '@/features/contract/mapping';
+import { requireFeature } from '@/features/permissions';
+import { missingFor } from '@/features/permissions/requirements';
 import { RuleList } from '@/features/contract/rule-list';
 import { useInstalledApps } from '@/features/contract/use-installed-apps';
-import { useUsageRules } from '@/features/usage-control';
+import { categoryRulesOf, timeLimitsOf, useUsageRules } from '@/features/usage-control';
+import { CategoriesSection } from '@/features/usage-control/categories-section';
+import { TimeLimitsSection } from '@/features/usage-control/time-limits-section';
 import { UsageSection } from '@/features/usage-control/usage-section';
 import { variantFeatures } from '@/features/variant';
 import { useGuardStatus } from '@/hooks/use-guard-status';
@@ -84,7 +96,11 @@ export default function ControlScreen() {
     setRules((current) => onlyInstalled(current, installed));
   }
 
-  const selection = { rules };
+  const selection = {
+    rules,
+    categoryRules: categoryRulesOf(active),
+    timeLimits: timeLimitsOf(active),
+  };
   const changed = active ? !sameChange(selection, active) : true;
   // Voltar às regras atuais com um afrouxamento pendente = cancelar o afrouxamento
   // (conta como endurecer). Repetir o pedido já agendado só reiniciaria a espera.
@@ -97,6 +113,24 @@ export default function ControlScreen() {
     : cancelsScheduled
       ? 'Cancelar afrouxamento agendado'
       : 'Aplicar mudança';
+
+  /**
+   * Antes de pôr app novo ou trocar pra só Reels/Shorts, garante as permissões
+   * do recurso. Sem elas, a lista não muda.
+   */
+  const changeRules = useCallback(
+    async (next: AppRule[]) => {
+      const before = new Map(rules.map((r) => [r.packageName, r.scope]));
+      const addsShort = next.some(
+        (r) => r.scope === 'short_video' && before.get(r.packageName) !== 'short_video',
+      );
+      const addsApp = next.some((r) => r.scope === 'app' && before.get(r.packageName) !== 'app');
+      if (addsShort && !(await requireFeature('blockShortVideo'))) return;
+      if (addsApp && !(await requireFeature('blockApps'))) return;
+      setRules(next);
+    },
+    [rules],
+  );
 
   async function submit() {
     setBusy(true);
@@ -126,15 +160,26 @@ export default function ControlScreen() {
     }
   }
 
-  const needsAccessibility = [...rules, ...usageRules].some((r) => r.scope === 'short_video');
+  const needsAccessibility =
+    [...rules, ...usageRules].some((r) => r.scope === 'short_video') ||
+    timeLimitsOf(active).some((l) => 'packageName' in l.target && l.target.scope === 'short_video');
+  const hasAnyBlock =
+    rules.length > 0 ||
+    usageRules.length > 0 ||
+    categoryRulesOf(active).length > 0 ||
+    timeLimitsOf(active).length > 0;
   // Regra "sempre" antiga do contrato (antes do ADR 0011): continua editável até
   // virar "com dívida". Regra nova da dívida não mostra a escolha.
   const legacyAlways = new Set(
     (active?.rules ?? []).filter((r) => r.when === 'always').map((r) => r.packageName),
   );
-  const missingForRules = guard.available
-    ? guard.missing.filter((kind) => kind !== 'accessibility' || needsAccessibility)
-    : [];
+  const missingForRules =
+    guard.available && hasAnyBlock
+      ? missingFor(
+          needsAccessibility ? ['blockApps', 'blockShortVideo'] : ['blockApps'],
+          guard.missing,
+        )
+      : [];
 
   return (
     <Screen tab>
@@ -143,7 +188,8 @@ export default function ControlScreen() {
           Bloqueio
         </Text>
         <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-          Duas listas: o que fica bloqueado sempre e o que só tranca quando você deve alguma tarefa.
+          Duas camadas: o controle vale sempre; a dívida só tranca quando você deve alguma tarefa.
+          Não existe &ldquo;pausar tudo&rdquo;: soltar uma regra é afrouxar, e afrouxar espera.
         </Text>
       </View>
 
@@ -158,7 +204,21 @@ export default function ControlScreen() {
         </Notice>
       ) : null}
 
+      <Text style={[styles.layer, { color: theme.text }]}>Controle (vale sempre)</Text>
       <UsageSection installed={installed} loadingApps={loading} />
+      <CategoriesSection active={active} scheduled={scheduled} />
+      <TimeLimitsSection
+        active={active}
+        scheduled={scheduled}
+        installed={installed}
+        loadingApps={loading}
+      />
+
+      <Text style={[styles.layer, { color: theme.text }]}>Dívida (só com tarefa atrasada)</Text>
+      <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+        Com tarefa atrasada, os vídeos curtos (Reels, Shorts, TikTok, Kwai) zeram, além do que
+        estiver nesta lista. Concluir ou arquivar a tarefa devolve tudo ao controle acima.
+      </Text>
 
       {active ? (
         <ActiveCard active={active} scheduled={scheduled} />
@@ -171,14 +231,14 @@ export default function ControlScreen() {
       )}
 
       <Section
-        title="Só com tarefa atrasada"
+        title="Lista da dívida"
         count={rules.length}
         hint="Bloqueia enquanto houver tarefa atrasada ou evento de foco. Esta lista fica presa ao contrato: afrouxar só depois da trava e com espera de 24h."
       >
         <RuleList
           rules={rules}
           installed={installed}
-          onChange={setRules}
+          onChange={(next) => void changeRules(next)}
           disabled={busy}
           showWhen={(r) => legacyAlways.has(r.packageName)}
         />
@@ -205,8 +265,8 @@ export default function ControlScreen() {
         exclude={rules.map((r) => r.packageName)}
         onClose={() => setPicking(false)}
         onPick={(app) => {
-          setRules((current) => [...current, newRule(app)]);
           setPicking(false);
+          void changeRules([...rules, newRule(app)]);
         }}
       />
     </Screen>
@@ -217,6 +277,12 @@ function ActiveCard({ active, scheduled }: { active: Contract; scheduled: Contra
   return (
     <Notice tone="success" title={`Contrato valendo, travado até ${formatDay(active.lockedUntil)}`}>
       {describeRules(active) +
+        (active.categoryRules?.length
+          ? '\n' +
+            active.categoryRules
+              .map((r) => `${CATEGORY_LABELS[r.category]}: ${WHEN_LABELS[r.when]}`)
+              .join('\n')
+          : '') +
         (scheduled
           ? `\n\nAfrouxamento agendado para ${formatDayTime(scheduled.effectiveAt)}:\n${describeRules(scheduled)}`
           : '')}
@@ -242,4 +308,5 @@ const styles = StyleSheet.create({
   header: { gap: Spacing.one },
   title: { fontSize: 30, fontFamily: DisplayFont.bold, lineHeight: 36, letterSpacing: -0.5 },
   subtitle: { fontSize: 15, lineHeight: 21 },
+  layer: { fontSize: 20, fontFamily: DisplayFont.bold, marginTop: Spacing.three },
 });

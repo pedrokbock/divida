@@ -2,9 +2,11 @@ import { NativeModule, requireNativeModule } from 'expo';
 
 import type {
   A11yCaptureInfo,
+  DailyUsage,
   A11yDiagnosticState,
   DeviceInfo,
   InstalledApp,
+  InstalledAppCategory,
   GuardHealthInfo,
   NativeGuardEvent,
   PackageUsage,
@@ -32,11 +34,21 @@ declare class FocusGuardModule extends NativeModule<{}> {
   /** Apps da gaveta (sem o próprio Dívida e sem a tela inicial), por nome. */
   listInstalledApps(): Promise<InstalledApp[]>;
 
+  /** Pacote e categoria do Android de cada app da gaveta, sem ícones. */
+  listInstalledCategories(): InstalledAppCategory[];
+
   /**
    * Tempo de tela de cada pacote pedido em [fromMs, toMs). Uma entrada por pacote
    * (zero quando não usou). Sem "Acesso ao uso": lista vazia.
    */
   getUsageSummary(fromMs: number, toMs: number, packages: string[]): PackageUsage[];
+
+  /**
+   * Uso do dia de TODOS os apps com ícone, numa consulta só, em [dayStart, dayEnd)
+   * (o futuro é ignorado). Com `withHours`, devolve também o tempo em 24 fatias iguais.
+   * Sem "Acesso ao uso" ou com erro: null (nunca zero). Módulo antigo não tem esta função.
+   */
+  getDailyUsage(dayStart: number, dayEnd: number, withHours: boolean): DailyUsage | null;
 
   /** Caminho absoluto de timeline.json (ver docs/timeline-snapshot.md). */
   getTimelinePath(): string;

@@ -18,13 +18,18 @@ export interface TaskEventInput {
   meta?: Record<string, unknown>;
 }
 
+/** Data guardada como número finito; qualquer outra coisa (texto, NaN, undefined) vira null. */
+function finiteOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 export function rowToTask(row: TaskRow): Task {
   return {
     id: row.id,
     title: row.title,
     kind: row.kind,
-    dueAt: row.dueAt ?? null,
-    plannedAt: row.plannedAt ?? null,
+    dueAt: finiteOrNull(row.dueAt),
+    plannedAt: finiteOrNull(row.plannedAt),
     status: row.status,
     doneAt: row.doneAt ?? null,
     archivedAt: row.archivedAt ?? null,

@@ -1,0 +1,1 @@
+ALTER TABLE `contract` ADD `time_limits_json` text;

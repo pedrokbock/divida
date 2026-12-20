@@ -1,5 +1,5 @@
 // Cache local dos eventos da agenda, na tabela settings (JSON numa chave só).
-// Sem tabela nova: a janela é pequena (hoje até +7 dias), sempre trocada
+// Sem tabela nova: a janela é pequena (hoje até +60 dias), sempre trocada
 // inteira a cada sincronização e nunca consultada por SQL. Se um dia precisar
 // de sincronização incremental (syncToken do Google) ou de histórico, vira
 // tabela própria com migração.
@@ -15,8 +15,11 @@ import type { CalendarEvent, CalendarPort } from './calendar-port';
 
 export const CALENDAR_CACHE_KEY = 'calendar.cache';
 
-/** Dias pra frente na janela, além de hoje. */
-export const CALENDAR_WINDOW_DAYS = 7;
+/** Dias pra frente na janela, além de hoje (aba Em breve). */
+export const CALENDAR_WINDOW_DAYS = 60;
+
+/** Dias pra frente que o bloqueio enxerga (eventos de foco). Mais longe não muda o snapshot. */
+export const FOCUS_WINDOW_DAYS = 7;
 
 export interface CalendarCache {
   fetchedAt: number;
@@ -25,7 +28,7 @@ export interface CalendarCache {
   events: CalendarEvent[];
 }
 
-/** Janela da sincronização: do começo de hoje (local) ao fim do 7º dia depois. */
+/** Janela da sincronização: do começo de hoje (local) ao fim do 60º dia depois. */
 export function calendarWindow(now: number): { from: number; to: number } {
   const from = startOfDay(now).getTime();
   return { from, to: addDays(from, CALENDAR_WINDOW_DAYS + 1).getTime() };
@@ -78,13 +81,17 @@ export async function loadFocusEvents(): Promise<FocusEvent[]> {
   } catch (e) {
     console.warn('[agenda] falha ao ler o cache; segue sem eventos de foco', e);
   }
-  return (cache?.events ?? []).map(({ id, title, start, end, allDay }) => ({
-    id,
-    title,
-    start,
-    end,
-    allDay,
-  }));
+  // O cache cobre 60 dias pra aba Em breve; o bloqueio segue olhando só a janela curta de antes.
+  const focusLimit = cache ? addDays(cache.from, FOCUS_WINDOW_DAYS + 1).getTime() : Infinity;
+  return (cache?.events ?? [])
+    .filter((e) => cache?.from === 0 || e.start < focusLimit)
+    .map(({ id, title, start, end, allDay }) => ({
+      id,
+      title,
+      start,
+      end,
+      allDay,
+    }));
 }
 
 // ---------- Aviso de "a agenda mudou" (pra tela reler o cache) ----------

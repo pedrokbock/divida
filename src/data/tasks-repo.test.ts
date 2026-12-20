@@ -22,3 +22,12 @@ const task: Task = {
 it('linha e tarefa vão e voltam sem perder nada', () => {
   expect(rowToTask(taskToRow(task))).toEqual(task);
 });
+
+it('data corrompida (texto, NaN, Infinity) vira null em vez de chegar nas telas', () => {
+  const row = taskToRow(task) as unknown as Record<string, unknown>;
+  for (const bad of ['2026-12-20', Number.NaN, Infinity, undefined]) {
+    const t = rowToTask({ ...row, dueAt: bad, plannedAt: bad } as never);
+    expect(t.dueAt).toBeNull();
+    expect(t.plannedAt).toBeNull();
+  }
+});

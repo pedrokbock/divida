@@ -1,4 +1,5 @@
-// Porta da agenda (PROJETO.md, seção 4.6; FASES.md, fase 7). Só leitura.
+// Porta da agenda (PROJETO.md, seção 4.6; FASES.md, fases 6 e 7). Lê os eventos e
+// escreve as tarefas num calendário próprio (ADR 0016).
 // Mesmo padrão do SyncPort (src/sync): o app fala só com a interface. Há o
 // NoopCalendar (padrão, sem agenda), o FakeCalendar (testes e dev) e o
 // DeviceCalendar (agenda do Android, em device-calendar.ts). A escolha fica em
@@ -17,6 +18,16 @@ export interface CalendarEvent {
   allDay: boolean;
 }
 
+/** O que vai num evento escrito pelo app (uma tarefa com prazo). */
+export interface WrittenEventSpec {
+  title: string;
+  /** Início, em epoch ms. */
+  start: number;
+  /** Fim, em epoch ms. */
+  end: number;
+  notes?: string;
+}
+
 export interface CalendarPort {
   /** Há agenda conectada? Com false, a tela nem mostra a seção. */
   readonly connected: boolean;
@@ -25,6 +36,18 @@ export interface CalendarPort {
    * token vencido): quem chama mantém o cache anterior.
    */
   listEvents(from: number, to: number): Promise<CalendarEvent[]>;
+
+  /**
+   * Dá pra escrever? Só escreve no calendário "Dívida", que o app cria; nunca
+   * nos calendários do usuário. Sem escrita, os três métodos abaixo rejeitam.
+   */
+  readonly writable: boolean;
+  /** Cria o evento (e o calendário "Dívida", se ainda não existe). Devolve o id. */
+  createEvent(spec: WrittenEventSpec): Promise<string>;
+  /** Atualiza o evento. false se ele não existe mais (quem chama cria outro). */
+  updateEvent(id: string, spec: WrittenEventSpec): Promise<boolean>;
+  /** Apaga o evento. Evento que já não existe não é erro. */
+  deleteEvent(id: string): Promise<void>;
 }
 
 /** Padrão: sem agenda conectada, nenhum evento. */
@@ -33,6 +56,20 @@ export class NoopCalendar implements CalendarPort {
 
   async listEvents(_from: number, _to: number): Promise<CalendarEvent[]> {
     return [];
+  }
+
+  readonly writable = false;
+
+  async createEvent(_spec: WrittenEventSpec): Promise<string> {
+    throw new Error('Sem agenda pra escrever.');
+  }
+
+  async updateEvent(_id: string, _spec: WrittenEventSpec): Promise<boolean> {
+    throw new Error('Sem agenda pra escrever.');
+  }
+
+  async deleteEvent(_id: string): Promise<void> {
+    throw new Error('Sem agenda pra escrever.');
   }
 }
 
@@ -44,6 +81,45 @@ export class FakeCalendar implements CalendarPort {
   failNext: Error | null = null;
   /** Janelas pedidas, na ordem (pra conferir nos testes). */
   readonly calls: { from: number; to: number }[] = [];
+
+  readonly writable = true;
+  /** Eventos escritos pelo app (o calendário "Dívida" de mentira), por id. */
+  readonly written = new Map<string, WrittenEventSpec>();
+  /** Se definido, a próxima escrita rejeita com este erro (simula permissão perdida). */
+  failWriteNext: Error | null = null;
+  /** Escritas feitas, na ordem (pra conferir idempotência nos testes). */
+  readonly writeLog: string[] = [];
+  private nextId = 1;
+
+  private checkWrite(): void {
+    if (this.failWriteNext) {
+      const error = this.failWriteNext;
+      this.failWriteNext = null;
+      throw error;
+    }
+  }
+
+  async createEvent(spec: WrittenEventSpec): Promise<string> {
+    this.checkWrite();
+    const id = `w${this.nextId++}`;
+    this.written.set(id, spec);
+    this.writeLog.push(`create ${id}`);
+    return id;
+  }
+
+  async updateEvent(id: string, spec: WrittenEventSpec): Promise<boolean> {
+    this.checkWrite();
+    if (!this.written.has(id)) return false;
+    this.written.set(id, spec);
+    this.writeLog.push(`update ${id}`);
+    return true;
+  }
+
+  async deleteEvent(id: string): Promise<void> {
+    this.checkWrite();
+    this.written.delete(id);
+    this.writeLog.push(`delete ${id}`);
+  }
 
   constructor(events: CalendarEvent[] = []) {
     this.events = [...events];

@@ -85,6 +85,10 @@ export const contract = sqliteTable('contract', {
   contentJson: text('content_json').notNull(),
   /** JSON de AppRule[] (regras por app). Null nas linhas do formato antigo. */
   rulesJson: text('rules_json'),
+  /** JSON de CategoryRule[] (ADR 0015). Null = sem regra por categoria. */
+  categoryRulesJson: text('category_rules_json'),
+  /** JSON de TimeLimitRule[] (ADR 0017). Null = sem limite de tempo. */
+  timeLimitsJson: text('time_limits_json'),
   effectiveAt: integer('effective_at').notNull(),
   lockedUntil: integer('locked_until').notNull(),
   createdAt: integer('created_at').notNull(),
@@ -127,4 +131,15 @@ export const absenceDebts = sqliteTable('absence_debts', {
   /** Tempo cobrado (com contrato ativo e tela ligada), em ms. */
   chargedMs: integer('charged_ms').notNull(),
   createdAt: integer('created_at').notNull(),
+});
+
+/**
+ * Categoria de cada app instalado (ADR 0015). `android_category` é o inteiro de
+ * ApplicationInfo.category (null = o Android não disse); `manual_category` é a
+ * correção do Pedro e vence. Só o JS lê e grava: o Kotlin recebe pacotes no snapshot.
+ */
+export const appCategories = sqliteTable('app_categories', {
+  package: text('package').primaryKey(),
+  androidCategory: integer('android_category'),
+  manualCategory: text('manual_category'),
 });

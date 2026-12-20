@@ -9,6 +9,8 @@ import { Alert, Platform } from 'react-native';
 import { createTask, listOpenTasks, subscribeTasksChanged } from '@/features/tasks';
 import { now, utcOffset } from '@/lib/clock';
 
+import { cancelAlarms, deliverReminders } from './p1-alarm';
+import { getP1AlarmPort } from './p1-alarm-native';
 import {
   isTaskReminderIdentifier,
   MORNING_IDENTIFIER,
@@ -32,9 +34,9 @@ export const CHANNEL_MORNING = 'morning-plan';
 /**
  * Lembrete urgente das P1: importância máxima e `bypassDnd`, que fura o modo
  * "Não perturbe" se o Pedro der esse acesso ao app nas configurações do Android.
- * LIMITAÇÃO: o alarme em tela cheia (full-screen intent, por cima do silencioso
- * e da tela bloqueada) não existe no expo-notifications; exigiria módulo nativo
- * (modules/focus-guard). Aqui só vai a notificação heads-up, com som e vibração.
+ * O alarme em tela cheia não existe no expo-notifications: vem do módulo nativo
+ * modules/p1-alarm (ADR 0018). Este canal é o plano B: sem o módulo ou sem a
+ * permissão de tela cheia, o aviso sai como notificação heads-up, com som e vibração.
  */
 export const CHANNEL_URGENT = 'urgent-p1';
 
@@ -247,6 +249,9 @@ async function replaceTaskReminders(settings: NotificationSettings): Promise<voi
       .filter((n) => isTaskReminderIdentifier(n.identifier))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
   );
+  // Alarmes P1 também são refeitos do zero a cada reagendamento.
+  const alarmPort = getP1AlarmPort();
+  cancelAlarms(alarmPort);
   if (!settings.taskRemindersEnabled) return;
 
   const tasks = await listOpenTasks();
@@ -255,7 +260,9 @@ async function replaceTaskReminders(settings: NotificationSettings): Promise<voi
     endOfDayEnabled: settings.endOfDayReminderEnabled,
     urgentP1Enabled: settings.urgentP1Enabled,
   });
-  for (const r of plan) {
+  const titles = new Map(tasks.map((t) => [t.id, t.title]));
+  const { notifications } = deliverReminders(plan, alarmPort, (id) => titles.get(id) ?? 'Tarefa');
+  for (const r of notifications) {
     await Notifications.scheduleNotificationAsync({
       identifier: r.identifier,
       content: {

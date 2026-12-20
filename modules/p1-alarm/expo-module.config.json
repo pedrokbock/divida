@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["dev.pedro.divida.p1alarm.P1AlarmModule"]
+  }
+}

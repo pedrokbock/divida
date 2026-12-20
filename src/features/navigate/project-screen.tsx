@@ -7,6 +7,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
+import { useUndoFooter } from '@/components/undo-toast';
 import { Section } from '@/components/section';
 import { TextField } from '@/components/text-field';
 import { Spacing } from '@/constants/theme';
@@ -34,6 +35,7 @@ export function ProjectScreen() {
   const sections = useSections(id);
   const tasks = useOpenTasks();
   const now = useNow();
+  const undoFooter = useUndoFooter();
 
   const [newName, setNewName] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -108,7 +110,7 @@ export function ProjectScreen() {
   }
 
   return (
-    <Screen>
+    <Screen footer={undoFooter}>
       <Stack.Screen options={{ title: project.name }} />
       <View style={styles.header}>
         <ColorDot color={project.color} size={16} />

@@ -12,12 +12,18 @@ import {
   ALL_CONTENT_TARGETS,
   DEFAULT_PRIORITY,
   INBOX_PROJECT_ID,
+  isCategory,
   isValidColor,
   legacyRules,
+  normalizeCategoryRules,
+  normalizeTimeLimits,
+  type AppCategory,
   type AppRule,
   type AppTarget,
   type ContentTarget,
+  type CategoryRule,
   type Contract,
+  type TimeLimitRule,
   type Label,
   type Priority,
   type Project,
@@ -28,15 +34,20 @@ import {
   type TaskStatus,
 } from '@/core/rules-engine';
 
-import { parseRules } from '@/features/contract/mapping';
+import { categoryRulesSchema, parseRules, timeLimitsSchema } from '@/features/contract/mapping';
 
 export const BACKUP_APP_ID = 'divida';
 /**
+ * 5: limite de tempo por dia (ADR 0017): `timeLimits` no contrato. Backup 1 a 4 não
+ * tem e importa sem limites.
+ * 4: categorias de apps (ADR 0015): `categoryRules` no contrato e a lista
+ * `appCategories` (categoria do Android e correção manual). Backup 1 a 3 não tem
+ * nada disso e importa com "sem regra por categoria" e sem correções.
  * 3: modelo de tarefas no estilo Todoist (ADR 0014): projetos, seções, etiquetas,
  * prioridade, sub-tarefas, data planejada e prazo nulo. O 2 (contratos com `rules`,
  * 18/12/2026) e o 1 (`apps` e `content`) ainda importam: o que faltar ganha o padrão.
  */
-export const BACKUP_FORMAT_VERSION = 3;
+export const BACKUP_FORMAT_VERSION = 5;
 
 /**
  * Chaves de settings que são do aparelho, não do usuário: não saem no backup e,
@@ -105,6 +116,15 @@ export interface BackupTaskEvent {
 /** Contrato com os alvos como listas (no banco eles ficam em texto JSON). */
 export type BackupContract = Contract;
 
+/** Categoria de um app (tabela app_categories, ADR 0015). */
+export interface BackupAppCategory {
+  package: string;
+  /** Inteiro de ApplicationInfo.category, ou null se o app não declarou. */
+  androidCategory: number | null;
+  /** Correção à mão, ou null pra valer a do Android. */
+  manualCategory: AppCategory | null;
+}
+
 export interface BackupGuardEvent {
   id: string;
   type: string;
@@ -146,6 +166,8 @@ export interface BackupData {
   usageDaily: BackupUsageDay[];
   /** Opcional no arquivo (backups antigos não têm); ausente vira lista vazia. */
   absenceDebts: BackupAbsenceDebt[];
+  /** Opcional no arquivo (formatos 1 a 3 não têm); ausente vira lista vazia. */
+  appCategories: BackupAppCategory[];
   /** Chave e valor da tabela settings, sem as chaves do aparelho. */
   settings: Record<string, string>;
 }
@@ -181,6 +203,7 @@ export function buildBackup(data: BackupData, exportedAt: number): BackupFile {
     guardEvents: data.guardEvents,
     usageDaily: data.usageDaily,
     absenceDebts: data.absenceDebts,
+    appCategories: data.appCategories,
     settings,
   };
 }
@@ -345,6 +368,12 @@ class FieldReader {
     return field in this.obj ? this.int(field, min, max) : fallback;
   }
 
+  /** Inteiro ou null opcional: ausente vira null. */
+  optionalIntOrNull(field: string, min: number, max: number): number | null | undefined {
+    if (!(field in this.obj) || this.obj[field] === null) return null;
+    return this.int(field, min, max);
+  }
+
   /** Texto ou null opcional: ausente vira null. */
   optionalStringOrNull(field: string): string | null | undefined {
     return field in this.obj ? this.stringOrNull(field) : null;
@@ -382,6 +411,24 @@ class FieldReader {
     const rules = parseRules(this.obj[field]);
     if (rules === null) return this.fail(field, 'tem regra inválida, repetida ou de app protegido');
     return rules;
+  }
+
+  /** Regras por categoria do contrato (formato 4); ausente vira lista vazia. */
+  categoryRules(field: string): CategoryRule[] | undefined {
+    if (!(field in this.obj)) return [];
+    const parsed = categoryRulesSchema.safeParse(this.obj[field]);
+    const normalized = parsed.success ? normalizeCategoryRules(parsed.data) : null;
+    if (!normalized?.ok) return this.fail(field, 'tem regra por categoria inválida ou repetida');
+    return normalized.value;
+  }
+
+  /** Limites de tempo do contrato (formato 5); ausente vira lista vazia. */
+  timeLimits(field: string): TimeLimitRule[] | undefined {
+    if (!(field in this.obj)) return [];
+    const parsed = timeLimitsSchema.safeParse(this.obj[field]);
+    const normalized = parsed.success ? normalizeTimeLimits(parsed.data) : null;
+    if (!normalized?.ok) return this.fail(field, 'tem limite de tempo inválido ou repetido');
+    return normalized.value;
   }
 
   /** Lista de valores conhecidos, sem repetidos. */
@@ -546,6 +593,8 @@ function readTaskEvent(r: FieldReader, out: Collector, where: string): BackupTas
 const CONTRACT_FIELDS = [
   'id',
   'rules',
+  'categoryRules',
+  'timeLimits',
   'apps',
   'content',
   'effectiveAt',
@@ -563,9 +612,13 @@ function readContract(r: FieldReader, out: Collector, where: string): BackupCont
     const content = r.listOf<ContentTarget>('content', ALL_CONTENT_TARGETS);
     rules = apps && content ? legacyRules(apps, content) : undefined;
   }
+  const categoryRules = r.categoryRules('categoryRules');
+  const timeLimits = r.timeLimits('timeLimits');
   const c = {
     id: r.string('id'),
     rules,
+    categoryRules,
+    timeLimits,
     effectiveAt: r.timestamp('effectiveAt'),
     lockedUntil: r.timestamp('lockedUntil'),
     createdAt: r.timestamp('createdAt'),
@@ -579,7 +632,13 @@ function readContract(r: FieldReader, out: Collector, where: string): BackupCont
     out.add(`${where}: a trava termina antes de o contrato valer.`);
     return undefined;
   }
-  return c;
+  const { categoryRules: cr, timeLimits: tl, ...rest } = c;
+  // Sem regra por categoria nem limite, o campo some (igual ao que o banco guarda).
+  return {
+    ...rest,
+    ...(cr.length > 0 ? { categoryRules: cr } : {}),
+    ...(tl.length > 0 ? { timeLimits: tl } : {}),
+  };
 }
 
 const PROJECT_FIELDS = ['id', 'name', 'color', 'favorite', 'sortOrder', 'createdAt'] as const;
@@ -666,6 +725,31 @@ function readUsageDay(r: FieldReader, out: Collector, where: string): BackupUsag
   return u;
 }
 
+const APP_CATEGORY_FIELDS = ['package', 'androidCategory', 'manualCategory'] as const;
+
+function readAppCategory(
+  r: FieldReader,
+  out: Collector,
+  where: string,
+): BackupAppCategory | undefined {
+  r.onlyKnown(APP_CATEGORY_FIELDS);
+  const a = {
+    package: r.string('package'),
+    androidCategory: r.optionalIntOrNull('androidCategory', -1, 1000),
+    manualCategory: r.optionalStringOrNull('manualCategory'),
+  };
+  if (!complete(a)) return undefined;
+  if (a.manualCategory !== null && !isCategory(a.manualCategory)) {
+    out.add(`${where}: campo "manualCategory" tem categoria inválida "${a.manualCategory}".`);
+    return undefined;
+  }
+  return {
+    package: a.package,
+    androidCategory: a.androidCategory !== null && a.androidCategory < 0 ? null : a.androidCategory,
+    manualCategory: a.manualCategory as AppCategory | null,
+  };
+}
+
 const ABSENCE_FIELDS = [
   'id',
   'taskId',
@@ -748,6 +832,7 @@ const ROOT_FIELDS = [
   'guardEvents',
   'usageDaily',
   'absenceDebts',
+  'appCategories',
   'settings',
 ] as const;
 
@@ -813,8 +898,16 @@ export function validateBackup(input: unknown): ValidationResult {
           readAbsenceDebt(r, out, where),
         )
       : [];
+  // Campo do formato 4: backup mais antigo não tem e continua válido.
+  const appCategories =
+    'appCategories' in input
+      ? readList(input, 'appCategories', 'Categoria de app', out, (r, _o, where) =>
+          readAppCategory(r, out, where),
+        )
+      : [];
   const settings = readSettings(input, out);
 
+  checkUnique(appCategories, (a) => a.package, 'Categoria de app', out);
   checkUnique(tasks, (t) => t.id, 'Id de tarefa', out);
   checkUnique(taskEvents, (e) => e.id, 'Id de evento de tarefa', out);
   checkUnique(contracts, (c) => c.id, 'Id de contrato', out);
@@ -896,6 +989,7 @@ export function validateBackup(input: unknown): ValidationResult {
       guardEvents,
       usageDaily,
       absenceDebts,
+      appCategories,
       settings,
     },
   };
