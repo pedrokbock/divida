@@ -9,6 +9,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.pedro.divida.focusguard.block.BlockScreen
 import dev.pedro.divida.focusguard.guard.GuardEventLog
+import dev.pedro.divida.focusguard.guard.TimeLimitGate
+import dev.pedro.divida.focusguard.guard.TimeLimitPolicy
 import dev.pedro.divida.focusguard.timeline.TimelineEntry
 import dev.pedro.divida.focusguard.timeline.TimelineStore
 import org.json.JSONArray
@@ -133,7 +135,10 @@ class ShortVideoAccessibilityService : AccessibilityService() {
 
     // Entrada atual da timeline (null = nada bloqueado). Se der erro, não bloqueia.
     val entry: TimelineEntry? = try {
-      TimelineStore.currentEntry(this)
+      // Limite de tempo por dia (ADR 0017): soma os limites estourados do app da frente.
+      TimelineStore.currentEntry(this)?.let {
+        TimeLimitGate.effective(this, it, System.currentTimeMillis(), onlyPackage = detector.packageName)
+      }
     } catch (t: Throwable) {
       null
     }
@@ -176,13 +181,15 @@ class ShortVideoAccessibilityService : AccessibilityService() {
       "back"
     }
     // ...e mostra a tela de bloqueio com as tarefas atrasadas.
-    BlockScreen.show(this, detector.target, entry.overdue)
+    val hit = if (entry.overdue.isEmpty()) TimeLimitPolicy.hitFor(entry, detector.packageName, detector.target) else null
+    BlockScreen.show(this, detector.target, entry.overdue, detector.packageName, hit)
 
     val meta = JSONObject()
       .put("target", detector.target)
       .put("package", detector.packageName)
       .put("signals", JSONArray(detection.signals))
       .put("exit", exit)
+    if (hit != null) meta.put("limit", hit.id)
     GuardEventLog.record(this, "blocked_content", meta.toString())
     recordStats(stats.recordBlock(System.currentTimeMillis(), detector.target))
   }

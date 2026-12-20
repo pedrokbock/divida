@@ -3,9 +3,11 @@
 // aqui a mesma conferência se repete dentro da transação, pra não haver corrida.
 import { count } from 'drizzle-orm';
 
+import { isCategory } from '@/core/rules-engine';
 import { db } from '@/data/db';
 import {
   absenceDebts,
+  appCategories,
   contract,
   guardEvents,
   labels,
@@ -54,6 +56,7 @@ export async function readAllForBackup(): Promise<BackupData> {
     sectionRows,
     labelRows,
     taskLabelRows,
+    categoryRows,
   ] = await Promise.all([
     db.select().from(tasks).all(),
     db.select().from(taskEvents).all(),
@@ -66,6 +69,7 @@ export async function readAllForBackup(): Promise<BackupData> {
     db.select().from(sections).all(),
     db.select().from(labels).all(),
     db.select().from(taskLabels).all(),
+    db.select().from(appCategories).all(),
   ]);
   return {
     projects: projectRows.map(rowToProject),
@@ -86,6 +90,12 @@ export async function readAllForBackup(): Promise<BackupData> {
     guardEvents: guardRows.map((g) => ({ id: g.id, type: g.type, at: g.at, meta: g.meta ?? null })),
     usageDaily: usageRows,
     absenceDebts: absenceRows,
+    appCategories: categoryRows.map((c) => ({
+      package: c.package,
+      androidCategory: c.androidCategory ?? null,
+      // Valor fora das categorias conhecidas sai como null (vale a do Android).
+      manualCategory: isCategory(c.manualCategory) ? c.manualCategory : null,
+    })),
     settings: Object.fromEntries(settingRows.map((s) => [s.key, s.value])),
   };
 }
@@ -137,6 +147,9 @@ export async function writeBackup(
     }
     // usage_daily não tem chave; num aparelho recém-instalado ela está vazia.
     for (const rows of chunks(backup.usageDaily)) tx.insert(usageDaily).values(rows).run();
+    for (const rows of chunks(backup.appCategories)) {
+      tx.insert(appCategories).values(rows).onConflictDoNothing().run();
+    }
     // Depois das tarefas (chave estrangeira task_id).
     for (const rows of chunks(backup.absenceDebts)) tx.insert(absenceDebts).values(rows).run();
     for (const [key, value] of Object.entries(backup.settings)) {

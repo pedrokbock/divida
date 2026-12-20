@@ -32,6 +32,8 @@ import dev.pedro.divida.focusguard.health.GuardHealth
 import dev.pedro.divida.focusguard.health.HeartbeatStore
 import dev.pedro.divida.focusguard.health.OffCause
 import dev.pedro.divida.focusguard.guard.Permissions
+import dev.pedro.divida.focusguard.guard.TimeLimitGate
+import dev.pedro.divida.focusguard.guard.TimeLimitPolicy
 import dev.pedro.divida.focusguard.timeline.TimelineParser
 import dev.pedro.divida.focusguard.timeline.TimelineStore
 import org.json.JSONObject
@@ -183,9 +185,12 @@ class FocusGuardService : Service() {
 
     // Falha aberta: sem snapshot válido não há bloqueio nem atrito.
     val timeline = TimelineStore.current(this) ?: return
-    val entry = TimelineParser.pickEntry(timeline.entries, now) ?: return
-    if (entry.blockedPackages.isEmpty() && entry.watchedPackages.isEmpty()) return
+    val picked = TimelineParser.pickEntry(timeline.entries, now) ?: return
+    if (picked.blockedPackages.isEmpty() && picked.watchedPackages.isEmpty() && picked.timeLimits.isEmpty()) return
     val foreground = detector.current(now) ?: return
+    // Limite de tempo por dia (ADR 0017): só mede o uso se o app da frente entra em algum limite.
+    val entry = TimeLimitGate.effective(this, picked, now, onlyPackage = foreground)
+    if (entry.blockedPackages.isEmpty() && entry.watchedPackages.isEmpty()) return
 
     val decision = FrictionPolicy.decide(
       entry = entry,
@@ -203,9 +208,11 @@ class FocusGuardService : Service() {
     lastShownAt = elapsed
 
     if (decision == FrictionPolicy.Decision.BLOCK) {
-      BlockScreen.show(this, "app", entry.overdue, foreground)
-      GuardEventLog.record(this, "blocked_app", JSONObject()
-        .put("package", foreground).put("overdue", entry.overdue.size).toString())
+      val hit = if (entry.overdue.isEmpty()) TimeLimitPolicy.hitFor(entry, foreground) else null
+      BlockScreen.show(this, "app", entry.overdue, foreground, hit)
+      val meta = JSONObject().put("package", foreground).put("overdue", entry.overdue.size)
+      if (hit != null) meta.put("limit", hit.id)
+      GuardEventLog.record(this, "blocked_app", meta.toString())
     } else {
       // friction_shown é registrado pela própria tela, quando ela abre de fato.
       FrictionScreen.show(this, foreground, timeline.friction.delayMs)

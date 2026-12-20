@@ -29,6 +29,8 @@ export const PERMISSION_KEYS = ALL_PERMISSION_KEYS.filter(
   (p) => p.kind !== 'accessibility' || variantFeatures.accessibility,
 );
 
+const REREAD_DELAYS_MS = [700, 2000];
+
 function read(): GuardStatus {
   const permissions = guardNative.getPermissionStatus();
   return {
@@ -50,11 +52,20 @@ export function useGuardStatus(): GuardStatus & { refresh: () => void } {
 
   useFocusEffect(refresh);
 
+  // Ao voltar dos ajustes do Android, o sistema às vezes demora a refletir a
+  // permissão (Accessibility principalmente): relê já e mais duas vezes.
   useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = [];
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
+      if (state !== 'active') return;
+      refresh();
+      timers.forEach(clearTimeout);
+      timers = REREAD_DELAYS_MS.map((ms) => setTimeout(refresh, ms));
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      timers.forEach(clearTimeout);
+    };
   }, [refresh]);
 
   return { ...status, refresh };

@@ -4,11 +4,17 @@ import { z } from 'zod';
 
 import {
   legacyRules,
+  normalizeCategoryRules,
   normalizeRules,
+  normalizeTimeLimits,
+  sameCategoryRules,
   sameRules,
+  sameTimeLimits,
   type AppRule,
+  type CategoryRule,
   type Contract,
   type ContractChange,
+  type TimeLimitRule,
 } from '@/core/rules-engine';
 import type { contract } from '@/data/schema';
 
@@ -25,6 +31,25 @@ const ruleSchema = z.object({
   when: z.enum(['always', 'debt']),
 });
 export const rulesSchema = z.array(ruleSchema);
+
+const categoryRuleSchema = z.object({
+  category: z.enum(['game', 'social', 'video', 'productivity', 'other']),
+  when: z.enum(['always', 'debt']),
+});
+export const categoryRulesSchema = z.array(categoryRuleSchema);
+
+const timeLimitSchema = z.object({
+  target: z.union([
+    z.object({
+      packageName: z.string().min(1),
+      label: z.string(),
+      scope: z.enum(['app', 'short_video']),
+    }),
+    z.object({ category: z.enum(['game', 'social', 'video', 'productivity', 'other']) }),
+  ]),
+  dailyMs: z.number(),
+});
+export const timeLimitsSchema = z.array(timeLimitSchema);
 
 function parseJson(text: string): unknown {
   try {
@@ -43,6 +68,32 @@ export function parseRules(value: unknown): AppRule[] | null {
 }
 
 /**
+ * Regras por categoria gravadas. Ausente, corrompido ou inválido vira lista vazia
+ * (falha aberta: sem regra por categoria, nada a mais bloqueia) e registra.
+ */
+export function parseCategoryRules(text: string | null): CategoryRule[] {
+  if (text === null) return [];
+  const parsed = categoryRulesSchema.safeParse(parseJson(text));
+  const normalized = parsed.success ? normalizeCategoryRules(parsed.data) : null;
+  if (normalized?.ok) return normalized.value;
+  console.warn('[contrato] regras por categoria inválidas foram ignoradas');
+  return [];
+}
+
+/**
+ * Limites de tempo gravados. Ausente, corrompido ou inválido vira lista vazia (falha
+ * aberta: sem limite, nada a mais bloqueia) e registra.
+ */
+export function parseTimeLimits(text: string | null): TimeLimitRule[] {
+  if (text === null) return [];
+  const parsed = timeLimitsSchema.safeParse(parseJson(text));
+  const normalized = parsed.success ? normalizeTimeLimits(parsed.data) : null;
+  if (normalized?.ok) return normalized.value;
+  console.warn('[contrato] limites de tempo inválidos foram ignorados');
+  return [];
+}
+
+/**
  * Linha do banco para `Contract`. Linha do formato antigo vira regras "com dívida"
  * (legacyRules). Devolve null se o JSON estiver corrompido ou inválido: quem chama
  * ignora a linha e registra (falha aberta, nada trava).
@@ -57,9 +108,13 @@ export function rowToContract(row: ContractRow): Contract | null {
     rules = apps.success && content.success ? legacyRules(apps.data, content.data) : null;
   }
   if (rules === null) return null;
+  const categoryRules = parseCategoryRules(row.categoryRulesJson ?? null);
+  const timeLimits = parseTimeLimits(row.timeLimitsJson ?? null);
   return {
     id: row.id,
     rules,
+    ...(categoryRules.length > 0 ? { categoryRules } : {}),
+    ...(timeLimits.length > 0 ? { timeLimits } : {}),
     effectiveAt: row.effectiveAt,
     lockedUntil: row.lockedUntil,
     createdAt: row.createdAt,
@@ -73,6 +128,12 @@ export function contractToRow(c: Contract): ContractRow {
     appsJson: '[]',
     contentJson: '[]',
     rulesJson: JSON.stringify(normalized.ok ? normalized.value : c.rules),
+    categoryRulesJson:
+      c.categoryRules !== undefined && c.categoryRules.length > 0
+        ? JSON.stringify(c.categoryRules)
+        : null,
+    timeLimitsJson:
+      c.timeLimits !== undefined && c.timeLimits.length > 0 ? JSON.stringify(c.timeLimits) : null,
     effectiveAt: c.effectiveAt,
     lockedUntil: c.lockedUntil,
     createdAt: c.createdAt,
@@ -95,10 +156,16 @@ export function rowsToContracts(rows: readonly ContractRow[]): Contract[] {
 
 /** As duas listas têm as mesmas regras (o nome do app não conta)? */
 export function sameChange(a: ContractChange, b: ContractChange): boolean {
-  return sameRules(a.rules, b.rules);
+  return (
+    sameRules(a.rules, b.rules) &&
+    sameCategoryRules(a.categoryRules ?? [], b.categoryRules ?? []) &&
+    sameTimeLimits(a.timeLimits ?? [], b.timeLimits ?? [])
+  );
 }
 
 /** Contrato com alguma regra? */
 export function hasAnyRule(c: ContractChange): boolean {
-  return c.rules.length > 0;
+  return (
+    c.rules.length > 0 || (c.categoryRules?.length ?? 0) > 0 || (c.timeLimits?.length ?? 0) > 0
+  );
 }

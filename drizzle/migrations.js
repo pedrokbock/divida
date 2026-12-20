@@ -6,6 +6,8 @@ import m0001 from './0001_contrato_alvos.sql';
 import m0002 from './0002_ausencia.sql';
 import m0003 from './0003_regras_por_app.sql';
 import m0004 from './0004_modelo_todoist.sql';
+import m0005 from './0005_categorias_de_apps.sql';
+import m0006 from './0006_limite_de_tempo.sql';
 
   export default {
     journal,
@@ -14,7 +16,9 @@ import m0004 from './0004_modelo_todoist.sql';
 m0001,
 m0002,
 m0003,
-m0004
+m0004,
+m0005,
+m0006
     }
   }
   

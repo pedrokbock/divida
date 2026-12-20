@@ -1,7 +1,7 @@
 // API pública do rules-engine. Quem está fora da pasta importa só daqui.
 // Assinaturas fixadas no início da fase 2. Implementações por assunto:
 // task.ts (tarefas), subtasks.ts (passos), undo.ts (desfazer conclusão), organize.ts (projetos, prioridade, datas), recurrence.ts (ocorrências), contract.ts (contrato de rigidez), timeline.ts (snapshot
-// lido pelo Kotlin), rules.ts (regras por app do contrato), focus.ts (eventos "[foco]" da agenda), routine.ts (rotinas), time.ts (horário local com fuso explícito).
+// lido pelo Kotlin), layers.ts (duas camadas: controle e dívida), categories.ts (bloqueio por categoria), rules.ts (regras por app do contrato), focus.ts (eventos "[foco]" da agenda), routine.ts (rotinas), time.ts (horário local com fuso explícito).
 export * from './types';
 export { isOverdue } from './overdue';
 export {
@@ -49,6 +49,33 @@ export {
 export { activeContract, pendingContract, planContractChange } from './contract';
 export type { ContractChange } from './contract';
 export { compileTimeline } from './timeline';
+export {
+  compileTimeLimits,
+  formatLimit,
+  limitedCategories,
+  loosensTimeLimits,
+  normalizeTimeLimits,
+  sameTimeLimits,
+  timeLimitKey,
+  timeLimitLabel,
+  withTimeLimit,
+} from './time-limits';
+export { allRules, controlRules, debtRules, layerTargets } from './layers';
+export type { ControlLayer, LayerInput } from './layers';
+export {
+  ANDROID_CATEGORY,
+  CATEGORY_LABELS,
+  EXEMPT_PACKAGES,
+  KNOWN_PACKAGE_CATEGORIES,
+  categoryFromAndroid,
+  effectiveCategory,
+  expandCategoryRules,
+  isCategory,
+  isCategoryExempt,
+  loosensCategoryRules,
+  normalizeCategoryRules,
+  sameCategoryRules,
+} from './categories';
 export {
   KNOWN_APP_LABELS,
   PROTECTED_PACKAGES,

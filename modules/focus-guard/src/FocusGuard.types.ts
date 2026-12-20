@@ -30,6 +30,17 @@ export type InstalledApp = {
   label: string;
   /** PNG 96x96 em base64, ou null se o ícone não carregou. */
   icon: string | null;
+  /**
+   * ApplicationInfo.category do Android (0 jogo, 2 vídeo, 4 social, 6 mapas, 7 produtividade...).
+   * -1 ou ausente (módulo antigo): o app não declarou.
+   */
+  category?: number;
+};
+
+/** Pacote e categoria do Android, sem ícone (bloqueio por categoria). */
+export type InstalledAppCategory = {
+  package: string;
+  category: number;
 };
 
 export type PackageUsage = {
@@ -38,6 +49,26 @@ export type PackageUsage = {
   foregroundMs: number;
   /** Quantas vezes o app veio pra frente vindo de outro app. */
   opens: number;
+};
+
+/** Uso de um app no dia (getDailyUsage). */
+export type DailyAppUsage = {
+  package: string;
+  /** Nome na gaveta do celular. */
+  label: string;
+  foregroundMs: number;
+  opens: number;
+};
+
+/**
+ * Uso do dia de todos os apps com ícone na gaveta (sem o Dívida e sem a tela
+ * inicial), numa consulta só. Só apps com tempo maior que zero, do maior pro menor.
+ */
+export type DailyUsage = {
+  totalMs: number;
+  apps: DailyAppUsage[];
+  /** Tempo somado de todos os apps em 24 fatias iguais do intervalo; null se não foi pedido. */
+  msByHour: number[] | null;
 };
 
 /** Evento registrado pelo lado nativo (serviço iniciado, morto, permissão perdida, bloqueio...). */

@@ -95,6 +95,7 @@ const data: BackupData = {
   ],
   taskEvents: [{ id: 'e1', taskId: 't1', type: 'created', at: NOW - 1000, meta: null }],
   absenceDebts: [],
+  appCategories: [],
   contracts: [
     {
       id: 'c1',

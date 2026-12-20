@@ -1,4 +1,4 @@
-import { guardBanner, nextMissing, shouldPromptOnLaunch } from './permission-prompt';
+import { guardBanner, launchPromptKinds, nextMissing } from './permission-prompt';
 
 const READY = { available: true, serviceRunning: true, missing: [] };
 
@@ -34,21 +34,38 @@ describe('guardBanner', () => {
   });
 });
 
-describe('shouldPromptOnLaunch', () => {
-  it('abre uma vez só, e só se faltar permissão', () => {
-    const missing = { ...READY, missing: ['overlay' as const] };
-    expect(shouldPromptOnLaunch(missing, false)).toBe(true);
-    expect(shouldPromptOnLaunch(missing, true)).toBe(false);
-    expect(shouldPromptOnLaunch(READY, false)).toBe(false);
+describe('launchPromptKinds', () => {
+  const missing = {
+    ...READY,
+    missing: ['usageAccess' as const, 'overlay' as const, 'accessibility' as const],
+  };
+
+  it('pede só o essencial dos recursos ligados, uma vez por abertura', () => {
+    expect(launchPromptKinds(missing, ['blockApps'], false)).toEqual(['usageAccess', 'overlay']);
+    expect(launchPromptKinds(missing, ['blockApps', 'blockShortVideo'], false)).toEqual([
+      'usageAccess',
+      'overlay',
+      'accessibility',
+    ]);
+    expect(launchPromptKinds(missing, ['blockApps'], true)).toEqual([]);
   });
 
-  it('não abre sem o módulo nativo (web, testes, build antigo)', () => {
+  it('não pede nada se nenhum recurso está ligado', () => {
+    expect(launchPromptKinds(missing, [], false)).toEqual([]);
+  });
+
+  it('não pede o que já foi concedido', () => {
+    expect(launchPromptKinds(READY, ['blockApps'], false)).toEqual([]);
+  });
+
+  it('não pede sem o módulo nativo (web, testes, build antigo)', () => {
     expect(
-      shouldPromptOnLaunch(
+      launchPromptKinds(
         { available: false, serviceRunning: false, missing: ['overlay'] },
+        ['blockApps'],
         false,
       ),
-    ).toBe(false);
+    ).toEqual([]);
   });
 });
 

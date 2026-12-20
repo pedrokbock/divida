@@ -2,6 +2,8 @@
 // que abre sozinho ao iniciar o app. Funções puras sobre o estado do bloqueio.
 import type { PermissionKind } from 'focus-guard';
 
+import { missingFor, type Feature } from '@/features/permissions/requirements';
+
 import { getDeviceInfoSafe } from './device-info';
 import { UNKNOWN_DEVICE, type DeviceRef } from './permission-guide';
 
@@ -46,11 +48,18 @@ export function guardBanner(state: GuardState): GuardBanner | null {
 }
 
 /**
- * Abre o assistente ao iniciar o app? Só uma vez por abertura, só com o módulo
- * nativo presente e só se faltar alguma permissão.
+ * Quais permissões o app pede sozinho ao iniciar. Só as essenciais dos recursos
+ * que já estão ligados (regras de bloqueio existentes): quem não ligou nada não
+ * é incomodado. Uma vez por abertura e só com o módulo nativo presente. O resto
+ * é pedido na hora, por requirePermission (src/features/permissions).
  */
-export function shouldPromptOnLaunch(state: GuardState, alreadyPrompted: boolean): boolean {
-  return !alreadyPrompted && state.available && state.missing.length > 0;
+export function launchPromptKinds(
+  state: GuardState,
+  features: readonly Feature[],
+  alreadyPrompted: boolean,
+): PermissionKind[] {
+  if (alreadyPrompted || !state.available) return [];
+  return missingFor(features, state.missing);
 }
 
 /** Próxima permissão do assistente: a primeira que falta e não foi deixada pra depois. */

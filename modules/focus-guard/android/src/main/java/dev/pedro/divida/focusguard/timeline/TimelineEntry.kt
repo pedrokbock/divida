@@ -15,11 +15,43 @@ data class TimelineEntry(
    * tela de atrito. Snapshot antigo sem o campo vira lista vazia (sem atrito).
    */
   val watchedPackages: List<String> = emptyList(),
+  /**
+   * Limites de tempo por dia do contrato que vale (ADR 0017). Snapshot antigo sem o
+   * campo vira lista vazia (sem limite).
+   */
+  val timeLimits: List<TimeLimit> = emptyList(),
+  /**
+   * Só em memória (nunca vem do arquivo): limites já estourados hoje, calculados por
+   * [dev.pedro.divida.focusguard.guard.TimeLimitPolicy]. Os pacotes e conteúdos deles já
+   * estão somados em [blockedPackages] e [blockedContent].
+   */
+  val limitHits: List<LimitHit> = emptyList(),
 ) {
   /** true se a entrada bloqueia alguma coisa. */
   val blocksSomething: Boolean
     get() = blockedPackages.isNotEmpty() || blockedContent.isNotEmpty()
 }
+
+/** Limite de tempo por dia: o tempo soma o uso dos [apps] e, ao estourar, cada um é barrado. */
+data class TimeLimit(
+  val id: String,
+  /** Nome pra tela de bloqueio ("Instagram", "Jogos"). */
+  val label: String,
+  val dailyMs: Long,
+  val apps: List<LimitApp>,
+)
+
+/** [content] nulo = barra o app inteiro; senão só esse conteúdo ("instagram_reels", "youtube_shorts"). */
+data class LimitApp(val packageName: String, val content: String? = null)
+
+/** Limite que já estourou hoje, com o tempo usado até agora. */
+data class LimitHit(
+  val id: String,
+  val label: String,
+  val dailyMs: Long,
+  val usedMs: Long,
+  val apps: List<LimitApp>,
+)
 
 data class OverdueTask(
   val id: String,

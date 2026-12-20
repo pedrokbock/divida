@@ -28,6 +28,8 @@ const legacy: ContractRow = {
   appsJson: '["kwai","tiktok"]',
   contentJson: '["youtube_shorts"]',
   rulesJson: null,
+  categoryRulesJson: null,
+  timeLimitsJson: null,
   effectiveAt: 1000,
   lockedUntil: 2000,
   createdAt: 900,
@@ -80,6 +82,29 @@ describe('rowToContract', () => {
   });
 });
 
+describe('regras por categoria', () => {
+  const withCategories = { ...modern, categoryRulesJson: '[{"category":"game","when":"always"}]' };
+
+  it('lê e grava de volta', () => {
+    const c = rowToContract(withCategories)!;
+    expect(c.categoryRules).toEqual([{ category: 'game', when: 'always' }]);
+    expect(contractToRow(c).categoryRulesJson).toBe(withCategories.categoryRulesJson);
+  });
+
+  it('linha sem a coluna vale como sem regra por categoria', () => {
+    expect(rowToContract(modern)!.categoryRules).toBeUndefined();
+    expect(contractToRow(rowToContract(modern)!).categoryRulesJson).toBeNull();
+  });
+
+  it('JSON inválido é ignorado (falha aberta) sem derrubar o contrato', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const c = rowToContract({ ...modern, categoryRulesJson: '{quebrado' })!;
+    expect(c.rules.length).toBe(2);
+    expect(c.categoryRules).toBeUndefined();
+    warn.mockRestore();
+  });
+});
+
 describe('contractToRow', () => {
   it('ida e volta preserva o contrato', () => {
     const c = rowToContract(modern)!;
@@ -127,5 +152,35 @@ describe('sameChange e hasAnyRule', () => {
   it('contrato vazio não tem regra', () => {
     expect(hasAnyRule({ rules: [] })).toBe(false);
     expect(hasAnyRule({ rules: [whats] })).toBe(true);
+  });
+});
+
+describe('limites de tempo (ADR 0017)', () => {
+  const limit = { target: { category: 'game' as const }, dailyMs: 3_600_000 };
+
+  it('ida e volta pela linha do banco', () => {
+    const c: Contract = {
+      id: 'c9',
+      rules: [insta],
+      timeLimits: [limit],
+      effectiveAt: 1,
+      lockedUntil: 2,
+      createdAt: 1,
+    };
+    const row = contractToRow(c);
+    expect(row.timeLimitsJson).toBe(JSON.stringify([limit]));
+    expect(rowToContract(row)).toEqual(c);
+  });
+
+  it('linha sem limites (ou com JSON ruim) vira contrato sem o campo', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(rowToContract(modern)?.timeLimits).toBeUndefined();
+    expect(rowToContract({ ...modern, timeLimitsJson: '{ruim' })?.timeLimits).toBeUndefined();
+    warn.mockRestore();
+  });
+
+  it('sameChange compara limites e hasAnyRule conta limite como regra', () => {
+    expect(sameChange({ rules: [] }, { rules: [], timeLimits: [limit] })).toBe(false);
+    expect(hasAnyRule({ rules: [], timeLimits: [limit] })).toBe(true);
   });
 });

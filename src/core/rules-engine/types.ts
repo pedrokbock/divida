@@ -241,6 +241,61 @@ export interface UsageRule {
   scope: BlockScope;
 }
 
+// ---------- Categorias (ADR 0015) ----------
+
+/** Categorias do produto. O Android tem mais; `categoryFromAndroid` (categories.ts) reduz a estas. */
+export type AppCategory = 'game' | 'social' | 'video' | 'productivity' | 'other';
+export const ALL_APP_CATEGORIES: readonly AppCategory[] = [
+  'game',
+  'social',
+  'video',
+  'productivity',
+  'other',
+];
+
+/**
+ * Regra por categoria: "categoria X sempre bloqueada" (`always`) ou "categoria X
+ * com dívida" (`debt`). Vale pros apps instalados da categoria, menos os isentos.
+ */
+export interface CategoryRule {
+  category: AppCategory;
+  when: BlockWhen;
+}
+
+/** App instalado com a categoria efetiva (correção manual, senão a do Android). */
+export interface CategoryApp {
+  packageName: string;
+  /** Nome pra mostrar; se faltar, vale o pacote. */
+  label?: string;
+  category: AppCategory;
+  /** Categoria do Android era MAPS: isento (categories.ts). */
+  exempt?: boolean;
+}
+
+// ---------- Limite de tempo por dia (ADR 0017) ----------
+
+/**
+ * Alvo de um limite: um app (com o efeito ao estourar) ou uma categoria. O tempo
+ * é sempre o do app inteiro no UsageStats; o escopo só diz o que barra depois:
+ * o app inteiro ou, no Instagram e no YouTube, só Reels e Shorts.
+ */
+export type TimeLimitTarget =
+  { packageName: string; label: string; scope: BlockScope } | { category: AppCategory };
+
+/**
+ * Limite de tempo por dia, dentro do contrato (ADR 0017). Num limite de categoria,
+ * o tempo é a soma dos apps da categoria (menos os isentos).
+ */
+export interface TimeLimitRule {
+  target: TimeLimitTarget;
+  /** Tempo máximo por dia, em ms. */
+  dailyMs: number;
+}
+
+/** Limites aceitos: de 1 minuto a 23h59 por dia. */
+export const MIN_TIME_LIMIT_MS = 60 * 1000;
+export const MAX_TIME_LIMIT_MS = 24 * 60 * 60 * 1000 - 60 * 1000;
+
 /** Espera antes de tirar ou afrouxar uma regra do Controle de uso (ADR 0011). */
 export const USAGE_LOOSEN_DELAY_MS = 10 * 1000;
 
@@ -253,6 +308,16 @@ export interface Contract {
   id: string;
   /** Uma regra por app, na ordem canônica (ver normalizeRules). */
   rules: AppRule[];
+  /**
+   * Regras por categoria (ADR 0015). Opcional: contrato antigo não tem e vale
+   * como lista vazia. Seguem a mesma trava de 21 dias e a espera de 24h.
+   */
+  categoryRules?: CategoryRule[];
+  /**
+   * Limites de tempo por dia (ADR 0017). Opcional: contrato antigo não tem e vale
+   * como lista vazia. Seguem a mesma trava de 21 dias e a espera de 24h.
+   */
+  timeLimits?: TimeLimitRule[];
   /** A partir de quando este contrato vale. */
   effectiveAt: number;
   /** Até quando não pode ser afrouxado. */
@@ -296,6 +361,28 @@ export interface TimelineEntry {
    * só aparece quando há algum, então snapshots sem agenda não mudam.
    */
   focus?: TimelineFocusEvent[];
+  /**
+   * Limites de tempo por dia do contrato que vale (ADR 0017). Opcional: só aparece
+   * quando há algum. O Kotlin soma o uso do dia e bloqueia quem estourou.
+   */
+  timeLimits?: TimelineTimeLimit[];
+}
+
+/** Limite de tempo por dia já com a categoria expandida em apps (ADR 0017). */
+export interface TimelineTimeLimit {
+  /** Chave estável: "app:<pacote>" ou "cat:<categoria>". */
+  id: string;
+  /** Nome pra tela de bloqueio ("Instagram", "Jogos"). */
+  label: string;
+  dailyMs: number;
+  /** Apps que somam o tempo e o que barrar em cada um ao estourar. */
+  apps: TimelineLimitApp[];
+}
+
+export interface TimelineLimitApp {
+  packageName: string;
+  /** Ausente = barra o app inteiro; presente = só esse conteúdo (Reels, Shorts). */
+  content?: ContentTarget;
 }
 
 /** Evento de foco valendo num intervalo da timeline. */

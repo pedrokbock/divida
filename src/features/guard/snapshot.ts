@@ -1,6 +1,6 @@
 // Ponte do bloqueio: compila a timeline (rules-engine) com as tarefas abertas e
 // o histórico de contratos (mais os eventos de foco do cache da agenda e as
-// regras do Controle de uso) e grava
+// regras do Controle de uso e as categorias dos apps) e grava
 // o snapshot que o serviço Kotlin lê.
 // Contrato do arquivo: docs/timeline-snapshot.md.
 //
@@ -16,7 +16,7 @@ import { findOpenTasks } from '@/data/tasks-repo';
 import { loadFocusEvents } from '@/features/calendar/cache';
 import { loadContracts } from '@/features/contract';
 import { subscribeTasksChanged } from '@/features/tasks/events';
-import { loadUsageRules } from '@/features/usage-control';
+import { loadCategoryApps, loadUsageRules, syncAppCategories } from '@/features/usage-control';
 import { now } from '@/lib/clock';
 
 import { guardNative } from './native';
@@ -69,11 +69,14 @@ async function writeSnapshotOnce(): Promise<void> {
     if (!path) return; // sem módulo nativo (web, testes, Expo Go): nada a gravar
     const target = new File(toFileUri(path));
 
-    const [tasks, contracts, focusEvents, usageRules] = await Promise.all([
+    // Apps novos entram nas categorias antes de compilar (a sincronização nunca rejeita).
+    await syncAppCategories();
+    const [tasks, contracts, focusEvents, usageRules, categoryApps] = await Promise.all([
       findOpenTasks(),
       loadContracts(),
       loadFocusEvents(),
       loadUsageRules(),
+      loadCategoryApps(),
     ]);
     const version = await nextVersion(target);
     const timeline: Timeline = compileTimeline(
@@ -83,6 +86,7 @@ async function writeSnapshotOnce(): Promise<void> {
       version,
       focusEvents,
       usageRules,
+      categoryApps,
     );
 
     await writeFileAtomic(target, JSON.stringify(timeline));

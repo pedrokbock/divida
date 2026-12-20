@@ -22,10 +22,74 @@ data class BlockCopy(
   val secondaryLeavesApp: Boolean,
   val footer: String,
 ) {
-  data class TaskLine(val title: String, val late: String)
+  /** Tarefa atrasada do snapshot (id, título, prazo em epoch ms). */
+  data class BlockTask(val id: String, val title: String, val dueAt: Long)
+
+  /** [concludeLink] e [archiveLink] são os deep links de resolução; null sem id. */
+  data class TaskLine(
+    val id: String,
+    val title: String,
+    val late: String,
+    val concludeLink: String? = resolveLink(id, RESOLVE_CONCLUDE),
+    val archiveLink: String? = resolveLink(id, RESOLVE_ARCHIVE),
+  )
+
+  /** Limite de tempo por dia estourado (ADR 0017): nome, limite e uso do dia, em ms. */
+  data class LimitInfo(val label: String, val limitMs: Long, val usedMs: Long)
 
   companion object {
-    fun build(reason: String, tasks: List<Pair<String, Long>>, now: Long, appLabel: String?): BlockCopy {
+    const val RESOLVE_CONCLUDE = "concluir"
+    const val RESOLVE_ARCHIVE = "arquivar"
+
+    /**
+     * Deep link que abre o Dívida direto na rota de resolução da tarefa:
+     * `divida://resolver/<taskId>?acao=concluir|arquivar` (docs/tela-de-bloqueio.md).
+     * O Kotlin não abre o banco: só emite o link com o id que veio no snapshot.
+     * Id vazio = sem link (a tela não mostra os botões).
+     */
+    fun resolveLink(taskId: String, action: String): String? {
+      if (taskId.isBlank()) return null
+      val encoded = java.net.URLEncoder.encode(taskId, "UTF-8").replace("+", "%20")
+      return "divida://resolver/$encoded?acao=$action"
+    }
+
+    /** "1h20", "45 min", "menos de 1 min". */
+    fun durationText(ms: Long): String {
+      val minutes = ms.coerceAtLeast(0L) / 60_000L
+      return when {
+        minutes < 1 -> "menos de 1 min"
+        minutes < 60 -> "$minutes min"
+        else -> {
+          val m = minutes % 60
+          if (m == 0L) "${minutes / 60}h" else "${minutes / 60}h${m.toString().padStart(2, '0')}"
+        }
+      }
+    }
+
+    /**
+     * Linha "quanto você já usou hoje" (sem dívida). [foregroundMs] null = não deu
+     * pra medir (sem "Acesso ao uso"): não inventa número, devolve null e a tela
+     * não mostra a linha. [wholeApp] false quando o bloqueio é só de Reels/Shorts:
+     * o Android não separa esse tempo do resto do app, e o texto diz isso.
+     */
+    fun usageLine(appLabel: String?, foregroundMs: Long?, opens: Int, wholeApp: Boolean): String? {
+      if (foregroundMs == null) return null
+      val name = appLabel?.takeIf { it.isNotBlank() } ?: "este app"
+      if (foregroundMs < 60_000L) {
+        return "Hoje você usou $name por menos de 1 min."
+      }
+      val times = if (opens <= 0) "" else if (opens == 1) ", com 1 abertura" else ", com $opens aberturas"
+      val head = "Hoje você já usou $name por ${durationText(foregroundMs)}$times."
+      return if (wholeApp) head else "$head O Android mede o app inteiro, não só os vídeos curtos."
+    }
+
+    fun build(
+      reason: String,
+      tasks: List<BlockTask>,
+      now: Long,
+      appLabel: String?,
+      limit: LimitInfo? = null,
+    ): BlockCopy {
       val content = reason == "instagram_reels" || reason == "youtube_shorts"
       val kicker = when (reason) {
         "instagram_reels" -> "Reels do Instagram"
@@ -37,7 +101,24 @@ data class BlockCopy(
         "youtube_shorts" -> "Os vídeos normais e a busca continuam livres."
         else -> null
       }
-      val lines = tasks.map { (title, dueAt) -> TaskLine(title, lateText(dueAt, now)) }
+      val lines = tasks.map { TaskLine(it.id, it.title, lateText(it.dueAt, now)) }
+
+      if (lines.isEmpty() && limit != null) {
+        val name = limit.label.takeIf { it.isNotBlank() } ?: appLabel?.takeIf { it.isNotBlank() } ?: "este app"
+        return BlockCopy(
+          kicker = kicker,
+          title = "Limite de hoje atingido.",
+          body = listOfNotNull(
+            "Você usou $name por ${durationText(limit.usedMs)} hoje e o limite é ${durationText(limit.limitMs)}. Volta amanhã.",
+            free,
+          ).joinToString(" "),
+          tasks = emptyList(),
+          primaryLabel = "Abrir o Dívida",
+          secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
+          secondaryLeavesApp = !content,
+          footer = "O limite está no contrato: aumentar ou tirar espera a trava e 24h.",
+        )
+      }
 
       if (lines.isEmpty()) {
         return BlockCopy(
@@ -57,7 +138,7 @@ data class BlockCopy(
       return BlockCopy(
         kicker = kicker,
         title = "Primeiro, a promessa.",
-        body = listOfNotNull("Você tem $count.", free).joinToString(" "),
+        body = listOfNotNull("Você tem $count.", "Resolva e o app libera.", free).joinToString(" "),
         tasks = lines,
         primaryLabel = "Resolver no Dívida",
         secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",

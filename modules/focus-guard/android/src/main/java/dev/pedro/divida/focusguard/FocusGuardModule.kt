@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import dev.pedro.divida.focusguard.accessibility.A11yCaptureStore
 import dev.pedro.divida.focusguard.accessibility.AccessibilityPrefs
+import dev.pedro.divida.focusguard.guard.DailyUsage
 import dev.pedro.divida.focusguard.guard.ForegroundAppDetector
 import dev.pedro.divida.focusguard.guard.GuardEventLog
 import dev.pedro.divida.focusguard.guard.GuardFiles
@@ -74,7 +75,15 @@ class FocusGuardModule : Module() {
           "package" to app.packageName,
           "label" to app.label,
           "icon" to app.iconBase64,
+          "category" to app.category,
         )
+      }
+    }
+
+    // Pacote e categoria do Android de cada app da gaveta, sem ícones (bloqueio por categoria).
+    Function("listInstalledCategories") {
+      InstalledApps.listCategories(context).map { (pkg, category) ->
+        mapOf("package" to pkg, "category" to category)
       }
     }
 
@@ -85,6 +94,24 @@ class FocusGuardModule : Module() {
           "package" to usage.packageName,
           "foregroundMs" to usage.foregroundMs.toDouble(),
           "opens" to usage.opens,
+        )
+      }
+    }
+
+    // Uso do dia de todos os apps com ícone (aba Uso), numa consulta só. Sem permissão: null.
+    Function("getDailyUsage") { dayStart: Double, dayEnd: Double, withHours: Boolean ->
+      DailyUsage.query(context, dayStart.toLong(), dayEnd.toLong(), withHours)?.let { r ->
+        mapOf(
+          "totalMs" to r.totalMs.toDouble(),
+          "apps" to r.apps.map { a ->
+            mapOf(
+              "package" to a.packageName,
+              "label" to a.label,
+              "foregroundMs" to a.foregroundMs.toDouble(),
+              "opens" to a.opens,
+            )
+          },
+          "msByHour" to r.msByHour?.map { it.toDouble() },
         )
       }
     }

@@ -9,18 +9,60 @@
 // - repetir o contrato atual com um afrouxamento agendado só cancela o agendamento.
 // Por causa dessa regra, entre os contratos não cancelados o effectiveAt cresce
 // junto com o createdAt, e "o mais recente com effectiveAt <= agora" continua valendo.
+import { loosensCategoryRules, normalizeCategoryRules, sameCategoryRules } from './categories';
 import { loosensRules, normalizeRules, sameRules } from './rules';
+import { loosensTimeLimits, normalizeTimeLimits, sameTimeLimits } from './time-limits';
 import {
   CONTRACT_LOCK_MS,
   CONTRACT_LOOSEN_WAIT_MS,
   type AppRule,
+  type CategoryRule,
   type Contract,
   type Result,
+  type TimeLimitRule,
 } from './types';
 
 /** Pedido de mudança das regras por app. */
 export interface ContractChange {
   rules: AppRule[];
+  /**
+   * Regras por categoria (ADR 0015). Omitido: mantém as do contrato ativo. As duas
+   * camadas (apps e categorias) passam juntas pela mesma trava e pela mesma espera.
+   */
+  categoryRules?: CategoryRule[];
+  /** Limites de tempo por dia (ADR 0017). Omitido: mantém os do contrato ativo. */
+  timeLimits?: TimeLimitRule[];
+}
+
+/** Conteúdo comparável de um contrato: regras por app, por categoria e limites de tempo. */
+interface Content {
+  rules: readonly AppRule[];
+  categoryRules: readonly CategoryRule[];
+  timeLimits: readonly TimeLimitRule[];
+}
+
+function sameContent(a: Content, b: Content): boolean {
+  return (
+    sameRules(a.rules, b.rules) &&
+    sameCategoryRules(a.categoryRules, b.categoryRules) &&
+    sameTimeLimits(a.timeLimits, b.timeLimits)
+  );
+}
+
+function loosensContent(current: Content, next: Content): boolean {
+  return (
+    loosensRules(current.rules, next.rules) ||
+    loosensCategoryRules(current.categoryRules, next.categoryRules) ||
+    loosensTimeLimits(current.timeLimits, next.timeLimits)
+  );
+}
+
+function contentOf(contract: Contract): Content {
+  return {
+    rules: contract.rules,
+    categoryRules: contract.categoryRules ?? [],
+    timeLimits: contract.timeLimits ?? [],
+  };
 }
 
 /** Ordem de criação: createdAt e, no empate, a posição na lista. */
@@ -98,19 +140,38 @@ export function planContractChange(
   if (!normalized.ok) return normalized;
   const rules = normalized.value;
 
+  const active = activeContract(contracts, now);
+  const categoryChecked = normalizeCategoryRules(
+    change.categoryRules ?? active?.categoryRules ?? [],
+  );
+  if (!categoryChecked.ok) return categoryChecked;
+  const categoryRules = categoryChecked.value;
+  const limitsChecked = normalizeTimeLimits(change.timeLimits ?? active?.timeLimits ?? []);
+  if (!limitsChecked.ok) return limitsChecked;
+  const timeLimits = limitsChecked.value;
+  const next: Content = { rules, categoryRules, timeLimits };
+
   const make = (effectiveAt: number, lockedUntil: number): Result<Contract> => ({
     ok: true,
-    value: { id, rules, effectiveAt, lockedUntil, createdAt: now },
+    // Sem regra por categoria, o contrato fica como sempre foi (sem o campo).
+    value: {
+      id,
+      rules,
+      ...(categoryRules.length > 0 ? { categoryRules } : {}),
+      ...(timeLimits.length > 0 ? { timeLimits } : {}),
+      effectiveAt,
+      lockedUntil,
+      createdAt: now,
+    },
   });
 
-  const active = activeContract(contracts, now);
   if (active === null) {
     return make(now, now + CONTRACT_LOCK_MS);
   }
 
   const pending = pendingContract(contracts, now);
 
-  if (sameRules(active.rules, rules)) {
+  if (sameContent(contentOf(active), next)) {
     if (pending === null) {
       return { ok: false, error: 'O contrato já está assim. Nada mudou.' };
     }
@@ -118,12 +179,12 @@ export function planContractChange(
     return make(now, active.lockedUntil);
   }
 
-  if (!loosensRules(active.rules, rules)) {
+  if (!loosensContent(contentOf(active), next)) {
     // Endurecer vale na hora e renova a trava de 21 dias.
     return make(now, Math.max(active.lockedUntil, now + CONTRACT_LOCK_MS));
   }
 
-  if (pending !== null && sameRules(pending.rules, rules)) {
+  if (pending !== null && sameContent(contentOf(pending), next)) {
     return { ok: false, error: 'Esse afrouxamento já está agendado.' };
   }
   // Afrouxar: só depois da trava e com espera de 24h a partir do pedido.

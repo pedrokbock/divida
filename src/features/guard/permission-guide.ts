@@ -16,8 +16,12 @@ export interface PermissionGuide {
   title: string;
   /** Uma frase: por que o Dívida precisa disto. */
   why: string;
-  /** O que fazer na tela que o botão abre, em ordem. */
+  /** O que fazer na tela que o botão abre, em ordem (sempre 3). */
   steps: string[];
+  /** Caminho dos menus até o item do Dívida (vira a ilustração do guia). */
+  trail: string[];
+  /** O botão "abrir" cai direto na tela do Dívida? Falso: cai numa lista geral. */
+  opensExact: boolean;
   /** Aviso extra deste aparelho (ex.: configuração restrita, bateria da Samsung). */
   tip?: string;
 }
@@ -78,71 +82,126 @@ const TITLE: Record<PermissionKind, string> = {
   accessibility: 'Acessibilidade',
 };
 
-function usageAccessSteps(family: DeviceFamily): string[] {
+/** Passos (sempre 3) e o caminho dos menus, que vira a ilustração. */
+interface Route {
+  steps: string[];
+  /** Menus em ordem, do primeiro toque até o item do Dívida. */
+  trail: string[];
+}
+
+const APP = 'Dívida';
+
+function usageAccessRoute(family: DeviceFamily): Route {
   switch (family) {
     case 'samsung':
-      return [
-        'Na lista "Acesso aos dados de uso", toque em Dívida.',
-        'Ligue "Permitir acesso aos dados de uso".',
-        'Volte pro Dívida com o botão voltar.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', 'Acesso especial', 'Acesso aos dados de uso', APP],
+        steps: [
+          'Na lista "Acesso aos dados de uso", toque em Dívida.',
+          'Ligue "Permitir acesso aos dados de uso".',
+          'Volte pro Dívida com o botão voltar.',
+        ],
+      };
     case 'xiaomi':
-      return [
-        'Na lista "Apps com acesso ao uso", toque em Dívida.',
-        'Ligue "Permitir rastreamento de uso".',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Privacidade', 'Acesso ao uso', APP],
+        steps: [
+          'Na lista "Apps com acesso ao uso", toque em Dívida.',
+          'Ligue "Permitir rastreamento de uso".',
+          'Volte pro Dívida.',
+        ],
+      };
+    case 'motorola':
+      return {
+        trail: ['Configurações', 'Apps', 'Acesso especial a apps', 'Acesso ao uso', APP],
+        steps: [
+          'Na lista de apps, toque em Dívida.',
+          'Ligue "Permitir acesso ao uso".',
+          'Volte pro Dívida.',
+        ],
+      };
     default:
-      return [
-        'Na lista "Acesso ao uso", toque em Dívida.',
-        'Ligue "Permitir acesso ao uso".',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', 'Acesso especial', 'Acesso ao uso', APP],
+        steps: [
+          'Na lista "Acesso ao uso", toque em Dívida.',
+          'Ligue "Permitir acesso ao uso".',
+          'Volte pro Dívida.',
+        ],
+      };
   }
 }
 
-function overlaySteps(family: DeviceFamily): string[] {
+function overlayRoute(family: DeviceFamily): Route {
   switch (family) {
     case 'samsung':
-      return [
-        'Na tela "Aparecer na parte superior", ligue a chave do Dívida.',
-        'Se abrir a lista de apps, procure Dívida e ligue a chave ao lado.',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', 'Acesso especial', 'Aparecer na parte superior', APP],
+        steps: [
+          'Na tela "Aparecer na parte superior", ligue a chave do Dívida.',
+          'Se abrir a lista de apps, procure Dívida e ligue a chave ao lado.',
+          'Volte pro Dívida.',
+        ],
+      };
     case 'xiaomi':
-      return [
-        'Em "Exibir sobre outros apps", ligue a chave do Dívida.',
-        'Na Xiaomi, confira também Permissões > Outras permissões > "Exibir janelas pop-up em segundo plano".',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', 'Permissões', 'Exibir sobre outros apps', APP],
+        steps: [
+          'Em "Exibir sobre outros apps", ligue a chave do Dívida.',
+          'Na Xiaomi, confira também Permissões > Outras permissões > "Exibir janelas pop-up em segundo plano".',
+          'Volte pro Dívida.',
+        ],
+      };
+    case 'motorola':
+      return {
+        trail: ['Configurações', 'Apps', 'Acesso especial a apps', 'Exibir sobre outros apps', APP],
+        steps: [
+          'Na lista "Exibir sobre outros apps", toque em Dívida.',
+          'Ligue "Permitir exibição sobre outros apps".',
+          'Volte pro Dívida.',
+        ],
+      };
     default:
-      return [
-        'Na tela "Sobrepor a outros apps" (ou "Mostrar sobre outros apps"), ligue a chave do Dívida.',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', 'Acesso especial', 'Sobrepor a outros apps', APP],
+        steps: [
+          'Na tela "Sobrepor a outros apps" (ou "Mostrar sobre outros apps"), ligue a chave do Dívida.',
+          'Se pedir confirmação, toque em "Permitir".',
+          'Volte pro Dívida.',
+        ],
+      };
   }
 }
 
-function batterySteps(family: DeviceFamily): string[] {
+function batteryRoute(family: DeviceFamily): Route {
   switch (family) {
     case 'samsung':
-      return [
-        'Na janela que abrir, toque em "Permitir".',
-        'Se abrir a página do app: Bateria > "Sem restrições".',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', APP, 'Bateria', 'Sem restrições'],
+        steps: [
+          'Na janela que abrir, toque em "Permitir".',
+          'Se abrir a página do app: Bateria > "Sem restrições".',
+          'Volte pro Dívida.',
+        ],
+      };
     case 'xiaomi':
-      return [
-        'Na janela que abrir, toque em "Permitir".',
-        'Depois, na página do app: Economia de bateria > "Sem restrições".',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', APP, 'Economia de bateria', 'Sem restrições'],
+        steps: [
+          'Na janela que abrir, toque em "Permitir".',
+          'Depois, na página do app: Economia de bateria > "Sem restrições".',
+          'Volte pro Dívida.',
+        ],
+      };
     default:
-      return [
-        'Na janela que abrir, toque em "Permitir".',
-        'Se abrir a página do app: Bateria > "Sem restrição" (ou "Não otimizar").',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Apps', APP, 'Bateria', 'Sem restrição'],
+        steps: [
+          'Na janela que abrir, toque em "Permitir".',
+          'Se abrir a página do app: Bateria > "Sem restrição" (ou "Não otimizar").',
+          'Volte pro Dívida.',
+        ],
+      };
   }
 }
 
@@ -157,31 +216,58 @@ function batteryTip(family: DeviceFamily): string | undefined {
   }
 }
 
-function notificationSteps(): string[] {
-  return ['Ligue "Permitir notificações".', 'Volte pro Dívida.'];
+function notificationRoute(): Route {
+  return {
+    trail: ['Configurações', 'Apps', APP, 'Notificações'],
+    steps: [
+      'Na tela do Dívida, ligue "Permitir notificações".',
+      'Se houver categorias, deixe as do Dívida ligadas.',
+      'Volte pro Dívida.',
+    ],
+  };
 }
 
-function accessibilitySteps(family: DeviceFamily): string[] {
+function accessibilityRoute(family: DeviceFamily, sdk: number): Route {
   switch (family) {
     case 'samsung':
-      return [
-        'Em Acessibilidade, toque em "Apps instalados".',
-        'Toque em Dívida e ligue a chave.',
-        'Confirme em "Permitir".',
-        'Volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Acessibilidade', 'Apps instalados', APP],
+        steps: [
+          'Em Acessibilidade, toque em "Apps instalados".',
+          'Toque em Dívida, ligue a chave e confirme em "Permitir".',
+          'Volte pro Dívida.',
+        ],
+      };
     case 'xiaomi':
-      return [
-        'Em Acessibilidade, toque em "Apps baixados" (ou "Serviços instalados").',
-        'Toque em Dívida e ligue a chave.',
-        'Confirme em "Permitir" e volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Acessibilidade', 'Apps baixados', APP],
+        steps: [
+          'Em Acessibilidade, toque em "Apps baixados" (ou "Serviços instalados").',
+          'Toque em Dívida e ligue a chave.',
+          'Confirme em "Permitir" e volte pro Dívida.',
+        ],
+      };
+    case 'motorola': {
+      // Do Android 14 em diante a Motorola mostra "Apps baixados"; antes, "Serviços baixados".
+      const list = sdk === 0 || sdk >= 34 ? 'Apps baixados' : 'Serviços baixados';
+      return {
+        trail: ['Configurações', 'Acessibilidade', list, APP],
+        steps: [
+          `Em Acessibilidade, toque em "${list}".`,
+          'Toque em Dívida e ligue "Usar Dívida".',
+          'Confirme em "Permitir" e volte pro Dívida.',
+        ],
+      };
+    }
     default:
-      return [
-        'Em Acessibilidade, toque em "Apps baixados" (ou "Apps instalados").',
-        'Toque em Dívida e ligue "Usar Dívida".',
-        'Confirme em "Permitir" e volte pro Dívida.',
-      ];
+      return {
+        trail: ['Configurações', 'Acessibilidade', 'Apps baixados', APP],
+        steps: [
+          'Em Acessibilidade, toque em "Apps baixados" (ou "Apps instalados").',
+          'Toque em Dívida e ligue "Usar Dívida".',
+          'Confirme em "Permitir" e volte pro Dívida.',
+        ],
+      };
   }
 }
 
@@ -192,31 +278,47 @@ function accessibilityTip(family: DeviceFamily, sdk: number): string | undefined
   return `Se a chave estiver cinza ou aparecer "Configuração restrita": abra ${menu}, toque nos três pontinhos no canto de cima e escolha "Permitir configurações restritas". Depois volte aqui e tente de novo. Isso acontece com apps instalados fora da Play Store.`;
 }
 
+/** O botão abre a tela exata do Dívida? Acessibilidade só abre a lista geral. */
+const OPENS_EXACT: Record<PermissionKind, boolean> = {
+  usageAccess: true,
+  overlay: true,
+  batteryOptimization: true,
+  notifications: true,
+  accessibility: false,
+};
+
 /** Guia de uma permissão pra este aparelho. */
 export function permissionGuide(kind: PermissionKind, device: DeviceRef): PermissionGuide {
   const family = deviceFamily(device.manufacturer);
-  let steps: string[];
+  let route: Route;
   let tip: string | undefined;
   switch (kind) {
     case 'usageAccess':
-      steps = usageAccessSteps(family);
+      route = usageAccessRoute(family);
       break;
     case 'overlay':
-      steps = overlaySteps(family);
+      route = overlayRoute(family);
       break;
     case 'batteryOptimization':
-      steps = batterySteps(family);
+      route = batteryRoute(family);
       tip = batteryTip(family);
       break;
     case 'notifications':
-      steps = notificationSteps();
+      route = notificationRoute();
       break;
     case 'accessibility':
-      steps = accessibilitySteps(family);
+      route = accessibilityRoute(family, device.sdk);
       tip = accessibilityTip(family, device.sdk);
       break;
   }
-  return { title: TITLE[kind], why: WHY[kind], steps, ...(tip ? { tip } : {}) };
+  return {
+    title: TITLE[kind],
+    why: WHY[kind],
+    steps: route.steps,
+    trail: route.trail,
+    opensExact: OPENS_EXACT[kind],
+    ...(tip ? { tip } : {}),
+  };
 }
 
 /** Aparelho desconhecido (módulo nativo ausente): passos genéricos, sem dicas por versão. */

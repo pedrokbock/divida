@@ -48,7 +48,9 @@ Assim o Kotlin vê sempre o snapshot antigo inteiro ou o novo inteiro, nunca um 
 - `watchedPackages`: TikTok e Kwai, quando estão no contrato como app inteiro, com ou sem dívida. Sem bloqueio, abrir um deles mostra a tela de atrito (PROJETO.md, seção 3.6). Reels e Shorts não passam por atrito.
 - `blockedPackages`: apps bloqueados inteiros naquele intervalo (qualquer app escolhido, inclusive o Instagram inteiro). O bloqueio tem prioridade sobre o atrito.
 - `blockedContent`: `instagram_reels` e `youtube_shorts` (regras "só vídeo curto"), aplicados pelo serviço de Accessibility.
-- `overdue`: títulos das tarefas atrasadas, mostrados na tela de bloqueio.
+- Desde a ADR 0015 as listas saem das **duas camadas** (`layerTargets`, `src/core/rules-engine/layers.ts`): o controle (regras "sempre" e categorias "sempre") entra em todo intervalo; a dívida (regras e categorias "com dívida") só nos intervalos com tarefa atrasada ou foco. Categoria vira lista de pacotes no JS (isentos nunca entram); o formato não mudou e o Kotlin continua lendo só pacotes.
+- `timeLimits` (opcional, ADR 0017): limites de tempo por dia que valem no intervalo, com ou sem dívida. Cada um: `id`, `label`, `dailyMs` (1 min a 23h59) e `apps` (`packageName` e, se for só vídeo curto, `content`: `instagram_reels` ou `youtube_shorts`). Limite de categoria já vem expandido em apps. O Kotlin soma o uso do dia (UsageStats, dia local) dos `apps`; ao chegar em `dailyMs`, bloqueia o app inteiro (sem `content`) ou só o conteúdo, até meia-noite. Limite malformado é ignorado sozinho. Ausente = sem limite.
+- `overdue`: tarefas atrasadas (`id`, `title`, `dueAt`), mostradas na tela de bloqueio. O `id` vira o deep link `divida://resolver/<id>` (ver `docs/tela-de-bloqueio.md`).
 - `friction`: parâmetros da tela de atrito. `delayMs` é o respiro antes de liberar o botão "Seguir"; `graceMs` é quanto tempo o mesmo app abre sem atrito depois de seguir. Valores em `FRICTION_DELAY_MS` e `FRICTION_GRACE_MS` (`src/core/rules-engine/types.ts`).
 
 ### Campos opcionais e retrocompatibilidade
