@@ -34,6 +34,22 @@ describe('taskDay', () => {
   });
 });
 
+describe('taskDay com data corrompida', () => {
+  const bad = (plannedAt: unknown, dueAt: unknown) =>
+    ({ plannedAt, dueAt }) as unknown as Parameters<typeof taskDay>[0];
+  it('NaN, Infinity e texto viram "sem data" (não derrubam a aba)', () => {
+    expect(taskDay(bad(Number.NaN, null))).toBeNull();
+    expect(taskDay(bad(Infinity, null))).toBeNull();
+    expect(taskDay(bad('2026-12-20', null))).toBeNull();
+    expect(taskDay(bad(undefined, undefined))).toBeNull();
+  });
+  it('groupByDay manda a tarefa corrompida pra "sem data"', () => {
+    const t = bad(Number.NaN, null) as ReturnType<typeof task>;
+    expect(groupByDay([t], [], NOW).undated).toEqual([t]);
+    expect(countByDay([t]).size).toBe(0);
+  });
+});
+
 describe('groupByDay', () => {
   it('agrupa por dia, ordena e separa atrasadas e sem data', () => {
     const g = groupByDay(

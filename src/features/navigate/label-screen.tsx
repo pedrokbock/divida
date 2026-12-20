@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
+import { useUndoFooter } from '@/components/undo-toast';
 import { Section } from '@/components/section';
 import { TextField } from '@/components/text-field';
 import {
@@ -27,6 +28,7 @@ export function LabelScreen() {
   const tasks = useOpenTasks();
   const labelMap = useTaskLabelMap();
   const now = useNow();
+  const undoFooter = useUndoFooter();
 
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
@@ -74,7 +76,7 @@ export function LabelScreen() {
   const list = tasksWithLabel(tasks, labelMap, label.id);
 
   return (
-    <Screen>
+    <Screen footer={undoFooter}>
       <Stack.Screen options={{ title: `@${label.name}` }} />
       <Section title="Tarefas abertas" count={list.length}>
         <TaskList

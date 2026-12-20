@@ -41,10 +41,10 @@ beforeEach(() => {
 });
 
 describe('calendarWindow', () => {
-  it('do começo de hoje até o fim do 7º dia depois (local)', () => {
+  it('do começo de hoje até o fim do 60º dia depois (local)', () => {
     const { from, to } = calendarWindow(now);
     expect(from).toBe(new Date(2026, 11, 17).getTime());
-    expect(to).toBe(new Date(2026, 11, 25).getTime());
+    expect(to).toBe(new Date(2027, 1, 16).getTime());
   });
 });
 
@@ -120,6 +120,14 @@ describe('loadFocusEvents', () => {
     await expect(loadFocusEvents()).resolves.toEqual([
       { id: 'a', title: a.title, start: a.start, end: a.end, allDay: true },
     ]);
+  });
+
+  it('o bloqueio só enxerga os 7 dias de antes, mesmo com o cache de 60', async () => {
+    const near = ev('perto', now + HOUR, now + 2 * HOUR);
+    const far = ev('longe', now + 30 * 24 * HOUR, now + 30 * 24 * HOUR + HOUR);
+    await syncCalendar(new FakeCalendar([near, far]), now);
+    const ids = (await loadFocusEvents()).map((e) => e.id);
+    expect(ids).toEqual(['perto']);
   });
 
   it('erro ao ler o banco vira lista vazia (nunca impede o snapshot)', async () => {

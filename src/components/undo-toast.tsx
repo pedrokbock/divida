@@ -1,7 +1,7 @@
 // Faixa "Concluída. Desfazer": aparece depois de concluir e some em 5 minutos
 // (UNDO_WINDOW_MS). O estado é global ao módulo; qualquer tela que conclui chama
 // `completeWithUndo`, e quem monta <UndoToastHost /> mostra a faixa.
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { UNDO_WINDOW_MS } from '@/core/rules-engine';
@@ -70,6 +70,12 @@ export function toastMessage(s: NonNullable<ToastState>): string {
 /** A faixa está aberta? Serve pra montá-la no `footer` do Screen só enquanto existe. */
 export function useUndoToastActive(): boolean {
   return useSyncExternalStore(subscribe, () => state) !== null;
+}
+
+/** Pro `footer` do Screen: a faixa inline enquanto existe, `undefined` fora disso. */
+export function useUndoFooter(): ReactNode {
+  const active = useUndoToastActive();
+  return active ? <UndoToastHost inline /> : undefined;
 }
 
 type HostProps = {
