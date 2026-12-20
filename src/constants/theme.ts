@@ -8,40 +8,43 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+import {
+  Duration,
+  FontFamily,
+  LegacySpacing,
+  priorityPalettes,
+  palettes,
+  projectPalettes,
+  Radius,
+  Space,
+  TypeScale,
+  type ProjectColorKey,
+  type TypeVariant,
+} from './tokens.generated';
+
 /**
- * Direção visual A, Grafite (decidida em 19/12/2026): escura, verde-lima pra
- * ação e laranja só pra dívida. O app é sempre escuro: claro e escuro usam a
- * mesma paleta (as telas continuam pedindo pelo esquema, sem mudar nada nelas).
+ * Design system Grafite 2. Os valores vêm de `tokens.json` (via `npm run tokens`,
+ * arquivo `tokens.generated.ts`): não escreva cor nem medida solta aqui.
+ *
+ * O app continua FIXO no escuro: `Colors.light` e `Colors.dark` apontam pra mesma
+ * paleta escura. A paleta clara já está pronta em `Themes.light`; pra ligar o tema
+ * claro, troque `Colors.light` por `Themes.light` e `userInterfaceStyle` no app.json.
  */
-const grafite = {
-  text: '#F2F2EE',
-  background: '#0E0F11',
-  /** Cartões e campos. */
-  backgroundElement: '#1A1C1F',
-  backgroundSelected: '#2E3136',
-  textSecondary: '#8C9096',
-  border: '#2A2D31',
-  /** Ação principal (botões, links): verde-lima. */
-  primary: '#D4F35B',
-  onPrimary: '#0E0F11',
-  /** Dívida, atraso, ação destrutiva: laranja. */
-  danger: '#FF8A4C',
-  onDanger: '#1A0E06',
-  dangerSoft: '#2A1E14',
-  /** Atenção (rascunho, permissão faltando). */
-  warning: '#F2C14E',
-  warningSoft: '#2B2410',
-  /** Concluído, tudo certo. */
-  success: '#B9DB4A',
-  successSoft: '#1C2412',
-} as const;
+export const Themes = palettes;
 
 export const Colors = {
-  light: grafite,
-  dark: grafite,
+  light: palettes.dark,
+  dark: palettes.dark,
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+
+/** Paleta única de prioridade. P1 coral, P2 âmbar, P3 azul, P4 cinza neutro. */
+export const PriorityColors = priorityPalettes.dark;
+export const ProjectColors = projectPalettes.dark;
+
+export { Duration, FontFamily, Radius, Space, TypeScale };
+export type { ProjectColorKey, TypeVariant };
 
 export const Fonts = Platform.select({
   ios: {
@@ -77,15 +80,8 @@ export const DisplayFont = {
   bold: 'SpaceGrotesk_700Bold',
 } as const;
 
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;
+/** Espaçamento antigo (one, two...). Código novo usa `Space` (s1, s2...). */
+export const Spacing = LegacySpacing;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

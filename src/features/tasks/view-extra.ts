@@ -2,12 +2,17 @@
 // cor da prioridade, passos (sub-tarefas) e selos de data. Sem React nem banco.
 import type { Priority, Task } from '@/core/rules-engine';
 import { UNDO_WINDOW_MS } from '@/core/rules-engine';
+import { priorityPalettes } from '@/constants/tokens.generated';
 
-/** Cor de cada prioridade. P4 (padrão) não tem destaque. O laranja fica reservado pra dívida. */
+/**
+ * Cor de cada prioridade, da paleta única (tokens.json). P4 (padrão) não tem destaque
+ * aqui (null); quem precisa de cor também pra P4 usa `PriorityColors` do theme.
+ * O laranja fica reservado pra dívida.
+ */
 export const PRIORITY_COLOR: Record<Priority, string | null> = {
-  1: '#F0545B',
-  2: '#F2C14E',
-  3: '#5AA9F0',
+  1: priorityPalettes.dark[1],
+  2: priorityPalettes.dark[2],
+  3: priorityPalettes.dark[3],
   4: null,
 };
 

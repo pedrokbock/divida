@@ -17,6 +17,8 @@ module.exports = {
         '<rootDir>/src/features/**/*.test.ts',
         '<rootDir>/src/data/**/*.test.ts',
         '<rootDir>/src/sync/**/*.test.ts',
+        '<rootDir>/src/constants/**/*.test.ts',
+        '<rootDir>/src/components/ui/**/*.test.ts',
         '<rootDir>/plugins/**/*.test.js',
       ],
       moduleNameMapper: {

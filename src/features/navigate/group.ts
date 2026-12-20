@@ -1,6 +1,7 @@
 // Agrupamento puro das tarefas abertas pra aba Navegar: contadores, seções,
 // etiqueta e prioridade. Sem React nem banco: recebe tudo pronto.
 import type { Priority, Section } from '@/core/rules-engine';
+import { priorityPalettes } from '@/constants/tokens.generated';
 
 /** O mínimo que o agrupamento precisa de uma tarefa (TaskView serve). */
 export interface Groupable {
@@ -120,10 +121,5 @@ export function parsePriorityParam(value: string | undefined): Priority | null {
   return n === 1 || n === 2 || n === 3 || n === 4 ? n : null;
 }
 
-/** Cores das prioridades (as do Todoist). P4 fica neutra. */
-export const PRIORITY_COLORS: Record<Priority, string> = {
-  1: '#db4035',
-  2: '#ff9933',
-  3: '#4073ff',
-  4: '#8c9096',
-};
+/** Cores das prioridades: a paleta única do design system (tokens.json). */
+export const PRIORITY_COLORS: Record<Priority, string> = { ...priorityPalettes.dark };

@@ -1,11 +1,14 @@
-import {
-  SpaceGrotesk_600SemiBold,
-  SpaceGrotesk_700Bold,
-  useFonts,
-} from '@expo-google-fonts/space-grotesk';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { SpaceGrotesk_600SemiBold } from '@expo-google-fonts/space-grotesk/600SemiBold';
+import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk/700Bold';
+import { useFonts } from 'expo-font';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { DarkTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
@@ -32,13 +35,30 @@ const navTheme: Theme = {
   },
 };
 
+/** Tempo máximo esperando as fontes: passou disso, segue com a fonte do sistema. */
+const FONT_TIMEOUT_MS = 2500;
+
 // Raiz: pilha de telas. As abas ficam em (tabs)/_layout.tsx; criar tarefa,
 // detalhe e permissões abrem por cima das abas.
 export default function RootLayout() {
   // Aplica as migrações pendentes do SQLite antes de mostrar o app.
   const { success, error } = useMigrations(db, migrations);
-  // Fonte dos títulos. Se falhar, segue com a fonte do sistema.
-  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
+  // Inter (texto) e Space Grotesk (números grandes e marca). O splash continua
+  // visível enquanto carrega (preventAutoHideAsync acima), mas falha ou demora não
+  // travam o app: depois de FONT_TIMEOUT_MS segue com a fonte do sistema.
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    SpaceGrotesk_600SemiBold,
+    SpaceGrotesk_700Bold,
+  });
+  const [fontsTimedOut, setFontsTimedOut] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setFontsTimedOut(true), FONT_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, []);
 
   if (error) {
     return (
@@ -56,7 +76,7 @@ export default function RootLayout() {
   }
 
   // Nada consulta o banco antes das migrações terminarem.
-  if (!success || (!fontsLoaded && !fontError)) return null;
+  if (!success || (!fontsLoaded && !fontError && !fontsTimedOut)) return null;
 
   return (
     <ThemeProvider value={navTheme}>
