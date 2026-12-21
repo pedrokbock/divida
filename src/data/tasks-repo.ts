@@ -45,6 +45,7 @@ export function rowToTask(row: TaskRow): Task {
     sortOrder: row.sortOrder,
     description: row.description ?? null,
     durationMin: finiteOrNull(row.durationMin),
+    reminderOffsetMin: finiteOrNull(row.reminderOffsetMin),
   };
 }
 
@@ -69,6 +70,7 @@ export function taskToRow(task: Task): TaskRow {
     sortOrder: task.sortOrder,
     description: task.description ?? null,
     durationMin: task.durationMin ?? null,
+    reminderOffsetMin: task.reminderOffsetMin ?? null,
   };
 }
 

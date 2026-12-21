@@ -34,6 +34,7 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
   sortOrder: 0,
   description: null,
   durationMin: null,
+  reminderOffsetMin: null,
   ...over,
 });
 

@@ -3,10 +3,8 @@
 // pelos casos de uso, que já recompilam o snapshot do bloqueio.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
-import { EmptyState } from '@/components/empty-state';
 import { formatDistance } from '@/components/format';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
@@ -22,9 +20,9 @@ import {
   type ResolveOutcome,
 } from '@/features/resolve/state';
 import { archiveTask, completeTask, useDebt, useTask } from '@/features/tasks';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { AppText, Button, EmptyState } from '@/components/ui';
+import { Space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
-import { useTheme } from '@/hooks/use-theme';
 
 const goToday = () => router.replace('/');
 
@@ -32,7 +30,6 @@ export default function ResolveScreen() {
   const params = useLocalSearchParams<{ id?: string; acao?: string }>();
   const id = parseTaskId(params.id);
   const action = parseAction(params.acao);
-  const theme = useTheme();
   const task = useTask(id);
   const { overdue } = useDebt();
   const now = useNow(15_000);
@@ -77,10 +74,11 @@ export default function ResolveScreen() {
     return (
       <Screen>
         <EmptyState
+          kind="search"
           title="Tarefa não encontrada"
           message="Ela pode já ter sido resolvida ou apagada. Veja o que resta no Hoje."
         >
-          <Button label="Voltar pro Hoje" onPress={goToday} />
+          <Button label="Voltar pro Hoje" onPress={goToday} fullWidth />
         </EmptyState>
       </Screen>
     );
@@ -95,7 +93,7 @@ export default function ResolveScreen() {
         >
           {`"${view.title}" já foi resolvida. Não há mais nada a fazer com ela.`}
         </Notice>
-        <Button label="Voltar pro Hoje" onPress={goToday} />
+        <Button label="Voltar pro Hoje" onPress={goToday} fullWidth />
       </Screen>
     );
   }
@@ -107,7 +105,7 @@ export default function ResolveScreen() {
         <Notice tone={message.tone} title={message.title}>
           {message.body}
         </Notice>
-        <Button label="Ir pro Hoje" onPress={goToday} />
+        <Button label="Ir pro Hoje" onPress={goToday} fullWidth />
       </Screen>
     );
   }
@@ -119,14 +117,14 @@ export default function ResolveScreen() {
   return (
     <Screen>
       <View style={styles.summary}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+        <AppText variant="titleL" accessibilityRole="header">
           {view.title}
-        </Text>
-        <Text style={[styles.due, { color: view.overdueMs !== null ? theme.danger : theme.text }]}>
+        </AppText>
+        <AppText variant="bodyStrong" color={view.overdueMs !== null ? 'danger' : 'text'}>
           {view.overdueMs !== null
             ? `Venceu há ${formatDistance(now - view.overdueMs, now)}`
             : 'Ainda não venceu'}
-        </Text>
+        </AppText>
       </View>
 
       {view.archiveUnavailable ? (
@@ -147,6 +145,7 @@ export default function ResolveScreen() {
           onPress={() => void resolve('done')}
           loading={busy === 'done'}
           disabled={busy !== null}
+          fullWidth
         />
       ) : null}
 
@@ -175,18 +174,23 @@ export default function ResolveScreen() {
             onPress={() => void resolve('archived')}
             loading={busy === 'archived'}
             disabled={!progress.enough || busy !== null}
+            fullWidth
           />
         </Section>
       ) : null}
 
-      <Button label="Agora não" variant="ghost" onPress={goToday} disabled={busy !== null} />
+      <Button
+        label="Agora não"
+        variant="ghost"
+        onPress={goToday}
+        disabled={busy !== null}
+        fullWidth
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: Spacing.six },
-  summary: { gap: Spacing.one },
-  title: { fontSize: 26, fontFamily: DisplayFont.bold, lineHeight: 32, letterSpacing: -0.4 },
-  due: { fontSize: 16, fontWeight: 600 },
+  loading: { marginTop: Space.s8 },
+  summary: { gap: Space.s1 },
 });

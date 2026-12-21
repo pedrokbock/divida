@@ -5,9 +5,8 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { capitalize, formatWhen } from '@/components/format';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
@@ -15,7 +14,8 @@ import { Section } from '@/components/section';
 import { groupOpenTasks, plural } from '@/components/task-groups';
 import { TaskRow } from '@/components/task-row';
 import { TextField } from '@/components/text-field';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { AppText, Button } from '@/components/ui';
+import { Space } from '@/constants/theme';
 import {
   createTask,
   previewDueAt,
@@ -24,13 +24,11 @@ import {
   type TaskView,
 } from '@/features/tasks';
 import { useNow } from '@/hooks/use-now';
-import { useTheme } from '@/hooks/use-theme';
 import { utcOffset } from '@/lib/clock';
 
 const SLOTS = 3;
 
 export default function MorningScreen() {
-  const theme = useTheme();
   const now = useNow(15_000);
   const tasks = useOpenTasks();
   const { overdue, today } = groupOpenTasks(tasks, now);
@@ -89,18 +87,19 @@ export default function MorningScreen() {
             onPress={promise}
             disabled={filled.length === 0}
             loading={saving}
+            fullWidth
           />
-          <Button label="Agora não" variant="ghost" onPress={() => router.back()} />
+          <Button label="Agora não" variant="ghost" onPress={() => router.back()} fullWidth />
         </View>
       }
     >
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+        <AppText variant="titleL" accessibilityRole="header">
           Bom dia
-        </Text>
-        <Text style={[styles.date, { color: theme.textSecondary }]}>
+        </AppText>
+        <AppText variant="bodyMedium" color="textMuted">
           {capitalize(format(now, "EEEE, d 'de' MMMM", { locale: ptBR }))}
-        </Text>
+        </AppText>
       </View>
 
       {overdue.length > 0 ? (
@@ -163,8 +162,6 @@ export default function MorningScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 2 },
-  title: { fontSize: 34, fontFamily: DisplayFont.bold, lineHeight: 40, letterSpacing: -0.7 },
-  date: { fontSize: 15, fontWeight: 500 },
-  footer: { gap: Spacing.one },
+  header: { gap: Space.s1 },
+  footer: { gap: Space.s1 },
 });

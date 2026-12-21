@@ -2,13 +2,14 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ChoiceChips } from '@/components/choice-chips';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { AppText, Card } from '@/components/ui';
+import { Space } from '@/constants/theme';
 import { useContractState } from '@/features/contract';
 import {
   compare,
@@ -19,7 +20,6 @@ import {
   type ReportData,
   type ReportPeriodKind,
 } from '@/features/report';
-import { useTheme } from '@/hooks/use-theme';
 
 // Relatório (fase 6): semana atual, semana anterior ou período do contrato vigente.
 export default function ReportScreen() {
@@ -243,46 +243,49 @@ function Stat({
   diff?: Diff;
   big?: boolean;
 }) {
-  const theme = useTheme();
   const diffColor =
-    diff?.tone === 'good'
-      ? theme.success
-      : diff?.tone === 'bad'
-        ? theme.danger
-        : theme.textSecondary;
+    diff?.tone === 'good' ? 'success' : diff?.tone === 'bad' ? 'danger' : 'textMuted';
   return (
-    <View
-      accessible
-      style={[
-        styles.card,
-        big ? styles.cardBig : styles.cardSmall,
-        { backgroundColor: theme.backgroundElement },
-      ]}
-    >
-      <Text style={[styles.cardLabel, { color: theme.textSecondary }]}>{label}</Text>
-      <Text style={[big ? styles.valueBig : styles.value, { color: theme.text }]}>{value}</Text>
-      {detail ? (
-        <Text style={[styles.detail, { color: theme.textSecondary }]}>{detail}</Text>
-      ) : null}
-      {diff ? <Text style={[styles.detail, { color: diffColor }]}>{diff.text}</Text> : null}
-    </View>
+    <Card style={[styles.card, big ? styles.cardBig : styles.cardSmall]}>
+      <View
+        accessible
+        accessibilityLabel={[label, value, detail, diff?.text].filter(Boolean).join('. ')}
+      >
+        <AppText variant="label" color="textMuted">
+          {label}
+        </AppText>
+        <AppText variant="display" style={big ? styles.valueBig : styles.value}>
+          {value}
+        </AppText>
+        {detail ? (
+          <AppText variant="caption" color="textMuted">
+            {detail}
+          </AppText>
+        ) : null}
+        {diff ? (
+          <AppText variant="caption" color={diffColor}>
+            {diff.text}
+          </AppText>
+        ) : null}
+      </View>
+    </Card>
   );
 }
 
 function Hint({ text }: { text: string }) {
-  const theme = useTheme();
-  return <Text style={[styles.hint, { color: theme.textSecondary }]}>{text}</Text>;
+  return (
+    <AppText variant="body" color="textMuted">
+      {text}
+    </AppText>
+  );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: Spacing.four },
-  hint: { fontSize: 14, lineHeight: 20 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  card: { padding: Spacing.three, borderRadius: 12, gap: 2 },
+  body: { gap: Space.s6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s2 },
+  card: { gap: 2 },
   cardBig: { width: '100%' },
   cardSmall: { flexGrow: 1, flexBasis: '45%' },
-  cardLabel: { fontSize: 12, fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' },
-  value: { fontSize: 22, fontFamily: DisplayFont.bold },
-  valueBig: { fontSize: 32, fontFamily: DisplayFont.bold },
-  detail: { fontSize: 13, fontWeight: 600 },
+  value: { fontSize: 22, lineHeight: 28 },
+  valueBig: { fontSize: 32, lineHeight: 40 },
 });

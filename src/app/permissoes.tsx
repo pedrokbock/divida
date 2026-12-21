@@ -1,11 +1,11 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { AppText, Button, Chip } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
 import { guardNative } from '@/features/guard/native';
 import { describeDevice, permissionGuide } from '@/features/guard/permission-guide';
 import { currentDevice, nextMissing } from '@/features/guard/permission-prompt';
@@ -118,16 +118,16 @@ export default function PermissionsGuide() {
           </>
         ) : (
           <>
-            <Text accessibilityRole="header" style={[styles.big, { color: theme.text }]}>
+            <AppText variant="titleL" accessibilityRole="header">
               {missingInScope.length === 1
                 ? 'Ficou 1 pra depois'
                 : `Ficaram ${missingInScope.length} pra depois`}
-            </Text>
-            <Text style={[styles.body, { color: theme.textSecondary }]}>
+            </AppText>
+            <AppText color="textMuted">
               {focused
                 ? 'Sem elas, esse recurso não liga.'
                 : 'Enquanto faltar, a faixa amarela fica no topo das abas e parte do bloqueio não funciona.'}
-            </Text>
+            </AppText>
             <Button label="Continuar configurando" onPress={() => setSkipped([])} />
             <Button label="Fechar" variant="ghost" onPress={close} />
           </>
@@ -163,21 +163,24 @@ export default function PermissionsGuide() {
         </Notice>
       ) : null}
 
-      {context ? (
-        <Text style={[styles.context, { color: theme.textSecondary }]}>{context}</Text>
-      ) : null}
+      {context ? <AppText color="textMuted">{context}</AppText> : null}
 
       <View style={styles.progressRow}>
-        <Text style={[styles.progress, { color: theme.textSecondary }]}>
+        <AppText variant="label" color="textMuted">
           {scope.length > 1
             ? `Passo ${step} de ${scope.length} · ${done} ${done === 1 ? 'feito' : 'feitos'}`
             : 'Falta 1 passo'}
-        </Text>
-        <Text style={[styles.progress, { color: theme.textSecondary }]}>
+        </AppText>
+        <AppText variant="label" color="textMuted">
           {describeDevice(device)}
-        </Text>
+        </AppText>
       </View>
-      <View style={[styles.track, { backgroundColor: theme.backgroundElement }]}>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={`${done} de ${scope.length} permissões feitas`}
+        style={[styles.track, { backgroundColor: theme.surfaceActive }]}
+      >
         <View
           style={[
             styles.fill,
@@ -195,45 +198,40 @@ export default function PermissionsGuide() {
                 key={kind}
                 accessible
                 accessibilityLabel={`${permissionGuide(kind, device).title}: ${ok ? 'feito' : 'falta'}`}
-                style={[
-                  styles.chip,
-                  {
-                    backgroundColor: ok ? theme.successSoft : theme.backgroundElement,
-                    borderColor: kind === current ? theme.primary : 'transparent',
-                  },
-                ]}
               >
-                <Text
-                  style={[styles.chipText, { color: ok ? theme.success : theme.textSecondary }]}
-                >
-                  {`${ok ? '✓ ' : ''}${permissionGuide(kind, device).title}`}
-                </Text>
+                <Chip
+                  label={permissionGuide(kind, device).title}
+                  icon={ok ? 'check' : undefined}
+                  tint={ok ? theme.success : kind === current ? theme.primaryInk : theme.textMuted}
+                />
               </View>
             );
           })}
         </View>
       ) : null}
 
-      <Text accessibilityRole="header" style={[styles.big, { color: theme.text }]}>
+      <AppText variant="titleL" accessibilityRole="header">
         {guide.title}
-      </Text>
-      <Text style={[styles.body, { color: theme.textSecondary }]}>{guide.why}</Text>
+      </AppText>
+      <AppText color="textMuted">{guide.why}</AppText>
 
-      <Text style={[styles.cardTitle, { color: theme.text }]}>Onde fica</Text>
+      <AppText variant="bodyStrong">Onde fica</AppText>
       <PathIllustration trail={guide.trail} granted={false} />
 
-      <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-        <Text style={[styles.cardTitle, { color: theme.text }]}>
+      <View style={[styles.card, { backgroundColor: theme.surface }]}>
+        <AppText variant="bodyStrong">
           {guide.opensExact
             ? 'Toque no botão abaixo e depois:'
             : 'O Android não abre direto neste item. Toque no botão abaixo e depois:'}
-        </Text>
+        </AppText>
         {guide.steps.map((text, i) => (
           <View key={text} style={styles.stepRow}>
             <View style={[styles.stepNum, { backgroundColor: theme.primary }]}>
-              <Text style={[styles.stepNumText, { color: theme.onPrimary }]}>{i + 1}</Text>
+              <AppText variant="label" style={{ color: theme.onPrimary }}>
+                {i + 1}
+              </AppText>
             </View>
-            <Text style={[styles.stepText, { color: theme.text }]}>{text}</Text>
+            <AppText style={styles.stepText}>{text}</AppText>
           </View>
         ))}
       </View>
@@ -244,37 +242,29 @@ export default function PermissionsGuide() {
         </Notice>
       ) : null}
 
-      <Text style={[styles.small, { color: theme.textSecondary }]}>
+      <AppText variant="caption" color="textMuted" style={styles.center}>
         Ao voltar pro Dívida, o passo é marcado sozinho. Os nomes dos menus podem mudar um pouco
         conforme a versão do sistema. Nada sai do seu celular.
-      </Text>
+      </AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  context: { fontSize: 15, lineHeight: 21 },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.two },
-  progress: { fontSize: 13, fontWeight: 600 },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1.5 },
-  chipText: { fontSize: 13, fontWeight: 600 },
-  big: { fontSize: 28, fontFamily: DisplayFont.bold, lineHeight: 34, letterSpacing: -0.5 },
-  body: { fontSize: 16, lineHeight: 23 },
-  card: { padding: Spacing.three, borderRadius: 16, gap: Spacing.three },
-  cardTitle: { fontSize: 15, fontWeight: 700 },
-  stepRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  progressRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Space.s2 },
+  track: { height: 6, borderRadius: Radius.full, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: Radius.full },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s2 },
+  card: { padding: Space.s4, borderRadius: Radius.md, gap: Space.s3 },
+  stepRow: { flexDirection: 'row', gap: Space.s2, alignItems: 'flex-start' },
   stepNum: {
     width: 24,
     height: 24,
-    borderRadius: 12,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepNumText: { fontSize: 13, fontWeight: 800 },
-  stepText: { flex: 1, fontSize: 15, lineHeight: 22 },
-  small: { fontSize: 12, textAlign: 'center' },
-  footer: { gap: Spacing.two },
+  stepText: { flex: 1 },
+  center: { textAlign: 'center' },
+  footer: { gap: Space.s2 },
 });

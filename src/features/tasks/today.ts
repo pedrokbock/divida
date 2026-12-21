@@ -1,3 +1,5 @@
+import { formatDuration } from '@/core/rules-engine';
+
 // Textos da tela Hoje. Puro, testável.
 
 function plural(n: number, one: string, many: string): string {
@@ -24,4 +26,13 @@ export function todayEmpty(elsewhere: number): { title: string; message: string 
     title: 'Nenhuma tarefa aberta',
     message: 'Toque no + pra criar. Se vencer sem estar feita, os vídeos curtos travam.',
   };
+}
+
+/**
+ * Soma das durações planejadas das tarefas de hoje (atrasadas e de hoje). Nulo se nenhuma
+ * tem duração. Só planejamento: não cobra nada.
+ */
+export function plannedTimeLabel(tasks: readonly { durationMin: number | null }[]): string | null {
+  const total = tasks.reduce((sum, t) => sum + (t.durationMin ?? 0), 0);
+  return total > 0 ? `Tempo planejado: ${formatDuration(total)}` : null;
 }

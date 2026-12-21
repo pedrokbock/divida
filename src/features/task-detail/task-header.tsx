@@ -2,8 +2,9 @@
 // mover), círculo de concluir com o título grande e as linhas de data, prioridade,
 // etiquetas e duração, cada uma abrindo a sua folha de edição.
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { formatWhen } from '@/components/format';
 import { dueLine } from '@/components/task-row';
 import { AppText, Button, Checkbox, FilterChip, Icon, Sheet, type IconName } from '@/components/ui';
 import { PriorityColors, Radius, Space } from '@/constants/theme';
@@ -15,6 +16,7 @@ import {
   type Priority,
   type Result,
 } from '@/core/rules-engine';
+import { OWN_REMINDER_CHOICES, ownReminderLabel } from '@/features/notifications/schedule';
 import { DateSheet } from '@/features/quick-create/date-sheet';
 import { isoOfInstant } from '@/features/quick-create/calendar-logic';
 import type { DateChoice } from '@/features/quick-create/to-input';
@@ -34,7 +36,7 @@ import { plannedOrDue, priorityName } from '@/features/tasks/view-extra';
 import { useTheme } from '@/hooks/use-theme';
 import { utcOffset } from '@/lib/clock';
 
-type SheetName = 'move' | 'priority' | 'labels' | 'duration' | null;
+type SheetName = 'move' | 'priority' | 'labels' | 'duration' | 'reminder' | null;
 
 type Props = {
   task: TaskView;
@@ -93,6 +95,10 @@ export function TaskHeader({ task, now, onComplete, onError, badge }: Props) {
   }
 
   const planned = plannedOrDue(task);
+  // Lembrete próprio só em tarefa aberta que cobra (com prazo e que não é passo).
+  const canRemind = open && task.dueAt !== null && !task.isStep;
+  const showPlanned =
+    task.dueAt !== null && task.plannedAt !== null && task.plannedAt !== task.dueAt;
   const dateValue: DateChoice | null =
     planned === null
       ? { kind: 'none' }
@@ -146,6 +152,13 @@ export function TaskHeader({ task, now, onComplete, onError, badge }: Props) {
           valueColor={task.phase === 'overdue' ? theme.danger : undefined}
           onPress={editable && !task.isStep ? () => setDateOpen(true) : undefined}
         />
+        {showPlanned ? (
+          <MetaRow
+            icon="calendar"
+            label="Planejada"
+            value={formatWhen(task.plannedAt as number, now)}
+          />
+        ) : null}
         <MetaRow
           icon="flag"
           label="Prioridade"
@@ -164,8 +177,22 @@ export function TaskHeader({ task, now, onComplete, onError, badge }: Props) {
           label="Duração"
           value={task.durationMin ? formatDuration(task.durationMin) : 'Sem duração'}
           onPress={task.status !== 'archived' ? () => setSheet('duration') : undefined}
-          last
+          last={!canRemind}
         />
+        {canRemind ? (
+          <MetaRow
+            icon="bell"
+            label="Lembrete"
+            value={
+              task.reminderOffsetMin === null
+                ? 'Sem lembrete'
+                : (ownReminderLabel(task.reminderOffsetMin) ??
+                  `${task.reminderOffsetMin} min antes`)
+            }
+            onPress={() => setSheet('reminder')}
+            last
+          />
+        ) : null}
       </View>
 
       <DateSheet
@@ -176,10 +203,23 @@ export function TaskHeader({ task, now, onComplete, onError, badge }: Props) {
         offset={offset}
         todayAsDefault={false}
         allowNone={task.dueAt !== null}
-        title="Data da tarefa"
+        title={task.dueAt === null ? 'Data da tarefa' : 'Data planejada'}
         onPick={(choice) => {
           if (choice === null) return;
-          void act(() => setTaskDate(task.id, choiceToDue(choice)));
+          const apply = () => void act(() => setTaskDate(task.id, choiceToDue(choice)));
+          if (task.dueAt === null && choice.kind !== 'none') {
+            // Primeira data vira o prazo final e a tarefa passa a cobrar (ADR 0014).
+            Alert.alert(
+              'Dar uma data à tarefa?',
+              'Essa data vira o prazo final. A partir daí a tarefa cobra: se vencer sem estar feita, bloqueia os vídeos curtos.',
+              [
+                { text: 'Cancelar', style: 'cancel' },
+                { text: 'Dar a data', onPress: apply },
+              ],
+            );
+            return;
+          }
+          apply();
         }}
       />
 
@@ -277,6 +317,38 @@ export function TaskHeader({ task, now, onComplete, onError, badge }: Props) {
             </View>
           )}
           <Button label="Pronto" size="md" onPress={() => setSheet(null)} />
+        </View>
+      </Sheet>
+
+      <Sheet visible={sheet === 'reminder'} onClose={() => setSheet(null)} title="Lembrete">
+        <View style={styles.sheetBody}>
+          <AppText variant="caption" color="textMuted">
+            Só avisa: não muda o prazo nem a dívida. Vale além dos avisos automáticos.
+          </AppText>
+          <View style={styles.wrap}>
+            {OWN_REMINDER_CHOICES.map((c) => (
+              <FilterChip
+                key={c.minutes}
+                label={c.label}
+                selected={task.reminderOffsetMin === c.minutes}
+                onPress={() => {
+                  setSheet(null);
+                  void act(() => setTaskDetails(task.id, { reminderOffsetMin: c.minutes }));
+                }}
+              />
+            ))}
+          </View>
+          {task.reminderOffsetMin !== null ? (
+            <Button
+              label="Remover lembrete"
+              variant="ghost"
+              size="md"
+              onPress={() => {
+                setSheet(null);
+                void act(() => setTaskDetails(task.id, { reminderOffsetMin: null }));
+              }}
+            />
+          ) : null}
         </View>
       </Sheet>
 

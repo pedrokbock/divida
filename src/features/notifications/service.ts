@@ -252,13 +252,12 @@ async function replaceTaskReminders(settings: NotificationSettings): Promise<voi
   // Alarmes P1 também são refeitos do zero a cada reagendamento.
   const alarmPort = getP1AlarmPort();
   cancelAlarms(alarmPort);
-  if (!settings.taskRemindersEnabled) return;
-
   const tasks = await listOpenTasks();
   const plan = planTaskReminders(tasks, now(), {
     utcOffset: utcOffset(),
     endOfDayEnabled: settings.endOfDayReminderEnabled,
     urgentP1Enabled: settings.urgentP1Enabled,
+    autoEnabled: settings.taskRemindersEnabled,
   });
   const titles = new Map(tasks.map((t) => [t.id, t.title]));
   const { notifications } = deliverReminders(plan, alarmPort, (id) => titles.get(id) ?? 'Tarefa');

@@ -17,10 +17,11 @@ export type UrgentDelivery = 'alarm' | 'notification';
  * está liberada. Sem módulo (build antigo, iOS, Jest) ou sem permissão: notificação.
  */
 export function chooseDelivery(
-  reminder: Pick<PlannedReminder, 'channel'>,
+  reminder: Pick<PlannedReminder, 'channel' | 'own'>,
   status: ReturnType<P1AlarmPort['getStatus']> | null,
 ): UrgentDelivery {
-  if (reminder.channel !== 'urgent') return 'notification';
+  // Lembrete próprio de P1 usa o canal urgente, mas nunca acende a tela cheia.
+  if (reminder.channel !== 'urgent' || reminder.own) return 'notification';
   return status?.fullScreenIntent ? 'alarm' : 'notification';
 }
 

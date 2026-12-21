@@ -78,3 +78,11 @@ describe('deliverReminders', () => {
     expect(out.notifications.map((r) => r.identifier)).toEqual(['r1']);
   });
 });
+
+describe('lembrete próprio de P1', () => {
+  it('usa o canal urgente mas nunca vira alarme em tela cheia', () => {
+    const status = { fullScreenIntent: true, exactAlarm: true };
+    expect(chooseDelivery({ channel: 'urgent', own: true }, status)).toBe('notification');
+    expect(chooseDelivery({ channel: 'urgent' }, status)).toBe('alarm');
+  });
+});

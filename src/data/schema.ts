@@ -32,6 +32,8 @@ export const tasks = sqliteTable('tasks', {
   description: text('description'),
   /** Duração planejada em minutos (5 a 1440). Nulo = sem duração. */
   durationMin: integer('duration_min'),
+  /** Lembrete próprio: minutos antes do prazo (0 = na hora). Nulo = sem lembrete próprio. */
+  reminderOffsetMin: integer('reminder_offset_min'),
 });
 
 /** Projetos. A Entrada (id 'inbox') é fixa e criada na migração e no boot. */

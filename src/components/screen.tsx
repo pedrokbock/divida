@@ -12,6 +12,22 @@ import { guardBanner } from '@/features/guard/permission-prompt';
 import { useGuardStatus } from '@/hooks/use-guard-status';
 import { useTheme } from '@/hooks/use-theme';
 
+/** Botão flutuante da tela. `false` (em `fab`) esconde; objeto personaliza. */
+export type ScreenFab = {
+  /** Rótulo (padrão: "Criar tarefa"). */
+  label?: string;
+  /** Versão estendida, com o rótulo ao lado do ícone. */
+  extended?: boolean;
+  /** Troca a ação. Sem isso abre a criação de tarefa, com projeto e seção se vierem. */
+  onPress?: () => void;
+  /** Criação aberta de dentro de um projeto herda o projeto... */
+  projectId?: string;
+  /** ...e a seção. */
+  sectionId?: string | null;
+  /** Esconde por fora (ex.: com uma folha aberta), além do esconder ao rolar. */
+  hidden?: boolean;
+};
+
 type ScreenProps = {
   children: ReactNode;
   /**
@@ -22,6 +38,12 @@ type ScreenProps = {
   tab?: boolean;
   /** Conteúdo fixo no rodapé, fora da rolagem (ex.: botão principal). */
   footer?: ReactNode;
+  /**
+   * Botão flutuante. Sem a prop: telas de aba mostram "Criar tarefa" e as outras não
+   * mostram nada. `false` esconde; um objeto troca ou liga o botão (tela de projeto passa
+   * `projectId`/`sectionId`, e a criação já abre nesse lugar).
+   */
+  fab?: false | ScreenFab;
 };
 
 /** Moldura padrão das telas: fundo do tema, rolagem, margens e largura máxima. */
@@ -36,11 +58,18 @@ function TabScreen(props: ScreenProps) {
   return <Frame {...props} top={banner ? <GuardBanner banner={banner} /> : null} />;
 }
 
-function Frame({ children, tab = false, footer, top }: ScreenProps & { top: ReactNode }) {
+function Frame({
+  children,
+  tab = false,
+  footer,
+  top,
+  fab: fabProp,
+}: ScreenProps & { top: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const topInset = tab ? insets.top : 0;
   const fab = useHideOnScroll();
+  const fabConfig: ScreenFab | null = fabProp === false ? null : (fabProp ?? (tab ? {} : null));
   const floatBottom = (tab ? BottomTabInset : insets.bottom) + Space.s4;
 
   return (
@@ -57,7 +86,7 @@ function Frame({ children, tab = false, footer, top }: ScreenProps & { top: Reac
         <ScrollView
           style={styles.flex}
           keyboardShouldPersistTaps="handled"
-          onScroll={tab ? fab.onScroll : undefined}
+          onScroll={fabConfig ? fab.onScroll : undefined}
           scrollEventThrottle={16}
           contentContainerStyle={[
             styles.content,
@@ -84,12 +113,30 @@ function Frame({ children, tab = false, footer, top }: ScreenProps & { top: Reac
           </View>
         ) : null}
         <UndoToastHost bottom={footer ? floatBottom + 72 : floatBottom} />
-        {tab ? (
-          <Fab label="Criar tarefa" onPress={() => router.push('/criar')} visible={fab.visible} />
+        {fabConfig ? (
+          <Fab
+            label={fabConfig.label ?? 'Criar tarefa'}
+            extended={fabConfig.extended}
+            visible={fab.visible && !fabConfig.hidden}
+            bottom={footer ? floatBottom + 72 : floatBottom}
+            onPress={fabConfig.onPress ?? (() => openCreate(fabConfig))}
+          />
         ) : null}
       </KeyboardAvoidingView>
     </GestureHandlerRootView>
   );
+}
+
+/** Abre a criação; de dentro de um projeto, já nesse projeto (e seção). */
+function openCreate({ projectId, sectionId }: ScreenFab) {
+  if (!projectId) {
+    router.push('/criar');
+    return;
+  }
+  router.push({
+    pathname: '/criar',
+    params: sectionId ? { projectId, sectionId } : { projectId },
+  });
 }
 
 const styles = StyleSheet.create({

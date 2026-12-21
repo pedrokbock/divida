@@ -1,4 +1,4 @@
-import { todayEmpty, todayHeadline } from './today';
+import { plannedTimeLabel, todayEmpty, todayHeadline } from './today';
 
 describe('todayHeadline', () => {
   it('conta tarefas e atrasadas', () => {
@@ -19,5 +19,15 @@ describe('todayEmpty', () => {
   });
   it('sem tarefa nenhuma, convida a criar', () => {
     expect(todayEmpty(0).title).toBe('Nenhuma tarefa aberta');
+  });
+});
+
+describe('plannedTimeLabel', () => {
+  it('soma as durações e some quando não há nenhuma', () => {
+    expect(
+      plannedTimeLabel([{ durationMin: 30 }, { durationMin: null }, { durationMin: 60 }]),
+    ).toBe('Tempo planejado: 1h30');
+    expect(plannedTimeLabel([{ durationMin: null }])).toBeNull();
+    expect(plannedTimeLabel([])).toBeNull();
   });
 });

@@ -7,17 +7,15 @@
 // nem rascunho solto (o único rascunho, antes do contrato, não se perde ao trocar de aba).
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
-import { GuardBanner } from '@/components/guard-banner';
-import { AppText, Button, Card, FilterChip, Fab, useHideOnScroll } from '@/components/ui';
-import { BottomTabInset, MaxContentWidth, Space } from '@/constants/theme';
+import { Screen } from '@/components/screen';
+import { AppText, Button, Card, FilterChip } from '@/components/ui';
+import { Space } from '@/constants/theme';
 import { rowsToCategoryApps } from '@/features/usage-control/categories-mapping';
 import { ALL_APP_CATEGORIES } from '@/core/rules-engine';
 import { useContractState } from '@/features/contract';
 import { useInstalledApps } from '@/features/contract/use-installed-apps';
-import { guardBanner } from '@/features/guard/permission-prompt';
 import { missingFor } from '@/features/permissions/requirements';
 import { useDebt } from '@/features/tasks';
 import {
@@ -38,7 +36,6 @@ import { UsageSection } from '@/features/usage-control/usage-section';
 import { NETWORK_CARDS, countOptions } from '@/features/usage-control/feature-catalog';
 import { variantFeatures } from '@/features/variant';
 import { useGuardStatus } from '@/hooks/use-guard-status';
-import { useTheme } from '@/hooks/use-theme';
 
 const VIEWS: { id: BlockView; label: string }[] = [
   { id: 'limits', label: 'Limites' },
@@ -47,9 +44,6 @@ const VIEWS: { id: BlockView; label: string }[] = [
 ];
 
 export default function BloqueioScreen() {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const fab = useHideOnScroll();
   const guard = useGuardStatus();
   const { active, scheduled } = useContractState();
   const { apps: installed, loading } = useInstalledApps();
@@ -105,119 +99,91 @@ export default function BloqueioScreen() {
       ? missingFor(needsShort ? ['blockApps', 'blockShortVideo'] : ['blockApps'], guard.missing)
       : [];
 
-  const banner = guardBanner(guard);
-  const topInset = insets.top;
-
   return (
-    <KeyboardAvoidingView
-      style={[styles.flex, { backgroundColor: theme.bg }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <Screen
+      tab
+      fab={
+        view === 'limits'
+          ? {
+              label: 'Adicionar limite',
+              extended: true,
+              hidden: sheetOpen,
+              onPress: () => setAddRequest((n) => n + 1),
+            }
+          : false
+      }
     >
-      {banner ? (
-        <View style={[styles.bannerWrap, { paddingTop: topInset + Space.s2 }]}>
-          <View style={styles.inner}>
-            <GuardBanner banner={banner} />
-          </View>
+      <>
+        <AppText variant="titleL" accessibilityRole="header">
+          Bloqueio
+        </AppText>
+
+        <StateCard state={state} hasDebt={debt.hasDebt} />
+
+        {missingForRules.length > 0 ? (
+          <Card variant="tonal" tone="warning">
+            <AppText variant="bodyStrong">Faltam permissões</AppText>
+            <AppText variant="caption">Sem elas o bloqueio não funciona direito.</AppText>
+            <Button
+              label="Ver as permissões"
+              variant="ghost"
+              size="sm"
+              onPress={() => router.push('/permissoes')}
+            />
+          </Card>
+        ) : null}
+
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {VIEWS.map((v) => (
+            <FilterChip
+              key={v.id}
+              label={v.label}
+              selected={view === v.id}
+              onPress={() => setView(v.id)}
+            />
+          ))}
         </View>
-      ) : null}
-      <ScrollView
-        style={styles.flex}
-        keyboardShouldPersistTaps="handled"
-        onScroll={fab.onScroll}
-        scrollEventThrottle={16}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: (banner ? 0 : topInset) + Space.s4,
-            paddingBottom: BottomTabInset + Space.s16,
-          },
-        ]}
-      >
-        <View style={styles.inner}>
-          <AppText variant="titleL" accessibilityRole="header">
-            Bloqueio
-          </AppText>
 
-          <StateCard state={state} hasDebt={debt.hasDebt} />
+        {view === 'limits' ? (
+          <LimitsView
+            active={active}
+            scheduled={scheduled}
+            installed={installed}
+            loadingApps={loading}
+            categoryApps={categoryApps}
+            usage={usage}
+            addRequest={addRequest}
+            onSheetOpenChange={setSheetOpen}
+          />
+        ) : null}
 
-          {missingForRules.length > 0 ? (
-            <Card variant="tonal" tone="warning">
-              <AppText variant="bodyStrong">Faltam permissões</AppText>
-              <AppText variant="caption">Sem elas o bloqueio não funciona direito.</AppText>
-              <Button
-                label="Ver as permissões"
-                variant="ghost"
-                size="sm"
-                onPress={() => router.push('/permissoes')}
-              />
-            </Card>
-          ) : null}
-
-          <View style={styles.tabs} accessibilityRole="tablist">
-            {VIEWS.map((v) => (
-              <FilterChip
-                key={v.id}
-                label={v.label}
-                selected={view === v.id}
-                onPress={() => setView(v.id)}
-              />
-            ))}
-          </View>
-
-          {view === 'limits' ? (
-            <LimitsView
-              active={active}
-              scheduled={scheduled}
+        {view === 'features' ? (
+          <View style={styles.stack}>
+            <FeatureCards installed={installed} usage={usage} />
+            <UsageSection
               installed={installed}
               loadingApps={loading}
-              categoryApps={categoryApps}
-              usage={usage}
-              addRequest={addRequest}
-              onSheetOpenChange={setSheetOpen}
+              title="Outros apps sempre bloqueados"
+              hide={NETWORK_CARDS.map((c) => c.packageName)}
             />
-          ) : null}
+            <CategoriesSection active={active} scheduled={scheduled} />
+          </View>
+        ) : null}
 
-          {view === 'features' ? (
-            <View style={styles.stack}>
-              <FeatureCards installed={installed} usage={usage} />
-              <UsageSection
-                installed={installed}
-                loadingApps={loading}
-                title="Outros apps sempre bloqueados"
-                hide={NETWORK_CARDS.map((c) => c.packageName)}
-              />
-              <CategoriesSection active={active} scheduled={scheduled} />
-            </View>
-          ) : null}
-
-          {view === 'debt' ? (
-            <DebtView
-              active={active}
-              scheduled={scheduled}
-              installed={installed}
-              loadingApps={loading}
-            />
-          ) : null}
-        </View>
-      </ScrollView>
-
-      {view === 'limits' ? (
-        <Fab
-          label="Adicionar limite"
-          extended
-          visible={fab.visible && !sheetOpen}
-          onPress={() => setAddRequest((n) => n + 1)}
-        />
-      ) : null}
-    </KeyboardAvoidingView>
+        {view === 'debt' ? (
+          <DebtView
+            active={active}
+            scheduled={scheduled}
+            installed={installed}
+            loadingApps={loading}
+          />
+        ) : null}
+      </>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  bannerWrap: { paddingHorizontal: Space.s4, alignItems: 'center' },
-  content: { paddingHorizontal: Space.s4, alignItems: 'center' },
-  inner: { width: '100%', maxWidth: MaxContentWidth, gap: Space.s4 },
   stack: { gap: Space.s6 },
   tabs: { flexDirection: 'row', gap: Space.s2 },
 });

@@ -1,13 +1,13 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import type { GuardHealthInfo } from 'focus-guard';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
-import { Spacing } from '@/constants/theme';
+import { AppText, Button, Card } from '@/components/ui';
+import { Space } from '@/constants/theme';
 import { ABSENCE_THRESHOLD_MS } from '@/core/rules-engine';
 import { getDeviceInfoSafe } from '@/features/guard/device-info';
 import { permissionGuide, UNKNOWN_DEVICE } from '@/features/guard/permission-guide';
@@ -23,7 +23,6 @@ import {
 } from '@/features/guard/health-view';
 import { guardNative, NO_HEALTH } from '@/features/guard/native';
 import { PERMISSION_KEYS, useGuardStatus } from '@/hooks/use-guard-status';
-import { useTheme } from '@/hooks/use-theme';
 import { now as clockNow } from '@/lib/clock';
 
 /** Espera curta antes de reler o estado do serviço (ele sobe e desce em segundo plano). */
@@ -49,7 +48,6 @@ async function loadData(): Promise<Data> {
 // batimento e intervalos desligados recentes. O diagnóstico detalhado fica numa
 // tela à parte, a partir daqui. A notificação "Bloqueio desligado" abre esta tela.
 export default function HealthScreen() {
-  const theme = useTheme();
   const guard = useGuardStatus();
   const [data, setData] = useState<Data | null>(null);
   const device = getDeviceInfoSafe();
@@ -106,7 +104,6 @@ export default function HealthScreen() {
   const steps = PERMISSION_KEYS.map((p) => ({ ...p, granted: guard.permissions[p.key] }));
   const pending = steps.filter((s) => !s.granted);
   const ok = guard.available && guard.serviceRunning && pending.length === 0;
-  const muted = { color: theme.textSecondary };
 
   return (
     <Screen>
@@ -141,29 +138,24 @@ export default function HealthScreen() {
         title="Serviço de bloqueio"
         hint="Roda em segundo plano com uma notificação fixa e aplica o bloqueio mesmo com o app fechado."
       >
-        <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
+        <Card style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={[styles.cardTitle, { color: theme.text }]}>Estado</Text>
-            <Text
-              style={[
-                styles.status,
-                { color: guard.serviceRunning ? theme.success : theme.danger },
-              ]}
-            >
+            <AppText variant="bodyStrong" style={styles.cardTitle}>
+              Estado
+            </AppText>
+            <AppText variant="label" color={guard.serviceRunning ? 'success' : 'danger'}>
               {guard.serviceRunning ? 'Rodando' : 'Parado'}
-            </Text>
+            </AppText>
           </View>
-          <Text
-            style={[
-              styles.why,
-              { color: hb === 'stale' && health.serviceEnabled ? theme.warning : muted.color },
-            ]}
+          <AppText
+            variant="caption"
+            color={hb === 'stale' && health.serviceEnabled ? 'warning' : 'textMuted'}
           >
             {describeHeartbeat(hbWall, now)}
             {hb === 'stale' && health.serviceEnabled
               ? ' Batimento atrasado: o Android pode ter matado o serviço.'
               : ''}
-          </Text>
+          </AppText>
           {guard.serviceRunning ? (
             <Button
               label="Parar serviço"
@@ -174,7 +166,7 @@ export default function HealthScreen() {
           ) : (
             <Button label="Iniciar serviço" onPress={startService} disabled={!guard.available} />
           )}
-        </View>
+        </Card>
       </Section>
 
       <Section title="Passo a passo" count={pending.length || undefined}>
@@ -185,33 +177,33 @@ export default function HealthScreen() {
           const info = permissionGuide(kind, deviceRef);
           const tip = info.tip;
           return (
-            <View
+            <Card
               key={kind}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.backgroundElement,
-                  borderLeftColor: granted ? theme.success : theme.warning,
-                },
-              ]}
+              variant={granted ? 'default' : 'tonal'}
+              tone={granted ? undefined : 'warning'}
+              style={styles.card}
             >
               <View style={styles.cardHeader}>
-                <Text style={[styles.cardTitle, { color: theme.text }]}>
+                <AppText variant="bodyStrong" style={styles.cardTitle}>
                   {`${index + 1}. ${info.title}`}
-                </Text>
-                <Text style={[styles.status, { color: granted ? theme.success : theme.warning }]}>
+                </AppText>
+                <AppText variant="label" color={granted ? 'success' : 'warning'}>
                   {granted ? '✓ Feito' : 'Falta'}
-                </Text>
+                </AppText>
               </View>
-              {!granted || tip ? <Text style={[styles.why, muted]}>{info.why}</Text> : null}
-              {tip ? <Text style={[styles.why, { color: theme.text }]}>{tip}</Text> : null}
+              {!granted || tip ? (
+                <AppText variant="caption" color="textMuted">
+                  {info.why}
+                </AppText>
+              ) : null}
+              {tip ? <AppText variant="caption">{tip}</AppText> : null}
               <Button
                 label={granted ? 'Abrir ajuste' : 'Resolver'}
                 variant={granted ? 'ghost' : 'secondary'}
                 onPress={() => guardNative.openPermissionSettings(kind)}
                 disabled={!guard.available}
               />
-            </View>
+            </Card>
           );
         })}
       </Section>
@@ -222,25 +214,27 @@ export default function HealthScreen() {
         hint={`Com contrato ativo, cada período desligado com mais de ${formatDurationMs(ABSENCE_THRESHOLD_MS)} de tela ligada vira uma tarefa vencida "Explicar ausência do bloqueio".`}
       >
         {!data ? (
-          <Text style={[styles.why, muted]}>Carregando…</Text>
+          <AppText variant="caption" color="textMuted">
+            Carregando…
+          </AppText>
         ) : data.rows.length === 0 ? (
-          <Text style={[styles.why, muted]}>Nenhum período desligado registrado.</Text>
+          <AppText variant="caption" color="textMuted">
+            Nenhum período desligado registrado.
+          </AppText>
         ) : (
           data.rows.map((row) => (
-            <View
+            <Card
               key={row.key}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.backgroundElement,
-                  borderLeftColor: row.tone === 'info' ? theme.textSecondary : theme[row.tone],
-                },
-              ]}
+              variant={row.tone === 'info' ? 'default' : 'tonal'}
+              tone={row.tone === 'info' ? undefined : row.tone}
+              style={styles.card}
             >
-              <Text style={[styles.cardTitle, { color: theme.text }]}>{row.title}</Text>
-              <Text style={[styles.why, { color: theme.text }]}>{row.period}</Text>
-              <Text style={[styles.why, muted]}>{row.detail}</Text>
-            </View>
+              <AppText variant="bodyStrong">{row.title}</AppText>
+              <AppText variant="caption">{row.period}</AppText>
+              <AppText variant="caption" color="textMuted">
+                {row.detail}
+              </AppText>
+            </Card>
           ))
         )}
       </Section>
@@ -254,31 +248,23 @@ export default function HealthScreen() {
         <Button label="Atualizar" variant="ghost" onPress={refreshAll} />
       </Section>
 
-      <Text style={[styles.device, muted]}>
+      <AppText variant="caption" color="textMuted" style={styles.device}>
         {device.ok
           ? `Aparelho: ${device.info.manufacturer} ${device.info.model}, Android ${device.info.release} (API ${device.info.sdk})`
           : 'Aparelho: informação indisponível'}
-      </Text>
+      </AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: Spacing.three,
-    borderRadius: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: 'transparent',
-    gap: Spacing.two,
-  },
+  card: { gap: Space.s2 },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Space.s2,
   },
-  cardTitle: { fontSize: 16, fontWeight: 700, flex: 1 },
-  status: { fontSize: 14, fontWeight: 700 },
-  why: { fontSize: 14, lineHeight: 20 },
-  device: { fontSize: 12, textAlign: 'center' },
+  cardTitle: { flex: 1 },
+  device: { textAlign: 'center' },
 });

@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+import { Card, type CardTone } from './ui/card';
+import { Icon } from './ui/icon';
+import type { IconName } from './ui/icon-map';
+import { AppText } from './ui/text';
 
 export type NoticeTone = 'danger' | 'warning' | 'info' | 'success';
 
@@ -10,14 +15,21 @@ type NoticeProps = {
   tone?: NoticeTone;
   title: string;
   children?: ReactNode;
-  /** Se tiver, o aviso inteiro vira botão (com "Toque para ..." no fim). */
+  /** Se tiver, o aviso inteiro vira botão (com a ação no fim). */
   onPress?: () => void;
   actionLabel?: string;
-  /** Faixa forte (fundo cheio), pra dívida. */
+  /** Faixa forte, pra dívida: cartão tonal com ícone de alerta. */
   strong?: boolean;
 };
 
-/** Aviso em caixa colorida: dívida, permissão faltando, erro, explicação. */
+const ICON: Record<NoticeTone, IconName | null> = {
+  danger: 'alert',
+  warning: 'alert',
+  success: 'check',
+  info: null,
+};
+
+/** Aviso em cartão: dívida, permissão faltando, erro, explicação. Mesma API de antes. */
 export function Notice({
   tone = 'info',
   title,
@@ -27,81 +39,49 @@ export function Notice({
   strong = false,
 }: NoticeProps) {
   const theme = useTheme();
-
-  const colors = {
-    danger: { soft: theme.dangerSoft, main: theme.danger },
-    warning: { soft: theme.warningSoft, main: theme.warning },
-    info: { soft: theme.backgroundElement, main: theme.text },
-    success: { soft: theme.successSoft, main: theme.success },
-  }[tone];
-
-  const bg = strong ? colors.main : colors.soft;
-  const titleColor = strong ? (tone === 'danger' ? theme.onDanger : theme.background) : colors.main;
-  const bodyColor = strong ? titleColor : theme.text;
-
-  const content = (
-    <>
-      <Text style={[styles.title, { color: titleColor }]}>{title}</Text>
-      {isPlainText(children) ? (
-        <Text style={[styles.body, { color: bodyColor }]}>{children}</Text>
-      ) : (
-        children
-      )}
-      {onPress && actionLabel ? (
-        <Text style={[styles.action, { color: titleColor }]}>{actionLabel} ›</Text>
-      ) : null}
-    </>
-  );
-
-  if (onPress) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.box,
-          { backgroundColor: bg, borderColor: colors.main, opacity: pressed ? 0.8 : 1 },
-        ]}
-      >
-        {content}
-      </Pressable>
-    );
-  }
+  const cardTone: CardTone | undefined = tone === 'info' ? undefined : tone;
+  const accent = tone === 'info' ? theme.text : theme[tone];
+  const icon = ICON[tone];
+  const plain = isPlainText(children);
 
   return (
-    <View
-      accessibilityRole={tone === 'danger' ? 'alert' : undefined}
-      style={[styles.box, { backgroundColor: bg, borderColor: colors.main }]}
+    <Card
+      variant={cardTone ? (strong ? 'hero' : 'tonal') : 'default'}
+      tone={cardTone}
+      onPress={onPress}
+      accessibilityLabel={onPress ? `${title}. ${actionLabel ?? ''}` : undefined}
+      style={strong ? { padding: Space.s4 } : undefined}
     >
-      {content}
-    </View>
+      <View
+        accessibilityRole={tone === 'danger' && !onPress ? 'alert' : undefined}
+        style={{ gap: Space.s1 }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.s2 }}>
+          {icon ? <Icon name={icon} size={18} color={accent} /> : null}
+          <AppText variant="bodyStrong" style={{ color: accent, flex: 1 }}>
+            {title}
+          </AppText>
+        </View>
+        {plain ? (
+          <AppText variant="body" color="text">
+            {children}
+          </AppText>
+        ) : (
+          children
+        )}
+        {onPress && actionLabel ? (
+          <AppText variant="label" style={{ color: accent, marginTop: Space.s1 }}>
+            {actionLabel}
+          </AppText>
+        ) : null}
+      </View>
+    </Card>
   );
 }
 
 /** Texto solto (ou vários pedaços de texto) precisa ir dentro de <Text>, senão a View quebra. */
 function isPlainText(children: ReactNode): boolean {
+  if (children === undefined || children === null || children === false) return false;
   const parts = Array.isArray(children) ? children : [children];
   return parts.every((p) => typeof p === 'string' || typeof p === 'number');
 }
-
-const styles = StyleSheet.create({
-  box: {
-    padding: Spacing.three,
-    borderRadius: 12,
-    borderLeftWidth: 4,
-    gap: Spacing.one,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: 700,
-  },
-  body: {
-    fontSize: 14,
-    lineHeight: 20,
-  },
-  action: {
-    fontSize: 14,
-    fontWeight: 700,
-    marginTop: Spacing.one,
-  },
-});

@@ -38,6 +38,7 @@ import { categoryRulesSchema, parseRules, timeLimitsSchema } from '@/features/co
 
 export const BACKUP_APP_ID = 'divida';
 /**
+ * 7: lembrete próprio da tarefa (`reminderOffsetMin`). Backup 1 a 6 não tem e importa sem lembrete.
  * 6: descrição e duração da tarefa (`description`, `durationMin`). Backup 1 a 5 não tem e
  *   importa sem descrição e sem duração.
  * 5: limite de tempo por dia (ADR 0017): `timeLimits` no contrato. Backup 1 a 4 não
@@ -49,7 +50,7 @@ export const BACKUP_APP_ID = 'divida';
  * prioridade, sub-tarefas, data planejada e prazo nulo. O 2 (contratos com `rules`,
  * 18/12/2026) e o 1 (`apps` e `content`) ainda importam: o que faltar ganha o padrão.
  */
-export const BACKUP_FORMAT_VERSION = 6;
+export const BACKUP_FORMAT_VERSION = 7;
 
 /**
  * Chaves de settings que são do aparelho, não do usuário: não saem no backup e,
@@ -101,6 +102,8 @@ export interface BackupTask {
   /** Formato 6 em diante; ausente nos anteriores = sem descrição. */
   description: string | null;
   durationMin: number | null;
+  /** Formato 7 em diante; ausente nos anteriores = sem lembrete próprio. */
+  reminderOffsetMin: number | null;
 }
 
 /** Etiqueta aplicada a uma tarefa. */
@@ -517,6 +520,8 @@ const TASK_FIELDS = [
   // Formato 6 em diante.
   'description',
   'durationMin',
+  // Formato 7 em diante.
+  'reminderOffsetMin',
 ] as const;
 
 function readTask(r: FieldReader, out: Collector, where: string): BackupTask | undefined {
@@ -542,6 +547,7 @@ function readTask(r: FieldReader, out: Collector, where: string): BackupTask | u
     sortOrder: r.optionalInt('sortOrder', 0, MAX_TIMESTAMP, 0),
     description: r.optionalStringOrNull('description'),
     durationMin: r.optionalIntOrNull('durationMin', 1, 1440),
+    reminderOffsetMin: r.optionalIntOrNull('reminderOffsetMin', 0, 10_080),
   };
   task.plannedAt = r.optionalTimestampOrNull('plannedAt', task.dueAt ?? null);
   if (!complete(task)) return undefined;

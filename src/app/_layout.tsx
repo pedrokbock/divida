@@ -15,6 +15,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { Colors, DisplayFont } from '@/constants/theme';
 import { db } from '@/data/db';
 import { useAppBootstrap } from '@/features/bootstrap';
+import { useOnboardingRedirect } from '@/features/onboarding';
 import migrations from '../../drizzle/migrations';
 
 SplashScreen.preventAutoHideAsync();
@@ -89,6 +90,8 @@ export default function RootLayout() {
 function AppStack() {
   // Snapshot do bloqueio, eventos nativos e notificações (só depois das migrações).
   useAppBootstrap();
+  // Primeiro uso: abre o onboarding uma vez (marca em settings).
+  useOnboardingRedirect();
 
   return (
     <Stack
@@ -107,6 +110,10 @@ function AppStack() {
           headerShown: false,
           contentStyle: { backgroundColor: 'transparent' },
         }}
+      />
+      <Stack.Screen
+        name="onboarding"
+        options={{ headerShown: false, gestureEnabled: false, animation: 'fade' }}
       />
       <Stack.Screen name="tarefa/nova" options={{ title: 'Nova tarefa', presentation: 'modal' }} />
       <Stack.Screen name="tarefa/[id]" options={{ title: 'Tarefa' }} />

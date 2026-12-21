@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `reminder_offset_min` integer;

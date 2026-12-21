@@ -230,7 +230,7 @@ export function ProjectScreen() {
       : [];
 
   return (
-    <Screen footer={undoFooter}>
+    <Screen footer={undoFooter} fab={{ projectId: project.id }}>
       <Stack.Screen
         options={{
           title: project.name,

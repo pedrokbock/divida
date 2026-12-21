@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { AppText, Icon } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -16,28 +17,31 @@ export function PathIllustration({ trail, granted }: { trail: string[]; granted:
     <View
       accessible
       accessibilityLabel={`Caminho nos menus: ${trail.join(', depois ')}.`}
-      style={[styles.frame, { backgroundColor: theme.background, borderColor: theme.border }]}
+      style={[styles.frame, { backgroundColor: theme.bg, borderColor: theme.border }]}
     >
       {trail.map((label, i) => {
         const isLast = i === last;
         return (
-          <View key={`${i}-${label}`} style={{ paddingLeft: Math.min(i, 4) * 10 }}>
+          <View key={`${i}-${label}`} style={{ paddingLeft: Math.min(i, 4) * Space.s2 }}>
             <View
               style={[
                 styles.row,
                 {
-                  backgroundColor: isLast ? theme.backgroundSelected : theme.backgroundElement,
+                  backgroundColor: isLast ? theme.surfaceActive : theme.surface,
                   borderColor: isLast ? theme.primary : 'transparent',
                 },
               ]}
             >
-              <Text style={[styles.index, { color: theme.textSecondary }]}>{i + 1}</Text>
-              <Text
+              <AppText variant="micro" color="textMuted" style={styles.index}>
+                {i + 1}
+              </AppText>
+              <AppText
+                variant={isLast ? 'bodyStrong' : 'bodyMedium'}
                 numberOfLines={2}
-                style={[styles.label, { color: theme.text, fontWeight: isLast ? 700 : 500 }]}
+                style={styles.label}
               >
                 {label}
-              </Text>
+              </AppText>
               {isLast ? (
                 <View
                   style={[
@@ -49,14 +53,14 @@ export function PathIllustration({ trail, granted }: { trail: string[]; granted:
                     style={[
                       styles.knob,
                       {
-                        backgroundColor: granted ? theme.onPrimary : theme.textSecondary,
+                        backgroundColor: granted ? theme.onPrimary : theme.textMuted,
                         alignSelf: granted ? 'flex-end' : 'flex-start',
                       },
                     ]}
                   />
                 </View>
               ) : (
-                <Text style={[styles.chevron, { color: theme.textSecondary }]}>{'›'}</Text>
+                <Icon name="chevron-right" size={20} color={theme.textMuted} />
               )}
             </View>
           </View>
@@ -68,24 +72,23 @@ export function PathIllustration({ trail, granted }: { trail: string[]; granted:
 
 const styles = StyleSheet.create({
   frame: {
-    borderRadius: 16,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    padding: Spacing.two,
-    gap: 6,
+    padding: Space.s2,
+    gap: Space.s1,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    borderRadius: 12,
+    gap: Space.s2,
+    borderRadius: Radius.sm,
     borderWidth: 1.5,
-    paddingVertical: 10,
-    paddingHorizontal: Spacing.two,
-    minHeight: 44,
+    paddingVertical: Space.s2,
+    paddingHorizontal: Space.s2,
+    minHeight: 48,
   },
-  index: { fontSize: 12, fontWeight: 700, width: 14, textAlign: 'center' },
-  label: { flex: 1, fontSize: 14 },
-  chevron: { fontSize: 20, lineHeight: 22 },
-  track: { width: 38, height: 22, borderRadius: 11, padding: 3, justifyContent: 'center' },
-  knob: { width: 16, height: 16, borderRadius: 8 },
+  index: { width: 14, textAlign: 'center' },
+  label: { flex: 1 },
+  track: { width: 38, height: 22, borderRadius: Radius.full, padding: 3, justifyContent: 'center' },
+  knob: { width: 16, height: 16, borderRadius: Radius.full },
 });

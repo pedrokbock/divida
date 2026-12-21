@@ -32,10 +32,42 @@ export interface PlannedReminder {
   body: string;
   /** `urgent` usa o canal de alta importância que passa pelo silencioso. */
   channel: 'tasks' | 'urgent';
+  /** Lembrete próprio da tarefa (escolhido no detalhe). Nunca vira alarme em tela cheia. */
+  own?: boolean;
 }
 
 /** Tarefas que o planejamento lê: a lista completa, pra achar quem de fato cobra. */
 type ReminderTask = Task;
+
+/** Antecedências oferecidas pro lembrete próprio da tarefa (minutos antes do prazo). */
+export const OWN_REMINDER_CHOICES = [
+  { minutes: 0, label: 'Na hora' },
+  { minutes: 10, label: '10 min antes' },
+  { minutes: 60, label: '1 h antes' },
+  { minutes: 24 * 60, label: '1 dia antes' },
+] as const;
+
+const OWN_SUFFIX = 'own';
+
+/** Texto curto da antecedência, ou null se não for uma das opções. */
+export function ownReminderLabel(minutes: number | null): string | null {
+  return OWN_REMINDER_CHOICES.find((c) => c.minutes === minutes)?.label ?? null;
+}
+
+function ownReminderBody(title: string, minutes: number): string {
+  if (minutes === 0) return `Vence agora: ${title}.`;
+  const when =
+    minutes % (24 * 60) === 0
+      ? minutes === 24 * 60
+        ? '1 dia'
+        : `${minutes / (24 * 60)} dias`
+      : minutes % 60 === 0
+        ? minutes === 60
+          ? '1 hora'
+          : `${minutes / 60} horas`
+        : `${minutes} minutos`;
+  return `Vence em ${when}: ${title}.`;
+}
 
 const END_OF_DAY_SUFFIX = 'eod';
 const URGENT_SUFFIX = 'urgent';
@@ -68,6 +100,7 @@ export const MORNING_SECOND_HOUR = 10;
 export const MORNING_SECOND_IDENTIFIER = 'morning-second';
 
 export const TASK_REMINDER_TITLE = 'Tarefa perto de vencer';
+export const OWN_REMINDER_TITLE = 'Lembrete da tarefa';
 export const END_OF_DAY_TITLE = 'Falta cumprir o dia';
 export const URGENT_TITLE = 'P1 vencendo agora';
 export const MORNING_SECOND_TITLE = 'Ainda dá pra planejar o dia';
@@ -81,6 +114,11 @@ export interface ReminderOptions {
   endOfDayEnabled?: boolean;
   /** Liga o lembrete urgente das P1 (padrão: desligado). */
   urgentP1Enabled?: boolean;
+  /**
+   * Liga os avisos automáticos (1h, 15 min, 21h e urgente). Desligado, sobram só os
+   * lembretes próprios das tarefas, que o Pedro escolheu à mão (padrão: ligado).
+   */
+  autoEnabled?: boolean;
 }
 
 /**
@@ -95,12 +133,39 @@ export function planTaskReminders(
   now: number,
   options: ReminderOptions,
 ): PlannedReminder[] {
-  const { utcOffset, endOfDayEnabled = true, urgentP1Enabled = false } = options;
+  const {
+    utcOffset,
+    endOfDayEnabled = true,
+    urgentP1Enabled = false,
+    autoEnabled = true,
+  } = options;
   const planned: PlannedReminder[] = [];
   const push = (r: PlannedReminder) => {
     if (r.fireAt > now) planned.push(r);
   };
   for (const task of chargingTasks(tasks)) {
+    const own = task.reminderOffsetMin;
+    if (own !== null && own !== undefined && own >= 0) {
+      const fireAt = task.dueAt - own * MINUTE_MS;
+      // Se coincide com um aviso automático ativo da mesma tarefa, não duplica.
+      const duplicate =
+        autoEnabled &&
+        (TASK_REMINDER_OFFSETS.some((o) => o.beforeMs === own * MINUTE_MS) ||
+          (urgentP1Enabled && task.priority === 1 && own * MINUTE_MS === URGENT_BEFORE_MS));
+      if (!duplicate) {
+        push({
+          identifier: `${TASK_REMINDER_PREFIX}${task.id}:${OWN_SUFFIX}`,
+          taskId: task.id,
+          fireAt,
+          title: OWN_REMINDER_TITLE,
+          body: ownReminderBody(task.title, own),
+          // P1 mantém o canal urgente (passa pelo silencioso), mas sem alarme em tela cheia.
+          channel: task.priority === 1 ? 'urgent' : 'tasks',
+          own: true,
+        });
+      }
+    }
+    if (!autoEnabled) continue;
     for (const offset of TASK_REMINDER_OFFSETS) {
       push({
         identifier: taskReminderIdentifier(task.id, offset.beforeMs),

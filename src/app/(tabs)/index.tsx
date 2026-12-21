@@ -12,7 +12,7 @@ import { AppText, Button, EmptyState } from '@/components/ui';
 import { Space } from '@/constants/theme';
 import { AgendaSection } from '@/features/calendar';
 import { useOpenTasks, type TaskView } from '@/features/tasks';
-import { todayEmpty, todayHeadline } from '@/features/tasks/today';
+import { plannedTimeLabel, todayEmpty, todayHeadline } from '@/features/tasks/today';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -24,6 +24,7 @@ export default function TodayScreen() {
   const visible = overdue.length + today.length;
   const elsewhere = upcoming.length + undated.length;
   const empty = todayEmpty(elsewhere);
+  const planned = plannedTimeLabel([...overdue, ...today]);
 
   const open = (task: TaskView) =>
     router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
@@ -44,6 +45,11 @@ export default function TodayScreen() {
           {' · '}
           {capitalize(format(now, "EEE, d 'de' MMM", { locale: ptBR }))}
         </AppText>
+        {planned ? (
+          <AppText variant="caption" color="textMuted">
+            {planned}
+          </AppText>
+        ) : null}
       </View>
 
       {visible === 0 ? (

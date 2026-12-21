@@ -2,15 +2,15 @@
 // hoje e a de amanhã sozinho (regra em src/core/rules-engine/routine.ts). Mudar
 // ou apagar uma rotina só vale pras próximas tarefas.
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { ChoiceChips } from '@/components/choice-chips';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { TextField } from '@/components/text-field';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { AppText, Button, Card, EmptyState, ListRow } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
 import {
   ALL_WEEKDAYS,
   WORKDAYS,
@@ -40,33 +40,34 @@ function timeLabel(r: Pick<Routine, 'kind' | 'time'>): string {
 }
 
 export default function RoutinesScreen() {
-  const theme = useTheme();
   const routines = useRoutines();
   const [draft, setDraft] = useState<RoutineDraft | null>(null);
 
   return (
     <Screen>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+        <AppText variant="titleL" accessibilityRole="header">
           Rotinas
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
+        </AppText>
+        <AppText color="textMuted">
           O que você faz sempre, sem decidir todo dia. O app cria a tarefa de hoje e a de amanhã nos
           dias escolhidos. A de amanhã já chega travada: não dá pra apagar, só concluir.
-        </Text>
+        </AppText>
       </View>
 
       {draft ? (
         <RoutineForm draft={draft} onChange={setDraft} onDone={() => setDraft(null)} />
       ) : (
-        <Button label="Nova rotina" variant="primary" onPress={() => setDraft({ ...EMPTY })} />
+        <Button label="Nova rotina" icon="plus" onPress={() => setDraft({ ...EMPTY })} fullWidth />
       )}
 
       <Section title="Suas rotinas" count={routines.length}>
         {routines.length === 0 ? (
-          <Text style={[styles.empty, { color: theme.textSecondary }]}>
-            Nenhuma rotina ainda. Ex.: &quot;Treinar&quot;, seg, qua e sex às 7h.
-          </Text>
+          <EmptyState
+            kind="upcoming"
+            title="Nenhuma rotina ainda"
+            message='Ex.: "Treinar", seg, qua e sex às 7h.'
+          />
         ) : (
           routines.map((r) => (
             <RoutineCard key={r.id} routine={r} onEdit={() => setDraft({ ...r })} />
@@ -103,44 +104,28 @@ function RoutineCard({ routine, onEdit }: { routine: Routine; onEdit: () => void
     );
   }
 
+  const meta = `${describeWeekdays(routine.days)} · ${timeLabel(routine)}${routine.active ? '' : ' · pausada'}`;
+
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: theme.backgroundElement,
-          borderColor: theme.border,
-          opacity: routine.active ? 1 : 0.6,
-        },
-      ]}
-    >
-      <View style={styles.cardTop}>
-        <View style={styles.cardText}>
-          <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={2}>
-            {routine.title}
-          </Text>
-          <Text style={[styles.cardMeta, { color: theme.textSecondary }]}>
-            {describeWeekdays(routine.days)} · {timeLabel(routine)}
-            {routine.active ? '' : ' · pausada'}
-          </Text>
-        </View>
-        <Switch
-          accessibilityLabel={`Rotina ${routine.title} ativa`}
-          value={routine.active}
-          onValueChange={(v) => void toggle(v)}
-          trackColor={{ true: theme.primary, false: theme.backgroundSelected }}
-          thumbColor={theme.text}
-        />
-      </View>
+    <Card style={{ opacity: routine.active ? 1 : 0.6 }}>
+      <ListRow
+        title={routine.title}
+        subtitle={meta}
+        trailing={
+          <Switch
+            accessibilityLabel={`Rotina ${routine.title} ativa`}
+            value={routine.active}
+            onValueChange={(v) => void toggle(v)}
+            trackColor={{ true: theme.primary, false: theme.surfaceActive }}
+            thumbColor={theme.text}
+          />
+        }
+      />
       <View style={styles.cardActions}>
-        <Pressable accessibilityRole="button" onPress={onEdit} hitSlop={8}>
-          <Text style={[styles.action, { color: theme.primary }]}>Editar</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={remove} hitSlop={8}>
-          <Text style={[styles.action, { color: theme.textSecondary }]}>Apagar</Text>
-        </Pressable>
+        <Button label="Editar" variant="ghost" size="sm" icon="edit" onPress={onEdit} />
+        <Button label="Apagar" variant="ghost" size="sm" icon="trash" onPress={remove} />
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -187,7 +172,7 @@ function RoutineForm({
   }
 
   return (
-    <View style={[styles.form, { borderColor: theme.border }]}>
+    <Card style={styles.form}>
       <TextField
         label={editing ? 'Editar rotina' : 'Nova rotina'}
         value={draft.title}
@@ -198,7 +183,9 @@ function RoutineForm({
       />
 
       <View style={styles.field}>
-        <Text style={[styles.label, { color: theme.textSecondary }]}>Prazo</Text>
+        <AppText variant="label" color="textMuted">
+          Prazo
+        </AppText>
         <ChoiceChips<TaskKind>
           layout="segmented"
           accessibilityLabel="Prazo da rotina"
@@ -221,7 +208,9 @@ function RoutineForm({
       </View>
 
       <View style={styles.field}>
-        <Text style={[styles.label, { color: theme.textSecondary }]}>Dias</Text>
+        <AppText variant="label" color="textMuted">
+          Dias
+        </AppText>
         <ChoiceChips<'all' | 'work'>
           layout="segmented"
           accessibilityLabel="Atalhos de dias"
@@ -242,18 +231,19 @@ function RoutineForm({
                 accessibilityLabel={DAY_NAMES[d]}
                 accessibilityState={{ checked: on }}
                 onPress={() => toggleDay(d)}
+                hitSlop={4}
                 style={({ pressed }) => [
                   styles.day,
                   {
-                    backgroundColor: on ? theme.primary : theme.backgroundElement,
+                    backgroundColor: on ? theme.primary : theme.surface,
                     borderColor: on ? theme.primary : theme.border,
                     opacity: pressed ? 0.75 : 1,
                   },
                 ]}
               >
-                <Text style={[styles.dayText, { color: on ? theme.onPrimary : theme.text }]}>
+                <AppText variant="bodyStrong" style={{ color: on ? theme.onPrimary : theme.text }}>
                   {DAY_LETTERS[d]}
-                </Text>
+                </AppText>
               </Pressable>
             );
           })}
@@ -268,38 +258,27 @@ function RoutineForm({
 
       <Button
         label={editing ? 'Salvar rotina' : 'Criar rotina'}
-        variant="primary"
         onPress={() => void submit()}
         loading={busy}
+        fullWidth
       />
-      <Button label="Cancelar" variant="secondary" onPress={onDone} disabled={busy} />
-    </View>
+      <Button label="Cancelar" variant="secondary" onPress={onDone} disabled={busy} fullWidth />
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: Spacing.one },
-  title: { fontSize: 30, fontFamily: DisplayFont.bold, lineHeight: 36, letterSpacing: -0.5 },
-  subtitle: { fontSize: 15, lineHeight: 21 },
-  empty: { fontSize: 15, lineHeight: 21 },
-  card: { borderRadius: 16, borderWidth: 1, padding: Spacing.three, gap: Spacing.two },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  cardText: { flex: 1, gap: 2 },
-  cardTitle: { fontSize: 17, fontWeight: 600 },
-  cardMeta: { fontSize: 13 },
-  cardActions: { flexDirection: 'row', gap: Spacing.four },
-  action: { fontSize: 14, fontWeight: 700, paddingVertical: Spacing.one },
-  form: { gap: Spacing.three, borderWidth: 1, borderRadius: 16, padding: Spacing.three },
-  field: { gap: Spacing.two },
-  label: { fontSize: 13, fontWeight: 600 },
+  header: { gap: Space.s1 },
+  cardActions: { flexDirection: 'row', gap: Space.s2, paddingHorizontal: Space.s2 },
+  form: { gap: Space.s3 },
+  field: { gap: Space.s2 },
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   day: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayText: { fontSize: 15, fontWeight: 700 },
 });

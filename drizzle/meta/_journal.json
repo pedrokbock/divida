@@ -57,6 +57,13 @@
       "when": 1797810951793,
       "tag": "0007_descricao_duracao",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797812804464,
+      "tag": "0008_lembrete_por_tarefa",
+      "breakpoints": true
     }
   ]
 }

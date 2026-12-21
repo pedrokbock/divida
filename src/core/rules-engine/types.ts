@@ -107,6 +107,11 @@ export interface Task {
   description: string | null;
   /** Duração planejada em minutos. Nulo = sem duração. Não cobra nada. */
   durationMin: number | null;
+  /**
+   * Lembrete próprio: minutos antes do prazo (0 = na hora). Nulo = sem lembrete próprio.
+   * Só avisa; nunca muda prazo nem dívida.
+   */
+  reminderOffsetMin: number | null;
 }
 
 /** Valores de organização de uma tarefa recém-criada, sem projeto, data planejada nem pai. */
@@ -120,6 +125,7 @@ export const TASK_DEFAULTS = {
   sortOrder: 0,
   description: null,
   durationMin: null,
+  reminderOffsetMin: null,
 } as const satisfies Partial<Task>;
 
 /** Projeto (a Entrada é o projeto fixo `INBOX_PROJECT_ID`). */

@@ -1,12 +1,11 @@
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { TextField } from '@/components/text-field';
+import { AppText, Button } from '@/components/ui';
 import {
   canImportNow,
   exportBackup,
@@ -18,7 +17,6 @@ import {
   type ShareOutcome,
 } from '@/features/backup';
 import type { Result } from '@/core/rules-engine';
-import { useTheme } from '@/hooks/use-theme';
 
 type ImportState =
   | { kind: 'checking' }
@@ -32,7 +30,6 @@ type Busy = null | 'file' | 'text';
 // importar escolhendo o arquivo ou colando o texto. O import só vale com o app
 // vazio (ver features/backup).
 export default function BackupScreen() {
-  const theme = useTheme();
   const [exported, setExported] = useState<ExportedBackup | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -144,7 +141,9 @@ export default function BackupScreen() {
 
       <Section title="Importar">
         {importState.kind === 'checking' ? (
-          <Text style={[styles.muted, { color: theme.textSecondary }]}>Conferindo os dados…</Text>
+          <AppText variant="body" color="textMuted">
+            Conferindo os dados…
+          </AppText>
         ) : null}
 
         {importState.kind === 'blocked' ? (
@@ -161,10 +160,10 @@ export default function BackupScreen() {
 
         {importState.kind === 'ready' ? (
           <>
-            <Text style={[styles.muted, { color: theme.textSecondary }]}>
+            <AppText variant="body" color="textMuted">
               Só funciona com o app vazio (aparelho novo ou reinstalado). Escolha o arquivo .json
               que você exportou.
-            </Text>
+            </AppText>
             <Button
               label="Escolher arquivo"
               onPress={() => void onPickFile()}
@@ -176,9 +175,9 @@ export default function BackupScreen() {
                 {importError}
               </Notice>
             ) : null}
-            <Text style={[styles.muted, { color: theme.textSecondary }]}>
+            <AppText variant="body" color="textMuted">
               Ou cole abaixo o texto inteiro do backup.
-            </Text>
+            </AppText>
             <TextField
               label="Conteúdo do backup"
               value={text}
@@ -217,7 +216,3 @@ function exportMessage(backup: ExportedBackup, outcome: ShareOutcome | null): st
           : '';
   return [`${backup.summary}.`, saved, shared].filter(Boolean).join(' ');
 }
-
-const styles = StyleSheet.create({
-  muted: { fontSize: 14, lineHeight: 20 },
-});

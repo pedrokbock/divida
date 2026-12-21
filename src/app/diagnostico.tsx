@@ -1,13 +1,13 @@
 import Constants from 'expo-constants';
 import { Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
-import { Spacing } from '@/constants/theme';
+import { AppText, Button, Card } from '@/components/ui';
+import { Space } from '@/constants/theme';
 import type { Timeline, TimelineEntry } from '@/core/rules-engine';
 import type { GuardEventRow } from '@/data/guard-events-repo';
 import { getDeviceInfoSafe } from '@/features/guard/device-info';
@@ -34,10 +34,7 @@ import { syncNativeGuardEvents } from '@/features/guard/events-sync';
 import { guardNative } from '@/features/guard/native';
 import { refreshGuardSnapshot } from '@/features/guard/snapshot';
 import { PERMISSION_KEYS, useGuardStatus } from '@/hooks/use-guard-status';
-import { useTheme } from '@/hooks/use-theme';
 import { now as clockNow, utcOffset } from '@/lib/clock';
-
-type Theme = ReturnType<typeof useTheme>;
 
 interface Data {
   now: number;
@@ -46,11 +43,6 @@ interface Data {
   storedVersion: string | null;
   compiled: Timeline | null;
   compileError: string | null;
-}
-
-function toneColor(theme: Theme, tone: EventTone): string {
-  if (tone === 'info') return theme.textSecondary;
-  return theme[tone];
 }
 
 async function loadAll(): Promise<Data> {
@@ -76,7 +68,6 @@ async function loadAll(): Promise<Data> {
 // Diagnóstico do bloqueio: permissões, serviço, eventos nativos, timeline e
 // aparelho numa tela só, pra entender sem logcat por que algo não bloqueou.
 export default function DiagnosticsScreen() {
-  const theme = useTheme();
   const guard = useGuardStatus();
   const [data, setData] = useState<Data | null>(null);
   const [busy, setBusy] = useState<'sync' | 'snapshot' | null>(null);
@@ -113,10 +104,6 @@ export default function DiagnosticsScreen() {
     }
   }
 
-  const textStyle = { color: theme.text };
-  const mutedStyle = { color: theme.textSecondary };
-  const cardStyle = [styles.card, { backgroundColor: theme.backgroundElement }];
-
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Diagnóstico do bloqueio' }} />
@@ -129,39 +116,45 @@ export default function DiagnosticsScreen() {
       ) : null}
 
       <Section title="Permissões e serviço">
-        <View style={cardStyle}>
+        <Card style={styles.card}>
           {PERMISSION_KEYS.map(({ kind, key }) => {
             const granted = guard.permissions[key];
             return (
               <View key={kind} style={styles.row}>
-                <Text style={[styles.rowLabel, textStyle]}>{PERMISSION_LABEL[kind]}</Text>
+                <AppText variant="bodyMedium" style={styles.rowLabel}>
+                  {PERMISSION_LABEL[kind]}
+                </AppText>
                 {granted ? (
-                  <Text style={[styles.status, { color: theme.success }]}>OK</Text>
+                  <AppText variant="label" color="success">
+                    OK
+                  </AppText>
                 ) : (
                   <Pressable
                     accessibilityRole="button"
+                    accessibilityLabel={`${PERMISSION_LABEL[kind]}: falta. Abrir ajuste`}
                     onPress={() => guardNative.openPermissionSettings(kind)}
                     disabled={!guard.available}
+                    hitSlop={Space.s3}
+                    style={styles.action}
                   >
-                    <Text style={[styles.status, { color: theme.danger }]}>Falta · abrir</Text>
+                    <AppText variant="label" color="danger">
+                      Falta · abrir
+                    </AppText>
                   </Pressable>
                 )}
               </View>
             );
           })}
           <View style={styles.row}>
-            <Text style={[styles.rowLabel, textStyle]}>Serviço de bloqueio</Text>
-            <Text
-              style={[
-                styles.status,
-                { color: guard.serviceRunning ? theme.success : theme.danger },
-              ]}
-            >
+            <AppText variant="bodyMedium" style={styles.rowLabel}>
+              Serviço de bloqueio
+            </AppText>
+            <AppText variant="label" color={guard.serviceRunning ? 'success' : 'danger'}>
               {guard.serviceRunning ? 'Rodando' : 'Parado'}
-            </Text>
+            </AppText>
           </View>
           <Button label="Atualizar status" variant="ghost" onPress={guard.refresh} />
-        </View>
+        </Card>
       </Section>
 
       <Section
@@ -170,31 +163,28 @@ export default function DiagnosticsScreen() {
       >
         {data ? (
           <>
-            <View style={cardStyle}>
-              <Text style={[styles.cardTitle, textStyle]}>Arquivo do snapshot</Text>
-              <SnapshotFile
-                file={data.file}
-                storedVersion={data.storedVersion}
-                now={data.now}
-                theme={theme}
-              />
+            <Card style={styles.card}>
+              <AppText variant="bodyStrong">Arquivo do snapshot</AppText>
+              <SnapshotFile file={data.file} storedVersion={data.storedVersion} now={data.now} />
               {data.file.state === 'present' && data.file.parse.ok ? (
-                <TimelineNow timeline={data.file.parse.timeline} now={data.now} theme={theme} />
+                <TimelineNow timeline={data.file.parse.timeline} now={data.now} />
               ) : null}
-            </View>
-            <View style={cardStyle}>
-              <Text style={[styles.cardTitle, textStyle]}>Recompilada agora</Text>
+            </Card>
+            <Card style={styles.card}>
+              <AppText variant="bodyStrong">Recompilada agora</AppText>
               {data.compiled ? (
-                <TimelineNow timeline={data.compiled} now={data.now} theme={theme} />
+                <TimelineNow timeline={data.compiled} now={data.now} />
               ) : (
-                <Text style={[styles.body, { color: theme.danger }]}>
+                <AppText variant="caption" color="danger">
                   Falha ao compilar: {data.compileError}
-                </Text>
+                </AppText>
               )}
-            </View>
+            </Card>
           </>
         ) : (
-          <Text style={[styles.body, mutedStyle]}>Carregando…</Text>
+          <AppText variant="caption" color="textMuted">
+            Carregando…
+          </AppText>
         )}
         <Button
           label="Recompilar snapshot"
@@ -218,10 +208,12 @@ export default function DiagnosticsScreen() {
           disabled={busy !== null}
         />
         {data && data.events.length === 0 ? (
-          <Text style={[styles.body, mutedStyle]}>Nenhum evento registrado ainda.</Text>
+          <AppText variant="caption" color="textMuted">
+            Nenhum evento registrado ainda.
+          </AppText>
         ) : null}
         {data?.events.map((event) => (
-          <EventRow key={event.id} event={event} now={data.now} theme={theme} />
+          <EventRow key={event.id} event={event} now={data.now} />
         ))}
       </Section>
 
@@ -229,7 +221,7 @@ export default function DiagnosticsScreen() {
         title="Teste do app da frente"
         hint="Com o Acesso ao uso concedido, deve mostrar o pacote do próprio Dívida (ele está na frente agora)."
       >
-        <View style={cardStyle}>
+        <Card style={styles.card}>
           <Button
             label="Qual app está na frente?"
             variant="secondary"
@@ -237,15 +229,15 @@ export default function DiagnosticsScreen() {
             disabled={!guard.available}
           />
           {foreground !== undefined ? (
-            <Text selectable style={[styles.mono, textStyle]}>
+            <AppText selectable variant="caption" style={styles.mono}>
               {foreground ?? 'Nenhum app detectado (falta o Acesso ao uso?)'}
-            </Text>
+            </AppText>
           ) : null}
-        </View>
+        </Card>
       </Section>
 
       <Section title="Aparelho">
-        <View style={cardStyle}>{data ? <DeviceInfo now={data.now} theme={theme} /> : null}</View>
+        <Card style={styles.card}>{data ? <DeviceInfo now={data.now} /> : null}</Card>
       </Section>
     </Screen>
   );
@@ -255,45 +247,44 @@ function SnapshotFile({
   file,
   storedVersion,
   now,
-  theme,
 }: {
   file: SnapshotFileInfo;
   storedVersion: string | null;
   now: number;
-  theme: Theme;
 }) {
-  const muted = { color: theme.textSecondary };
   const stored = `Última versão gravada pelo JS: ${storedVersion ?? 'nenhuma'}`;
 
   if (file.state === 'no_module') {
     return (
-      <Text style={[styles.body, { color: theme.danger }]}>
+      <AppText variant="caption" color="danger">
         Sem módulo nativo: não há caminho de snapshot.
-      </Text>
+      </AppText>
     );
   }
   const path = (
-    <Text selectable style={[styles.mono, muted]}>
+    <AppText selectable variant="caption" color="textMuted" style={styles.mono}>
       {file.path}
-    </Text>
+    </AppText>
   );
   if (file.state === 'missing') {
     return (
       <>
-        <Text style={[styles.body, { color: theme.danger }]}>
+        <AppText variant="caption" color="danger">
           Arquivo não existe: o serviço não bloqueia nada (falha aberta).
-        </Text>
+        </AppText>
         {path}
-        <Text style={[styles.body, muted]}>{stored}</Text>
+        <AppText variant="caption" color="textMuted">
+          {stored}
+        </AppText>
       </>
     );
   }
   if (file.state === 'unreadable') {
     return (
       <>
-        <Text style={[styles.body, { color: theme.danger }]}>
+        <AppText variant="caption" color="danger">
           Não deu pra ler o arquivo: {file.error}
-        </Text>
+        </AppText>
         {path}
       </>
     );
@@ -301,114 +292,104 @@ function SnapshotFile({
   return (
     <>
       {file.parse.ok ? (
-        <Text style={[styles.body, { color: theme.text }]}>
+        <AppText variant="caption">
           {`Existe · versão ${file.parse.timeline.version} · ${file.parse.timeline.entries.length} entradas · ${file.length} caracteres`}
-        </Text>
+        </AppText>
       ) : (
-        <Text style={[styles.body, { color: theme.danger }]}>
+        <AppText variant="caption" color="danger">
           Existe mas é inválido ({file.parse.error}): o serviço não bloqueia nada.
-        </Text>
+        </AppText>
       )}
       {path}
-      <Text style={[styles.body, muted]}>
+      <AppText variant="caption" color="textMuted">
         {file.parse.ok
           ? `Gerado ${formatEventTime(file.parse.timeline.generatedAtWall, now)} · ${stored}`
           : stored}
-      </Text>
+      </AppText>
     </>
   );
 }
 
-function TimelineNow({ timeline, now, theme }: { timeline: Timeline; now: number; theme: Theme }) {
+function TimelineNow({ timeline, now }: { timeline: Timeline; now: number }) {
   const { current, next } = timelineAt(timeline, now);
   return (
     <View style={styles.timeline}>
       {current ? (
-        <EntryBlock title="Agora" entry={current} now={now} theme={theme} />
+        <EntryBlock title="Agora" entry={current} now={now} />
       ) : (
-        <Text style={[styles.body, { color: theme.warning }]}>
+        <AppText variant="caption" color="warning">
           Nenhuma entrada vale agora (todas no futuro): o serviço não bloqueia.
-        </Text>
+        </AppText>
       )}
       {next ? (
         <EntryBlock
           title={`Próxima mudança: ${formatEventTime(next.at, now)}`}
           entry={next}
           now={now}
-          theme={theme}
         />
       ) : (
-        <Text style={[styles.body, { color: theme.textSecondary }]}>Nenhuma mudança prevista.</Text>
+        <AppText variant="caption" color="textMuted">
+          Nenhuma mudança prevista.
+        </AppText>
       )}
     </View>
   );
 }
 
-function EntryBlock({
-  title,
-  entry,
-  now,
-  theme,
-}: {
-  title: string;
-  entry: TimelineEntry;
-  now: number;
-  theme: Theme;
-}) {
+function EntryBlock({ title, entry, now }: { title: string; entry: TimelineEntry; now: number }) {
   const summary = describeEntry(entry, now);
   return (
     <View style={styles.entry}>
-      <Text style={[styles.body, { color: theme.text, fontWeight: 700 }]}>
+      <AppText variant="bodyStrong">
         {title}:{' '}
-        <Text style={{ color: summary.blocked ? theme.danger : theme.success }}>
+        <AppText variant="bodyStrong" color={summary.blocked ? 'danger' : 'success'}>
           {summary.label}
-        </Text>
-      </Text>
+        </AppText>
+      </AppText>
       {summary.lines.map((line) => (
-        <Text key={line} selectable style={[styles.body, { color: theme.textSecondary }]}>
+        <AppText key={line} selectable variant="caption" color="textMuted">
           {line}
-        </Text>
+        </AppText>
       ))}
     </View>
   );
 }
 
-function EventRow({ event, now, theme }: { event: GuardEventRow; now: number; theme: Theme }) {
+function EventRow({ event, now }: { event: GuardEventRow; now: number }) {
   const [expanded, setExpanded] = useState(false);
   const meta = summarizeMeta(event.meta, now, expanded ? 0 : 140);
+  const tone: EventTone = eventTone(event.type);
   return (
-    <Pressable
-      accessibilityRole="button"
+    <Card
+      variant={tone === 'info' ? 'default' : 'tonal'}
+      tone={tone === 'info' ? undefined : tone}
       onPress={() => setExpanded((v) => !v)}
-      style={[
-        styles.event,
-        {
-          backgroundColor: theme.backgroundElement,
-          borderLeftColor: toneColor(theme, eventTone(event.type)),
-        },
-      ]}
+      accessibilityLabel={`${eventTypeLabel(event.type)}, ${formatEventTime(event.at, now)}. ${expanded ? 'Recolher' : 'Expandir'}`}
+      style={styles.event}
     >
       <View style={styles.row}>
-        <Text style={[styles.rowLabel, { color: theme.text }]}>{eventTypeLabel(event.type)}</Text>
-        <Text style={[styles.time, { color: theme.textSecondary }]}>
+        <AppText variant="bodyMedium" style={styles.rowLabel}>
+          {eventTypeLabel(event.type)}
+        </AppText>
+        <AppText variant="caption" color="textMuted">
           {formatEventTime(event.at, now)}
-        </Text>
+        </AppText>
       </View>
       {meta ? (
-        <Text selectable={expanded} style={[styles.mono, { color: theme.textSecondary }]}>
+        <AppText selectable={expanded} variant="caption" color="textMuted" style={styles.mono}>
           {meta}
-        </Text>
+        </AppText>
       ) : null}
       {expanded ? (
-        <Text selectable style={[styles.mono, { color: theme.textSecondary }]}>
+        <AppText selectable variant="caption" color="textMuted" style={styles.mono}>
           {`tipo: ${event.type}${event.meta ? `\nmeta: ${event.meta}` : ''}`}
-        </Text>
+        </AppText>
       ) : null}
-    </Pressable>
+    </Card>
   );
 }
 
-function DeviceInfo({ now, theme }: { now: number; theme: Theme }) {
+function DeviceInfo({ now }: { now: number }) {
   const device = getDeviceInfoSafe();
   const offset = utcOffset(now);
   let timezone = '?';
@@ -429,34 +410,28 @@ function DeviceInfo({ now, theme }: { now: number; theme: Theme }) {
   return (
     <>
       {lines.map((line) => (
-        <Text key={line} selectable style={[styles.body, { color: theme.text }]}>
+        <AppText key={line} selectable variant="caption">
           {line}
-        </Text>
+        </AppText>
       ))}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { padding: Spacing.three, borderRadius: 12, gap: Spacing.two },
-  cardTitle: { fontSize: 16, fontWeight: 700 },
+  card: { gap: Space.s2 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Space.s2,
+    minHeight: 48,
   },
-  rowLabel: { fontSize: 15, fontWeight: 600, flex: 1 },
-  status: { fontSize: 14, fontWeight: 700 },
-  body: { fontSize: 14, lineHeight: 20 },
-  mono: { fontSize: 12, lineHeight: 17, fontFamily: 'monospace' },
-  time: { fontSize: 12, fontFamily: 'monospace' },
-  timeline: { gap: Spacing.two },
-  entry: { gap: Spacing.one },
-  event: {
-    padding: Spacing.two,
-    borderRadius: 8,
-    borderLeftWidth: 4,
-    gap: Spacing.one,
-  },
+  rowLabel: { flex: 1 },
+  action: { minHeight: 48, justifyContent: 'center' },
+  // Monoespaçada de propósito: caminhos e JSON precisam alinhar.
+  mono: { fontFamily: 'monospace' },
+  timeline: { gap: Space.s2 },
+  entry: { gap: Space.s1 },
+  event: { gap: Space.s1 },
 });

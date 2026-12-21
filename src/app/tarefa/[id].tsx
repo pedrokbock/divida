@@ -25,8 +25,6 @@ import {
   type TaskFormValue,
 } from '@/components/task-form';
 import { SubtaskList } from '@/components/subtask-list';
-import { TaskDates } from '@/components/task-dates';
-import { TaskOrganizer } from '@/components/task-organizer';
 import { TextField } from '@/components/text-field';
 import { ARCHIVE_REASON_MIN_LENGTH, MAX_RESCHEDULES, type Result } from '@/core/rules-engine';
 import { canUndoFree } from '@/features/tasks/view-extra';
@@ -136,8 +134,6 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
       {task.status !== 'archived' ? (
         <SubtaskList parentId={task.id} editable={open} onError={setError} />
       ) : null}
-      {open && !task.isStep ? <TaskDates task={task} now={now} onError={setError} /> : null}
-      {open ? <TaskOrganizer task={task} isStep={task.isStep} onError={setError} /> : null}
       <DescriptionBlock task={task} onError={setError} />
       <HistoryList taskId={task.id} now={now} />
     </Screen>

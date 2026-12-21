@@ -1,11 +1,19 @@
 // Peças visuais da tela Ajustes ligadas às notificações. Ficam aqui (e não em
 // src/components) porque são desta frente.
-import { useCallback, useEffect, useState } from 'react';
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { AppState, Linking, Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { AppText, Card, ListRow } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { stepHour, stepMinute } from './schedule';
 import {
@@ -72,15 +80,32 @@ export function usePermission() {
   return { state, request };
 }
 
-export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** Achata fragmentos pra cada linha ganhar sua divisória. */
+function flatten(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((c) =>
+    isValidElement<{ children?: ReactNode }>(c) && c.type === Fragment
+      ? flatten(c.props.children)
+      : [c],
+  );
+}
+
+/** Seção da tela: título pequeno e um cartão com as linhas separadas por divisória. */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  const theme = useTheme();
+  const items = flatten(children);
   return (
     <View style={styles.section}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
+      <AppText variant="label" color="textMuted" accessibilityRole="header">
         {title}
-      </ThemedText>
-      <ThemedView type="backgroundElement" style={styles.card}>
-        {children}
-      </ThemedView>
+      </AppText>
+      <Card style={styles.card}>
+        {items.map((child, i) => (
+          <View key={i}>
+            {i > 0 ? <View style={[styles.divider, { backgroundColor: theme.border }]} /> : null}
+            {child}
+          </View>
+        ))}
+      </Card>
     </View>
   );
 }
@@ -96,18 +121,21 @@ export function SwitchRow({
   value: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const theme = useTheme();
   return (
-    <View style={styles.row}>
-      <View style={styles.rowText}>
-        <ThemedText>{label}</ThemedText>
-        {hint ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {hint}
-          </ThemedText>
-        ) : null}
-      </View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} />
-    </View>
+    <ListRow
+      title={label}
+      subtitle={hint}
+      trailing={
+        <Switch
+          value={value}
+          onValueChange={onChange}
+          accessibilityLabel={label}
+          trackColor={{ false: theme.surfaceActive, true: theme.primary }}
+          thumbColor={value ? theme.onPrimary : theme.textMuted}
+        />
+      }
+    />
   );
 }
 
@@ -120,23 +148,7 @@ export function ButtonRow({
   hint?: string;
   onPress: () => void;
 }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={styles.rowText}>
-        <ThemedText>{label}</ThemedText>
-        {hint ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {hint}
-          </ThemedText>
-        ) : null}
-      </View>
-      <ThemedText themeColor="textSecondary">›</ThemedText>
-    </Pressable>
-  );
+  return <ListRow title={label} subtitle={hint} chevron onPress={onPress} />;
 }
 
 /** Seletor simples de hora e minuto: botões de menos e mais, sem dependência nova. */
@@ -152,8 +164,8 @@ export function TimeStepper({
   onChange: (hour: number, minute: number) => void;
 }) {
   return (
-    <View style={[styles.row, disabled && styles.disabled]}>
-      <ThemedText>Horário</ThemedText>
+    <View style={[styles.stepRow, disabled && styles.disabled]}>
+      <AppText variant="bodyMedium">Horário</AppText>
       <View style={styles.stepper}>
         <StepButton
           label="−"
@@ -161,27 +173,27 @@ export function TimeStepper({
           onPress={() => onChange(stepHour(hour, -1), minute)}
           disabled={disabled}
         />
-        <ThemedText type="subtitle" style={styles.time}>
+        <AppText variant="titleM" style={styles.time}>
           {String(hour).padStart(2, '0')}
-        </ThemedText>
+        </AppText>
         <StepButton
           label="+"
           a11y="Uma hora a mais"
           onPress={() => onChange(stepHour(hour, 1), minute)}
           disabled={disabled}
         />
-        <ThemedText type="subtitle" style={styles.colon}>
+        <AppText variant="titleM" style={styles.colon}>
           :
-        </ThemedText>
+        </AppText>
         <StepButton
           label="−"
           a11y={`${MINUTE_STEP} minutos a menos`}
           onPress={() => onChange(hour, stepMinute(minute, -1, MINUTE_STEP))}
           disabled={disabled}
         />
-        <ThemedText type="subtitle" style={styles.time}>
+        <AppText variant="titleM" style={styles.time}>
           {String(minute).padStart(2, '0')}
-        </ThemedText>
+        </AppText>
         <StepButton
           label="+"
           a11y={`${MINUTE_STEP} minutos a mais`}
@@ -204,43 +216,47 @@ function StepButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      hitSlop={6}
-      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [
+        styles.stepButton,
+        { backgroundColor: theme.surfaceActive },
+        pressed && styles.pressed,
+      ]}
     >
-      <ThemedView type="backgroundSelected" style={styles.stepButtonInner}>
-        <ThemedText type="smallBold">{label}</ThemedText>
-      </ThemedView>
+      <AppText variant="bodyStrong">{label}</AppText>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: Spacing.two },
-  card: { borderRadius: 16, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
-  row: {
+  section: { gap: Space.s2 },
+  card: { padding: 0 },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: Space.s4 },
+  stepRow: {
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.three,
-    paddingVertical: Spacing.three,
+    gap: Space.s3,
+    paddingHorizontal: Space.s4,
+    paddingVertical: Space.s2,
   },
-  rowText: { flex: 1, gap: Spacing.half },
   pressed: { opacity: 0.6 },
   disabled: { opacity: 0.4 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  time: { fontSize: 24, lineHeight: 32, minWidth: 36, textAlign: 'center' },
-  colon: { fontSize: 24, lineHeight: 32 },
-  stepButton: { borderRadius: 999 },
-  stepButtonInner: {
-    width: 32,
-    height: 32,
-    borderRadius: 999,
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: Space.s1 },
+  time: { minWidth: 32, textAlign: 'center' },
+  colon: { textAlign: 'center' },
+  stepButton: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },

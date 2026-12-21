@@ -33,6 +33,8 @@ export interface EditTaskPatch {
 
 const NOT_FOUND = 'Tarefa não encontrada.';
 const SAVE_FAILED = 'Não foi possível salvar. Tente de novo.';
+/** Maior antecedência do lembrete próprio: 7 dias. */
+const MAX_REMINDER_OFFSET_MIN = 7 * 24 * 60;
 const EMPTY_TITLE = 'Escreva o título da tarefa.';
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -162,6 +164,7 @@ export function createTask(input: NewTaskInput): Promise<Result<Task>> {
       sortOrder: at,
       description: description.value,
       durationMin: duration.value,
+      reminderOffsetMin: null,
     };
     await repo.insertTaskWithEvent(
       task,
@@ -185,6 +188,8 @@ export interface TaskDetailsPatch {
   description?: string | null;
   /** Minutos; null apaga. */
   durationMin?: number | null;
+  /** Lembrete próprio: minutos antes do prazo (0 = na hora); null apaga. */
+  reminderOffsetMin?: number | null;
 }
 
 /**
@@ -196,6 +201,7 @@ export function setTaskDetails(id: string, patch: TaskDetailsPatch): Promise<Res
     const task = await repo.findTask(id);
     if (!task) return fail(NOT_FOUND);
     let { description, durationMin } = task;
+    let reminderOffsetMin = task.reminderOffsetMin ?? null;
     if (patch.description !== undefined) {
       const d = rules.normalizeDescription(patch.description);
       if (!d.ok) return d;
@@ -206,14 +212,26 @@ export function setTaskDetails(id: string, patch: TaskDetailsPatch): Promise<Res
       if (!d.ok) return d;
       durationMin = d.value;
     }
-    if (description === (task.description ?? null) && durationMin === (task.durationMin ?? null)) {
+    if (patch.reminderOffsetMin !== undefined) {
+      const r = patch.reminderOffsetMin;
+      if (r !== null && (!Number.isInteger(r) || r < 0 || r > MAX_REMINDER_OFFSET_MIN)) {
+        return fail('Escolha um lembrete válido.');
+      }
+      reminderOffsetMin = r;
+    }
+    if (
+      description === (task.description ?? null) &&
+      durationMin === (task.durationMin ?? null) &&
+      reminderOffsetMin === (task.reminderOffsetMin ?? null)
+    ) {
       return { ok: true, value: task };
     }
     const changed: string[] = [];
     if (description !== (task.description ?? null)) changed.push('description');
     if (durationMin !== (task.durationMin ?? null)) changed.push('durationMin');
+    if (reminderOffsetMin !== (task.reminderOffsetMin ?? null)) changed.push('reminderOffsetMin');
     const at = now();
-    const next: Task = { ...task, description, durationMin };
+    const next: Task = { ...task, description, durationMin, reminderOffsetMin };
     await repo.updateTaskWithEvent(
       next,
       event('edited', at, {

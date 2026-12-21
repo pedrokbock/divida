@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { DisplayFont, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Space } from '@/constants/theme';
+
+import { AppText } from './ui/text';
 
 type SectionProps = {
   title: string;
@@ -16,28 +17,27 @@ type SectionProps = {
 
 /** Bloco com título, usado pra agrupar listas e formulários. */
 export function Section({ title, count, tone = 'default', hint, children }: SectionProps) {
-  const theme = useTheme();
-  const color = tone === 'danger' ? theme.danger : theme.textSecondary;
-
   return (
     <View style={styles.section}>
-      <Text accessibilityRole="header" style={[styles.title, { color }]}>
-        {title.toUpperCase()}
+      <AppText
+        accessibilityRole="header"
+        variant="label"
+        color={tone === 'danger' ? 'danger' : 'textMuted'}
+      >
+        {title}
         {count !== undefined ? ` (${count})` : ''}
-      </Text>
-      {hint ? <Text style={[styles.hint, { color: theme.textSecondary }]}>{hint}</Text> : null}
+      </AppText>
+      {hint ? (
+        <AppText variant="caption" color="textMuted">
+          {hint}
+        </AppText>
+      ) : null}
       <View style={styles.body}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: Spacing.two },
-  title: {
-    fontSize: 12,
-    fontFamily: DisplayFont.semibold,
-    letterSpacing: 1,
-  },
-  hint: { fontSize: 13, lineHeight: 18 },
-  body: { gap: Spacing.two },
+  section: { gap: Space.s2 },
+  body: { gap: Space.s2 },
 });

@@ -147,7 +147,7 @@ function expectError(input: unknown, fragment: string | RegExp): void {
 
 describe('formato 3 (modelo de tarefas do Todoist)', () => {
   it('o formato novo é o 4', () => {
-    expect(BACKUP_FORMAT_VERSION).toBe(6);
+    expect(BACKUP_FORMAT_VERSION).toBe(7);
   });
 
   it('ida e volta guarda projetos, seções, etiquetas, passos e tarefa sem data', () => {
@@ -181,6 +181,16 @@ describe('formato 3 (modelo de tarefas do Todoist)', () => {
       description: '**nota** - item',
       durationMin: 90,
     });
+  });
+
+  it('ida e volta guarda o lembrete próprio e recusa valor inválido', () => {
+    const data = sampleData();
+    data.tasks[0] = { ...data.tasks[0], reminderOffsetMin: 60 };
+    const file = buildBackup(data, T0);
+    expect(parseBackup(serializeBackup(file))).toEqual({ ok: true, value: file });
+    const bad = JSON.parse(serializeBackup(file));
+    bad.tasks[0].reminderOffsetMin = -5;
+    expect(validateBackup(bad).ok).toBe(false);
   });
 
   it('descrição ou duração inválidas no arquivo são recusadas', () => {
@@ -221,6 +231,7 @@ describe('formato 3 (modelo de tarefas do Todoist)', () => {
       // Formato 5 e anteriores não têm descrição nem duração.
       description: null,
       durationMin: null,
+      reminderOffsetMin: null,
     });
   });
 

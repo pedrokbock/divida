@@ -221,3 +221,49 @@ describe('stepHour e stepMinute', () => {
     expect(stepMinute(58, 1, 5)).toBe(0);
   });
 });
+
+describe('lembrete próprio da tarefa', () => {
+  const due = NOW + 3 * DAY;
+  const own = (patch: Partial<Task> = {}) =>
+    task('o', due, { reminderOffsetMin: 24 * 60, priority: 4, ...patch });
+
+  it('agenda 1 dia antes do prazo, junto dos avisos automáticos', () => {
+    const plan = planTaskReminders([own()], NOW, OPTS);
+    const mine = plan.find((p) => p.identifier.endsWith(':own'));
+    expect(mine).toMatchObject({ fireAt: due - DAY, channel: 'tasks', own: true });
+    expect(plan.filter((p) => !p.own)).toHaveLength(2 + 0); // 1h e 15 min (timed, sem 21h)
+  });
+
+  it('na hora = no prazo', () => {
+    const plan = planTaskReminders([own({ reminderOffsetMin: 0 })], NOW, OPTS);
+    expect(plan.find((p) => p.own)?.fireAt).toBe(due);
+  });
+
+  it('sem lembrete próprio, nada muda', () => {
+    expect(
+      planTaskReminders([own({ reminderOffsetMin: null })], NOW, OPTS).some((p) => p.own),
+    ).toBe(false);
+  });
+
+  it('não duplica quando coincide com o aviso automático de 1h', () => {
+    const plan = planTaskReminders([own({ reminderOffsetMin: 60 })], NOW, OPTS);
+    expect(plan.some((p) => p.own)).toBe(false);
+  });
+
+  it('com os automáticos desligados, sobra só o lembrete próprio', () => {
+    const plan = planTaskReminders([own({ reminderOffsetMin: 60 })], NOW, {
+      ...OPTS,
+      autoEnabled: false,
+    });
+    expect(plan.map((p) => p.identifier)).toEqual([`task-reminder:o:own`]);
+  });
+
+  it('P1 usa o canal urgente; sem tarefa que cobra ou no passado, não agenda', () => {
+    const p1 = planTaskReminders([own({ priority: 1 })], NOW, OPTS).find((p) => p.own);
+    expect(p1?.channel).toBe('urgent');
+    expect(planTaskReminders([own({ status: 'done', doneAt: NOW })], NOW, OPTS)).toEqual([]);
+    expect(planTaskReminders([own({ dueAt: NOW + HOUR })], NOW, OPTS).some((p) => p.own)).toBe(
+      false,
+    );
+  });
+});

@@ -43,6 +43,7 @@ export function describeTaskEvent(
       }
       if (fields.includes('description')) return { title: 'Descrição editada', instants: [] };
       if (fields.includes('durationMin')) return { title: 'Duração mudou', instants: [] };
+      if (fields.includes('reminderOffsetMin')) return { title: 'Lembrete mudou', instants: [] };
       return { title: 'Editada (título ou prazo)', instants: [] };
     }
     case 'rescheduled': {

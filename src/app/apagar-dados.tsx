@@ -3,13 +3,13 @@
 // src/features/data-wipe/wipe.ts.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { Alert } from 'react-native';
 
-import { Button } from '@/components/button';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
 import { TextField } from '@/components/text-field';
+import { AppText, Button } from '@/components/ui';
 import { formatDayTime } from '@/features/contract/format';
 import {
   CONFIRMATION_WORD,
@@ -19,7 +19,6 @@ import {
   type WipeStep,
 } from '@/features/data-wipe';
 import { variantFeatures } from '@/features/variant';
-import { useTheme } from '@/hooks/use-theme';
 import { now } from '@/lib/clock';
 
 /** Espera da variante em horas (24 na pessoal). */
@@ -33,7 +32,6 @@ const STEP_LABELS: Record<WipeStep, string> = {
 };
 
 export default function WipeDataScreen() {
-  const theme = useTheme();
   const [status, setStatus] = useState<WipeStatus | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -133,9 +131,7 @@ export default function WipeDataScreen() {
 
       {status?.kind === 'waiting' ? (
         <Section title="Pedido feito" hint="Até lá, tudo continua valendo, inclusive o bloqueio.">
-          <Text style={[styles.body, { color: theme.text }]}>
-            Libera em {formatDayTime(status.availableAt)}.
-          </Text>
+          <AppText variant="body">Libera em {formatDayTime(status.availableAt)}.</AppText>
           <Button label="Cancelar pedido" variant="secondary" onPress={cancel} loading={busy} />
         </Section>
       ) : null}
@@ -167,7 +163,3 @@ export default function WipeDataScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  body: { fontSize: 16, lineHeight: 22 },
-});
