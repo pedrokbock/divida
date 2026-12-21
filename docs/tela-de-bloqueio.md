@@ -28,3 +28,16 @@ Quando o bloqueio vem de uma regra de controle (app sempre bloqueado ou categori
 ## Uso de todos os apps (aba Uso)
 
 `FocusGuard.getDailyUsage(dayStart, dayEnd, withHours)` devolve, numa chamada só, o tempo em primeiro plano de todos os apps com ícone na gaveta (sem o Dívida e sem a tela inicial), mais o tempo somado em 24 fatias iguais do intervalo. Sem permissão: `null`. Módulo antigo sem a função: `guardNative.hasDailyUsage()` dá `false` e a aba Uso usa o banco (só os 4 apps do relatório).
+
+## Concluir direto da tela de bloqueio: avaliado, não feito
+
+O Kotlin nunca abre o banco (regra da arquitetura), então a tela de bloqueio não pode marcar a tarefa como feita sozinha. As saídas avaliadas:
+
+- Gravar um "pedido de conclusão" num arquivo do Kotlin e o JS aplicar depois: o desbloqueio ficaria dependendo de o app rodar, e abriria um caminho de burlar a dívida (basta o arquivo existir). Descartado.
+- Mini-serviço JS em segundo plano (headless task): peso e fragilidade demais para uma tela que precisa abrir rápido. Descartado.
+
+Ficou o que já existia, que é a ponte segura: Concluir e Arquivar abrem `divida://resolver/<id>?acao=...` direto na ação, sem passar pela tela inicial. Quem decide e grava é o JS. Se a rota demorar a abrir, o ajuste cabe na rota `src/app/resolver/[id]` (tela de transição mínima do lado JS).
+
+## Aparência
+
+As telas nativas (`BlockActivity`, `FrictionActivity` e, no módulo `p1-alarm`, `P1AlarmActivity`) usam só as constantes de `DividaTheme` (geradas de `tokens.json`), medidas em dp/sp e botões como `TextView` com raio e ondulação ao toque (`block/NativeUi.kt`). Três versões da tela de bloqueio, escolhidas por `BlockCopy.Kind`: dívida (cartão com as tarefas), limite de hoje atingido (tempo usado de limite, barra, "Volta amanhã") e regra do Controle de uso.

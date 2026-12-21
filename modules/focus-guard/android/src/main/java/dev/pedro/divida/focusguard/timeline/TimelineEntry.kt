@@ -53,6 +53,16 @@ data class LimitHit(
   val apps: List<LimitApp>,
 )
 
+/** Limite que chegou perto de estourar (aviso antes do bloqueio). */
+data class LimitWarning(
+  val id: String,
+  val label: String,
+  val dailyMs: Long,
+  val usedMs: Long,
+) {
+  val leftMs: Long get() = dailyMs - usedMs
+}
+
 data class OverdueTask(
   val id: String,
   val title: String,

@@ -32,6 +32,8 @@ object TimeLimitGate {
     if (limits.isEmpty()) return entry
     if (onlyPackage != null && !TimeLimitPolicy.touches(limits, onlyPackage)) return entry
     val usage = usageToday(context, TimeLimitPolicy.packagesOf(limits), now) ?: return entry
+    // Aviso antes de estourar (uma vez por limite por dia). Nunca atrapalha o bloqueio.
+    TimeLimitWarning.notifyDue(context, limits, usage, TimeLimitPolicy.startOfDay(now))
     return TimeLimitPolicy.apply(entry, TimeLimitPolicy.hits(limits, usage))
   }
 

@@ -21,7 +21,14 @@ data class BlockCopy(
   /** true = a saída leva pra tela inicial do Android (app inteiro bloqueado). */
   val secondaryLeavesApp: Boolean,
   val footer: String,
+  /** Qual das três versões da tela desenhar. */
+  val kind: Kind = Kind.DEBT,
+  /** Só no [Kind.LIMIT]: "1h05 de 1h" e a fração usada (0..1) da barra. */
+  val limitSummary: String? = null,
+  val limitFraction: Float = 0f,
 ) {
+  enum class Kind { DEBT, LIMIT, RULE }
+
   /** Tarefa atrasada do snapshot (id, título, prazo em epoch ms). */
   data class BlockTask(val id: String, val title: String, val dueAt: Long)
 
@@ -117,6 +124,9 @@ data class BlockCopy(
           secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
           secondaryLeavesApp = !content,
           footer = "O limite está no contrato: aumentar ou tirar espera a trava e 24h.",
+          kind = Kind.LIMIT,
+          limitSummary = "${durationText(limit.usedMs)} de ${durationText(limit.limitMs)}",
+          limitFraction = limitFraction(limit.usedMs, limit.limitMs),
         )
       }
 
@@ -131,6 +141,7 @@ data class BlockCopy(
           secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
           secondaryLeavesApp = !content,
           footer = "Pra mudar, abra o Controle de uso no Dívida.",
+          kind = Kind.RULE,
         )
       }
 
@@ -144,8 +155,20 @@ data class BlockCopy(
         secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
         secondaryLeavesApp = !content,
         footer = "Libera quando você concluir ou arquivar com justificativa.",
+        kind = Kind.DEBT,
       )
     }
+
+    /** Fração do limite já usada, travada em 0..1 (a barra nunca passa da borda). */
+    fun limitFraction(usedMs: Long, limitMs: Long): Float =
+      if (limitMs <= 0L) 1f else (usedMs.coerceAtLeast(0L).toFloat() / limitMs.toFloat()).coerceIn(0f, 1f)
+
+    /** Cabeçalho do cartão de dívida: "1 em atraso", "3 em atraso". */
+    fun debtCountText(count: Int): String = "$count em atraso"
+
+    /** Linha "e mais N" quando há mais tarefas que cabem na tela; null se cabem todas. */
+    fun moreText(total: Int, shown: Int): String? =
+      if (total > shown) "e mais ${total - shown}…" else null
 
     /** "Atrasada há 25 min", "Atrasada há 3h12", "Atrasada há 2 dias". */
     fun lateText(dueAt: Long, now: Long): String {

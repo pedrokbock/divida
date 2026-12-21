@@ -31,7 +31,7 @@ class P1AlarmReceiver : BroadcastReceiver() {
     fun post(context: Context, e: P1AlarmStore.Entry) {
       val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       ensureChannel(nm)
-      val screen = P1AlarmActivity.intent(context, e.id, e.taskId, e.title)
+      val screen = P1AlarmActivity.intent(context, e.id, e.taskId, e.title, e.fireAt)
       val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
       val pi = PendingIntent.getActivity(context, P1AlarmLogic.notificationId(e.id), screen, flags)
       val notification = NotificationCompat.Builder(context, CHANNEL_ID)

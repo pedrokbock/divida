@@ -2,9 +2,6 @@ package dev.pedro.divida.focusguard.friction
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -12,16 +9,17 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.widget.Button
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
+import dev.pedro.divida.focusguard.block.NativeUi
 import dev.pedro.divida.focusguard.guard.GuardEventLog
+import dev.pedro.divida.focusguard.theme.DividaTheme
 import org.json.JSONObject
 
 /**
@@ -37,11 +35,12 @@ import org.json.JSONObject
  * estilo e mesmas flags de manifesto da BlockActivity.
  */
 class FrictionActivity : Activity() {
+  private val T = DividaTheme.Dark
   private val handler = Handler(Looper.getMainLooper())
   private lateinit var titleView: TextView
   private lateinit var countdownView: TextView
   private lateinit var reasonInput: EditText
-  private lateinit var continueButton: Button
+  private lateinit var continueButton: TextView
 
   private var targetPackage = ""
   private var unlockAtElapsed = 0L
@@ -102,7 +101,7 @@ class FrictionActivity : Activity() {
 
     titleView.text = "Você vai abrir ${FrictionPolicy.appName(targetPackage)}."
     reasonInput.setText("")
-    continueButton.isEnabled = false
+    NativeUi.applyStyle(continueButton, NativeUi.ButtonStyle.DISABLED)
     handler.removeCallbacks(tickRunnable)
     tickRunnable.run()
 
@@ -113,16 +112,16 @@ class FrictionActivity : Activity() {
     val remainingMs = unlockAtElapsed - SystemClock.elapsedRealtime()
     if (remainingMs <= 0L) {
       countdownView.text = "Pode seguir, se ainda quiser."
-      continueButton.isEnabled = true
+      NativeUi.applyStyle(continueButton, NativeUi.ButtonStyle.SECONDARY)
       continueButton.text = "Seguir"
-      continueButton.alpha = 1f
+      continueButton.contentDescription = "Seguir"
       return
     }
     val seconds = (remainingMs + 999L) / 1000L
     countdownView.text = "Respira. $seconds s"
-    continueButton.isEnabled = false
+    NativeUi.applyStyle(continueButton, NativeUi.ButtonStyle.DISABLED)
     continueButton.text = "Seguir ($seconds)"
-    continueButton.alpha = 0.5f
+    continueButton.contentDescription = "Seguir, disponível em $seconds segundos"
   }
 
   private fun goBack(via: String) {
@@ -158,85 +157,76 @@ class FrictionActivity : Activity() {
     GuardEventLog.record(this, type, meta.put("package", targetPackage).toString())
   }
 
-  private fun buildLayout(): ScrollView {
-    val root = LinearLayout(this).apply {
+  private fun buildLayout(): View {
+    val ui = NativeUi
+    val content = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(dp(28), dp(72), dp(28), dp(40))
       // Evita o teclado abrir sozinho no campo do motivo.
       isFocusableInTouchMode = true
     }
-    titleView = text("", 26f, TEXT).apply { setTypeface(typeface, Typeface.BOLD) }
-    root.addView(titleView)
+    titleView = ui.text(this, "", 28f, T.TEXT, strong = true, lineSpacing = 1.1f)
+    content.addView(titleView)
 
-    countdownView = text("", 18f, LIGHT).apply { setPadding(0, dp(16), 0, dp(28)) }
-    root.addView(countdownView)
+    // Contagem: cartão discreto, o número é o destaque.
+    countdownView = ui.text(this, "", 20f, T.TEXT_MUTED).apply {
+      setPadding(dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4))
+      background = ui.rounded(this@FrictionActivity, T.SURFACE, DividaTheme.Radius.MD, stroke = T.BORDER)
+    }
+    content.addView(countdownView, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+      topMargin = dp(DividaTheme.Space.S5)
+    })
 
-    root.addView(text("Por que está abrindo?", 18f, TEXT).apply {
-      setTypeface(typeface, Typeface.BOLD)
-      setPadding(0, 0, 0, dp(8))
+    content.addView(ui.text(this, "Por que está abrindo?", 16f, T.TEXT, strong = true).apply {
+      setPadding(0, dp(DividaTheme.Space.S8), 0, dp(DividaTheme.Space.S2))
     })
     reasonInput = EditText(this).apply {
       hint = "Opcional. Ex.: responder uma mensagem"
-      setHintTextColor(HINT)
-      setTextColor(TEXT)
+      setHintTextColor(T.TEXT_FAINT)
+      setTextColor(T.TEXT)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
       inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
       maxLines = 3
+      minimumHeight = dp(52)
+      setPadding(dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S3), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S3))
+      background = ui.rounded(this@FrictionActivity, T.SURFACE_SUNKEN, DividaTheme.Radius.SM, stroke = T.BORDER_STRONG)
     }
-    root.addView(reasonInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    content.addView(reasonInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-    root.addView(Button(this).apply {
-      text = "Voltar"
-      isAllCaps = false
-      setTextColor(ON_ACCENT)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-      setTypeface(typeface, Typeface.BOLD)
-      background = GradientDrawable().apply {
-        setColor(ACCENT)
-        cornerRadius = dp(12).toFloat()
-      }
-      minHeight = dp(56)
-      setOnClickListener { goBack("button") }
-    }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(36) })
-
-    continueButton = Button(this).apply {
-      text = "Seguir"
-      isAllCaps = false
-      isEnabled = false
-      setOnClickListener { goOn() }
+    val scroll = ScrollView(this).apply {
+      isFillViewport = true
+      isVerticalScrollBarEnabled = false
+      addView(content, MATCH_PARENT, WRAP_CONTENT)
     }
-    root.addView(continueButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-      topMargin = dp(12)
+
+    // Saídas fixas no rodapé: "Voltar" é a ação principal desde o início; "Seguir" espera a contagem.
+    val footer = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(0, dp(DividaTheme.Space.S3), 0, 0)
+    }
+    footer.addView(ui.button(this, "Voltar", NativeUi.ButtonStyle.PRIMARY, minHeightDp = 56) { goBack("button") },
+      LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    continueButton = ui.button(this, "Seguir", NativeUi.ButtonStyle.DISABLED) { goOn() }
+    footer.addView(continueButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+      topMargin = dp(DividaTheme.Space.S2)
     })
 
-    return ScrollView(this).apply {
-      setBackgroundColor(BACKGROUND)
-      isFillViewport = true
-      addView(root, MATCH_PARENT, WRAP_CONTENT)
+    val root = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setBackgroundColor(T.BG)
+      addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+      addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
+    val pad = dp(DividaTheme.Space.S5)
+    ui.padForSystemBars(root, pad, dp(DividaTheme.Space.S10), pad, dp(DividaTheme.Space.S5))
+    return root
   }
 
-  private fun text(value: String, sizeSp: Float, color: Int) = TextView(this).apply {
-    text = value
-    setTextColor(color)
-    setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-    layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-  }
-
-  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+  private fun dp(value: Int): Int = NativeUi.dp(this, value)
 
   companion object {
     const val EXTRA_PACKAGE = "dev.pedro.divida.focusguard.FRICTION_PACKAGE"
     const val EXTRA_DELAY_MS = "dev.pedro.divida.focusguard.FRICTION_DELAY_MS"
     private const val DEFAULT_DELAY_MS = 10_000L
     private const val TICK_MS = 250L
-    // Direção visual A (Grafite), a mesma do app e da tela de bloqueio.
-    private val BACKGROUND = Color.rgb(0x0E, 0x0F, 0x11)
-    private val TEXT = Color.rgb(0xF2, 0xF2, 0xEE)
-    private val LIGHT = Color.rgb(0xB7, 0xBA, 0xC0)
-    private val HINT = Color.rgb(0x8C, 0x90, 0x96)
-    private val ACCENT = Color.rgb(0xD4, 0xF3, 0x5B)
-    private val ON_ACCENT = Color.rgb(0x0E, 0x0F, 0x11)
   }
 }

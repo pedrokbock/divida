@@ -99,6 +99,17 @@ class BlockCopyLimitTest {
     assertTrue(copy.body.contains("feed"))
     assertTrue(copy.tasks.isEmpty())
     assertFalse(copy.secondaryLeavesApp)
+    assertEquals(BlockCopy.Kind.LIMIT, copy.kind)
+    assertEquals("10 min de 10 min", copy.limitSummary)
+    assertEquals(1f, copy.limitFraction, 0.001f)
+  }
+
+  @Test
+  fun `fracao do limite fica entre 0 e 1`() {
+    assertEquals(0.5f, BlockCopy.limitFraction(5 * 60_000L, 10 * 60_000L), 0.001f)
+    assertEquals(1f, BlockCopy.limitFraction(99 * 60_000L, 10 * 60_000L), 0.001f)
+    assertEquals(0f, BlockCopy.limitFraction(-5L, 10 * 60_000L), 0.001f)
+    assertEquals(1f, BlockCopy.limitFraction(0L, 0L), 0.001f)
   }
 
   @Test
@@ -113,5 +124,19 @@ class BlockCopyLimitTest {
     val task = BlockCopy.BlockTask("t1", "Relatório", 0L)
     val copy = BlockCopy.build("app", listOf(task), 60_000L, "Jogo", limit)
     assertEquals("Primeiro, a promessa.", copy.title)
+    assertEquals(BlockCopy.Kind.DEBT, copy.kind)
+  }
+
+  @Test
+  fun `regra do Controle de uso e a versao RULE`() {
+    assertEquals(BlockCopy.Kind.RULE, BlockCopy.build("app", emptyList(), 0L, "Jogo").kind)
+  }
+
+  @Test
+  fun `contagem de dividas e linha de mais`() {
+    assertEquals("1 em atraso", BlockCopy.debtCountText(1))
+    assertEquals("5 em atraso", BlockCopy.debtCountText(5))
+    assertNull(BlockCopy.moreText(3, 3))
+    assertEquals("e mais 2…", BlockCopy.moreText(5, 3))
   }
 }

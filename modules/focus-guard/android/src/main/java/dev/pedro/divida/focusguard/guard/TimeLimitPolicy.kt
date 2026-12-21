@@ -1,6 +1,7 @@
 package dev.pedro.divida.focusguard.guard
 
 import dev.pedro.divida.focusguard.timeline.LimitHit
+import dev.pedro.divida.focusguard.timeline.LimitWarning
 import dev.pedro.divida.focusguard.timeline.TimeLimit
 import dev.pedro.divida.focusguard.timeline.TimelineEntry
 import java.util.Calendar
@@ -52,6 +53,41 @@ object TimeLimitPolicy {
     val packages = (entry.blockedPackages + apps.filter { it.content == null }.map { it.packageName }).distinct()
     val content = (entry.blockedContent + apps.mapNotNull { it.content }).distinct()
     return entry.copy(blockedPackages = packages, blockedContent = content, limitHits = hits)
+  }
+
+  /** Quanto falta pro limite estourar quando o aviso sai (5 min). */
+  const val WARN_BEFORE_MS = 5 * 60_000L
+
+  /**
+   * Uso a partir do qual o aviso sai: 5 min antes do limite. Limite curto (até 10 min)
+   * avisa na metade, pra o aviso não sair já no primeiro segundo.
+   */
+  fun warnAtMs(dailyMs: Long): Long =
+    if (dailyMs > 2 * WARN_BEFORE_MS) dailyMs - WARN_BEFORE_MS else dailyMs / 2
+
+  /**
+   * Limites que já passaram do ponto do aviso e ainda não estouraram, e que ainda não
+   * avisaram hoje ([alreadyWarned] = ids). Estourado não avisa: aí é o bloqueio.
+   */
+  fun dueWarnings(
+    limits: List<TimeLimit>,
+    usageMs: Map<String, Long>,
+    alreadyWarned: Set<String>,
+  ): List<LimitWarning> =
+    limits.mapNotNull { limit ->
+      val used = usedMs(limit, usageMs)
+      if (limit.id !in alreadyWarned && used >= warnAtMs(limit.dailyMs) && used < limit.dailyMs) {
+        LimitWarning(limit.id, limit.label, limit.dailyMs, used)
+      } else {
+        null
+      }
+    }
+
+  /** Texto da notificação de aviso: "Instagram: faltam 5 min do limite de hoje (30 min)." */
+  fun warningText(warning: LimitWarning): String {
+    val minutes = ((warning.leftMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+    val total = warning.dailyMs / 60_000L
+    return "${warning.label}: faltam $minutes min do limite de hoje ($total min)."
   }
 
   /** Limite estourado que barra [packageName] (app inteiro, ou só [content] quando informado). */

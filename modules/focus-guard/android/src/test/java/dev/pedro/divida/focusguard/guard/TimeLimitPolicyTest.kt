@@ -90,4 +90,28 @@ class TimeLimitPolicyTest {
     // Um minuto depois da meia-noite, o dia é o seguinte e o uso zera.
     assertEquals(start + day, TimeLimitPolicy.startOfDay(start + day + min, sp))
   }
+
+  @Test
+  fun `aviso sai 5 min antes, so uma vez, e nao sai depois de estourar`() {
+    val limits = listOf(games)
+    assertTrue(TimeLimitPolicy.dueWarnings(limits, mapOf("a.jogo" to 54 * min), emptySet()).isEmpty())
+    val due = TimeLimitPolicy.dueWarnings(limits, mapOf("a.jogo" to 55 * min), emptySet())
+    assertEquals(listOf("cat:game"), due.map { it.id })
+    assertEquals(5 * min, due.single().leftMs)
+    assertTrue(TimeLimitPolicy.dueWarnings(limits, mapOf("a.jogo" to 56 * min), setOf("cat:game")).isEmpty())
+    assertTrue(TimeLimitPolicy.dueWarnings(limits, mapOf("a.jogo" to 60 * min), emptySet()).isEmpty())
+  }
+
+  @Test
+  fun `limite curto avisa na metade`() {
+    assertEquals(5 * min, TimeLimitPolicy.warnAtMs(10 * min))
+    assertEquals(30_000L, TimeLimitPolicy.warnAtMs(min))
+    assertEquals(25 * min, TimeLimitPolicy.warnAtMs(30 * min))
+  }
+
+  @Test
+  fun `texto do aviso arredonda os minutos pra cima`() {
+    val w = dev.pedro.divida.focusguard.timeline.LimitWarning("x", "Instagram", 30 * min, 25 * min + 1_000L)
+    assertEquals("Instagram: faltam 5 min do limite de hoje (30 min).", TimeLimitPolicy.warningText(w))
+  }
 }

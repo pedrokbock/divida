@@ -2,13 +2,10 @@ package dev.pedro.divida.focusguard.block
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -16,10 +13,10 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import android.window.OnBackInvokedDispatcher
 import dev.pedro.divida.focusguard.R
 import dev.pedro.divida.focusguard.guard.UsageSummary
+import dev.pedro.divida.focusguard.theme.DividaTheme
 
 /**
  * Tela cheia que aparece por cima do app bloqueado. Feita com Views em código
@@ -43,6 +40,7 @@ import dev.pedro.divida.focusguard.guard.UsageSummary
  * não aparecer nos recentes nem empilhar cópias.
  */
 class BlockActivity : Activity() {
+  private val T = DividaTheme.Dark
   private var leavesApp = true
   private var usageSlot: LinearLayout? = null
 
@@ -127,7 +125,7 @@ class BlockActivity : Activity() {
       }
       if (line != null) runOnUiThread {
         if (!isFinishing && !isDestroyed && usageSlot === slot) {
-          slot.addView(text(line, 15f, MUTED).apply { setLineSpacing(0f, 1.3f) })
+          slot.addView(NativeUi.text(this, line, 13f, T.TEXT_MUTED, lineSpacing = 1.3f))
         }
       }
     }.start()
@@ -177,123 +175,162 @@ class BlockActivity : Activity() {
     finish()
   }
 
-  private fun buildLayout(copy: BlockCopy): ScrollView {
-    val root = LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL
-      setPadding(dp(26), dp(64), dp(26), dp(32))
-    }
+  private fun buildLayout(copy: BlockCopy): View {
+    val ui = NativeUi
+    val pad = dp(DividaTheme.Space.S5)
 
-    // Parte de cima: selo, título, explicação e tarefas.
-    val top = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    top.addView(lockBadge(), LinearLayout.LayoutParams(dp(56), dp(56)))
-    top.addView(text(copy.kicker.uppercase(), 13f, ACCENT, bold = true).apply {
+    // Conteúdo rolável: selo, título, explicação e o cartão do caso (dívida, limite ou regra).
+    val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val tone = if (copy.kind == BlockCopy.Kind.LIMIT) T.WARNING else T.DANGER
+    val toneSoft = if (copy.kind == BlockCopy.Kind.LIMIT) T.WARNING_SOFT else T.DANGER_SOFT
+    content.addView(badge(copy.kind, tone, toneSoft), LinearLayout.LayoutParams(dp(72), dp(72)))
+    content.addView(ui.text(this, copy.kicker.uppercase(), 12f, tone, strong = true).apply {
       letterSpacing = 0.08f
-      setPadding(0, dp(20), 0, 0)
+      setPadding(0, dp(DividaTheme.Space.S5), 0, 0)
     })
-    top.addView(text(copy.title, 34f, TEXT, bold = true).apply {
-      setPadding(0, dp(10), 0, 0)
-      setLineSpacing(0f, 1.05f)
+    content.addView(ui.text(this, copy.title, 30f, T.TEXT, strong = true, lineSpacing = 1.05f).apply {
+      setPadding(0, dp(DividaTheme.Space.S2), 0, 0)
     })
-    top.addView(text(copy.body, 16f, MUTED).apply {
-      setPadding(0, dp(12), 0, 0)
-      setLineSpacing(0f, 1.3f)
+    content.addView(ui.text(this, copy.body, 16f, T.TEXT_MUTED, lineSpacing = 1.3f).apply {
+      setPadding(0, dp(DividaTheme.Space.S3), 0, 0)
     })
+
+    when (copy.kind) {
+      BlockCopy.Kind.DEBT -> content.addView(debtCard(copy), cardParams(DividaTheme.Space.S6))
+      BlockCopy.Kind.LIMIT -> content.addView(limitCard(copy), cardParams(DividaTheme.Space.S6))
+      BlockCopy.Kind.RULE -> Unit
+    }
     if (copy.tasks.isEmpty()) {
-      // Preenchido depois por loadUsageToday (UsageStats), sem travar a abertura da tela.
+      // "Uso hoje": linha discreta, preenchida depois por loadUsageToday (UsageStats).
       val slot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
       usageSlot = slot
-      top.addView(slot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) })
+      content.addView(slot, cardParams(DividaTheme.Space.S4))
     }
-    for (task in copy.tasks.take(MAX_TASKS)) {
-      top.addView(taskCard(task), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-        topMargin = dp(12)
-      })
-    }
-    if (copy.tasks.size > MAX_TASKS) {
-      top.addView(text("e mais ${copy.tasks.size - MAX_TASKS}…", 14f, MUTED).apply {
-        setPadding(0, dp(10), 0, 0)
-      })
-    }
-    root.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
-    // Empurra os botões pro rodapé quando sobra espaço.
-    root.addView(View(this), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+    val scroll = ScrollView(this).apply {
+      isFillViewport = true
+      isVerticalScrollBarEnabled = false
+      addView(content, MATCH_PARENT, WRAP_CONTENT)
+    }
 
-    root.addView(button(copy.primaryLabel, filled = true) { openDivida() },
-      LinearLayout.LayoutParams(MATCH_PARENT, dp(56)).apply { topMargin = dp(32) })
-    root.addView(button(copy.secondaryLabel, filled = false) { leave() },
-      LinearLayout.LayoutParams(MATCH_PARENT, dp(56)).apply { topMargin = dp(10) })
-    root.addView(text(copy.footer, 13f, MUTED).apply {
+    // Rodapé fixo, fora do scroll: as saídas sempre ficam à mão, mesmo com fonte grande.
+    val footer = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(0, dp(DividaTheme.Space.S3), 0, 0)
+    }
+    footer.addView(ui.button(this, copy.primaryLabel, NativeUi.ButtonStyle.PRIMARY, minHeightDp = 56) { openDivida() },
+      LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    footer.addView(ui.button(this, copy.secondaryLabel, NativeUi.ButtonStyle.GHOST) { leave() },
+      LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(DividaTheme.Space.S2) })
+    footer.addView(ui.text(this, copy.footer, 12f, T.TEXT_MUTED).apply {
       gravity = Gravity.CENTER
-      setPadding(0, dp(14), 0, 0)
+      setPadding(0, dp(DividaTheme.Space.S2), 0, 0)
     })
 
-    return ScrollView(this).apply {
-      setBackgroundColor(BACKGROUND)
-      isFillViewport = true
-      addView(root, MATCH_PARENT, WRAP_CONTENT)
+    val root = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setBackgroundColor(T.BG)
+      addView(scroll, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+      addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
+    ui.padForSystemBars(root, pad, dp(DividaTheme.Space.S10), pad, dp(DividaTheme.Space.S5))
+
+    // Entrada suave (o sistema já zera a duração com "remover animações").
+    content.alpha = 0f
+    content.translationY = dp(DividaTheme.Space.S3).toFloat()
+    content.animate().alpha(1f).translationY(0f).setDuration(DividaTheme.Duration.BASE.toLong()).start()
+    return root
   }
 
-  private fun lockBadge(): ImageView = ImageView(this).apply {
-    setImageResource(R.drawable.focus_guard_ic_shield)
-    setColorFilter(ACCENT)
+  private fun cardParams(topDp: Int) =
+    LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(topDp) }
+
+  /** Selo redondo de 72dp: ícone na cor do caso sobre o tom suave (escudo ou relógio). */
+  private fun badge(kind: BlockCopy.Kind, tone: Int, toneSoft: Int): ImageView = ImageView(this).apply {
+    setImageResource(if (kind == BlockCopy.Kind.LIMIT) R.drawable.focus_guard_ic_clock else R.drawable.focus_guard_ic_shield)
+    setColorFilter(tone)
     scaleType = ImageView.ScaleType.CENTER_INSIDE
-    setPadding(dp(14), dp(14), dp(14), dp(14))
-    background = rounded(BADGE, dp(18).toFloat())
+    setPadding(dp(DividaTheme.Space.S5), dp(DividaTheme.Space.S5), dp(DividaTheme.Space.S5), dp(DividaTheme.Space.S5))
+    background = GradientDrawable().apply {
+      shape = GradientDrawable.OVAL
+      setColor(toneSoft)
+      setStroke(dp(1), tone and 0x00FFFFFF or 0x55000000)
+    }
     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
   }
 
-  private fun taskCard(task: BlockCopy.TaskLine): LinearLayout = LinearLayout(this).apply {
+  /** Cartão da dívida: contagem em destaque e uma linha por tarefa com Concluir (primário) e Arquivar. */
+  private fun debtCard(copy: BlockCopy): LinearLayout {
+    val ui = NativeUi
+    val card = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S2))
+      background = ui.rounded(this@BlockActivity, T.SURFACE, DividaTheme.Radius.MD, stroke = T.BORDER)
+    }
+    card.addView(ui.text(this, BlockCopy.debtCountText(copy.tasks.size), 13f, T.DANGER, strong = true))
+    val shown = copy.tasks.take(MAX_TASKS)
+    shown.forEachIndexed { i, task ->
+      if (i > 0) {
+        card.addView(View(this).apply { setBackgroundColor(T.BORDER) },
+          LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(DividaTheme.Space.S3) })
+      }
+      card.addView(taskRow(task), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+        topMargin = dp(DividaTheme.Space.S3)
+      })
+    }
+    BlockCopy.moreText(copy.tasks.size, shown.size)?.let {
+      card.addView(ui.text(this, it, 14f, T.TEXT_MUTED).apply { setPadding(0, dp(DividaTheme.Space.S3), 0, dp(DividaTheme.Space.S2)) })
+    }
+    if (copy.tasks.size <= MAX_TASKS) card.addView(View(this), LinearLayout.LayoutParams(MATCH_PARENT, dp(DividaTheme.Space.S2)))
+    return card
+  }
+
+  private fun taskRow(task: BlockCopy.TaskLine): LinearLayout = LinearLayout(this).apply {
+    val ui = NativeUi
     orientation = LinearLayout.VERTICAL
-    setPadding(dp(16), dp(14), dp(16), dp(14))
-    background = rounded(CARD, dp(16).toFloat(), stroke = ACCENT)
-    addView(text(task.title, 16f, TEXT, bold = true))
-    addView(text(task.late, 13f, ACCENT).apply { setPadding(0, dp(4), 0, 0) })
+    addView(ui.text(this@BlockActivity, task.title, 17f, T.TEXT, strong = true))
+    addView(ui.text(this@BlockActivity, task.late, 13f, T.DANGER).apply { setPadding(0, dp(DividaTheme.Space.S1), 0, 0) })
     val conclude = task.concludeLink
     val archive = task.archiveLink
     if (conclude != null && archive != null) {
       // Resolução na hora: cada botão abre o Dívida direto na rota da tarefa.
       val row = LinearLayout(this@BlockActivity).apply { orientation = LinearLayout.HORIZONTAL }
-      row.addView(button("Concluir", filled = true) { resolve(conclude) },
-        LinearLayout.LayoutParams(0, dp(44), 1f))
-      row.addView(button("Arquivar", filled = false) { resolve(archive) },
-        LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(10) })
-      addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) })
+      row.addView(ui.button(this@BlockActivity, "Concluir", NativeUi.ButtonStyle.PRIMARY) { resolve(conclude) },
+        LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+      row.addView(ui.button(this@BlockActivity, "Arquivar", NativeUi.ButtonStyle.SECONDARY) { resolve(archive) },
+        LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = dp(DividaTheme.Space.S2) })
+      addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(DividaTheme.Space.S3) })
     }
   }
 
-  private fun button(label: String, filled: Boolean, onClick: () -> Unit): TextView =
-    TextView(this).apply {
-      text = label
-      gravity = Gravity.CENTER
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-      setTypeface(typeface, Typeface.BOLD)
-      setTextColor(if (filled) BACKGROUND else TEXT)
-      background = if (filled) rounded(PRIMARY, dp(16).toFloat())
-      else rounded(Color.TRANSPARENT, dp(16).toFloat(), stroke = OUTLINE)
-      isClickable = true
-      isFocusable = true
-      contentDescription = label
-      setOnClickListener { onClick() }
+  /** Cartão do limite estourado: "tempo usado de limite" e a barra cheia. */
+  private fun limitCard(copy: BlockCopy): LinearLayout {
+    val ui = NativeUi
+    val card = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4), dp(DividaTheme.Space.S4))
+      background = ui.rounded(this@BlockActivity, T.SURFACE, DividaTheme.Radius.MD, stroke = T.BORDER)
     }
-
-  private fun rounded(color: Int, radius: Float, stroke: Int? = null) = GradientDrawable().apply {
-    setColor(color)
-    cornerRadius = radius
-    if (stroke != null) setStroke(dp(1), stroke)
+    card.addView(ui.text(this, "HOJE", 12f, T.TEXT_MUTED, strong = true).apply { letterSpacing = 0.08f })
+    card.addView(ui.text(this, copy.limitSummary.orEmpty(), 32f, T.TEXT, strong = true, lineSpacing = 1.0f).apply {
+      setPadding(0, dp(DividaTheme.Space.S1), 0, 0)
+    })
+    val fraction = copy.limitFraction
+    val bar = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      weightSum = 1f
+      background = ui.rounded(this@BlockActivity, T.SURFACE_SUNKEN, DividaTheme.Radius.FULL)
+    }
+    bar.addView(View(this).apply { background = ui.rounded(this@BlockActivity, T.WARNING, DividaTheme.Radius.FULL) },
+      LinearLayout.LayoutParams(0, MATCH_PARENT, fraction))
+    card.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, dp(8)).apply { topMargin = dp(DividaTheme.Space.S3) })
+    card.addView(ui.text(this, "Volta amanhã", 13f, T.WARNING, strong = true).apply {
+      setPadding(0, dp(DividaTheme.Space.S2), 0, 0)
+    })
+    return card
   }
 
-  private fun text(value: String, sizeSp: Float, color: Int, bold: Boolean = false) =
-    TextView(this).apply {
-      text = value
-      setTextColor(color)
-      setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-      if (bold) setTypeface(typeface, Typeface.BOLD)
-      layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
-    }
-
-  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+  private fun dp(value: Int): Int = NativeUi.dp(this, value)
 
   companion object {
     const val EXTRA_REASON = "dev.pedro.divida.focusguard.REASON"
@@ -305,14 +342,5 @@ class BlockActivity : Activity() {
     const val EXTRA_LIMIT_MS = "dev.pedro.divida.focusguard.LIMIT_MS"
     const val EXTRA_LIMIT_USED_MS = "dev.pedro.divida.focusguard.LIMIT_USED_MS"
     private const val MAX_TASKS = 3
-    // Direção visual A (Grafite), escolhida em 19/12/2026: a mesma do app.
-    private val BACKGROUND = Color.rgb(0x0E, 0x0F, 0x11)
-    private val TEXT = Color.rgb(0xF2, 0xF2, 0xEE)
-    private val CARD = Color.rgb(0x1A, 0x1C, 0x1F)
-    private val BADGE = Color.rgb(0x2A, 0x1E, 0x14)
-    private val MUTED = Color.rgb(0xB7, 0xBA, 0xC0)
-    private val ACCENT = Color.rgb(0xFF, 0x8A, 0x4C)
-    private val PRIMARY = Color.rgb(0xD4, 0xF3, 0x5B)
-    private val OUTLINE = Color.rgb(0x33, 0x36, 0x3B)
   }
 }
