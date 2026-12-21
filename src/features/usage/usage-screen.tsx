@@ -1,15 +1,15 @@
-// Aba Uso: gráfico do dia, tempo por app com porcentagem, navegação entre os
-// dias e as tarefas do dia junto ("50 min de tela, 3 de 5 tarefas feitas").
-import { useFocusEffect } from 'expo-router';
+// Aba Uso (estilo StayFree): total do dia, gráfico (barras/linha), filtro por
+// categoria, apps com ícone, % e barra, detalhe por app e o resumo do dia
+// ("50 min de tela, 3 de 5 tarefas feitas").
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/button';
-import { EmptyState } from '@/components/empty-state';
 import { Screen } from '@/components/screen';
-import { Section } from '@/components/section';
-import { DisplayFont, Spacing } from '@/constants/theme';
-import { requireFeature } from '@/features/permissions';
+import { AppText, Button, Card, EmptyState, FilterChip, Icon } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
+import type { AppCategory } from '@/core/rules-engine';
+import { AppDetailSheet, type DetailApp } from '@/features/app-detail';
 import { formatDuration } from '@/features/report/format';
 import { useDoneTasks, useOpenTasks, useShameList } from '@/features/tasks';
 import { useGuardStatus } from '@/hooks/use-guard-status';
@@ -17,6 +17,7 @@ import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { utcOffset } from '@/lib/clock';
 
+import { AppUsageRow } from './app-usage-row';
 import {
   appBars,
   chartKind,
@@ -26,12 +27,11 @@ import {
   hourBars,
   taskDaySummary,
   usageDay,
-  type Bar,
 } from './summary';
+import { UsageChart } from './usage-chart';
+import { useAppInfo } from './use-app-info';
 import { useUsageDay } from './use-usage-day';
-
-const CHART_HEIGHT = 120;
-const HOUR_TICKS = [0, 6, 12, 18, 23];
+import { categoriesWithUsage, categoryLabel, filterByCategory } from './usage-view';
 
 export function UsageScreen() {
   const theme = useTheme();
@@ -39,9 +39,12 @@ export function UsageScreen() {
   const offset = utcOffset(now);
   const guard = useGuardStatus();
   const permitted = guard.permissions.usageAccess;
+  const info = useAppInfo();
 
   const [daysBack, setDaysBack] = useState(0);
   const [focusTick, setFocusTick] = useState(0);
+  const [category, setCategory] = useState<AppCategory | null>(null);
+  const [detail, setDetail] = useState<DetailApp | null>(null);
   useFocusEffect(useCallback(() => setFocusTick((n) => n + 1), []));
 
   const day = useMemo(() => usageDay(now, offset, daysBack), [now, offset, daysBack]);
@@ -63,24 +66,49 @@ export function UsageScreen() {
   const hasData = data.usage.totalMs > 0;
   const summaryMs = permitted ? data.usage.totalMs : null;
 
+  const categories = useMemo(
+    () => categoriesWithUsage(data.usage, info.category),
+    [data.usage, info.category],
+  );
+  // Categoria escolhida que não existe nesse dia volta a "Todos".
+  const activeCategory = category !== null && categories.includes(category) ? category : null;
+  const shown = useMemo(
+    () => filterByCategory(data.usage, activeCategory, info.category),
+    [data.usage, activeCategory, info.category],
+  );
+  const topApp = data.usage.apps[0];
+
+  function openDetail(pkg: string) {
+    const app = data.usage.apps.find((a) => a.package === pkg);
+    if (!app) return;
+    setDetail({
+      package: app.package,
+      label: app.label,
+      iconUri: info.iconUri(app.package),
+      ms: app.ms,
+      percent: app.percent,
+      categoryLabel: categoryLabel(info.category(app.package)),
+    });
+  }
+
   return (
     <Screen tab>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+      <AppText variant="titleL" accessibilityRole="header">
         Uso
-      </Text>
+      </AppText>
 
       <View style={styles.nav}>
         <NavButton
           label="Dia anterior"
-          glyph="‹"
+          icon="chevron-left"
           onPress={() => setDaysBack((n) => clampDaysBack(n + 1))}
         />
-        <Text accessibilityRole="header" style={[styles.dayTitle, { color: theme.text }]}>
+        <AppText variant="titleS" accessibilityRole="header">
           {dayTitle(day, now, offset)}
-        </Text>
+        </AppText>
         <NavButton
           label="Próximo dia"
-          glyph="›"
+          icon="chevron-right"
           disabled={isToday}
           onPress={() => setDaysBack((n) => clampDaysBack(n - 1))}
         />
@@ -88,24 +116,51 @@ export function UsageScreen() {
 
       {!permitted ? (
         <EmptyState
+          kind="blocks"
           title="Sem acesso ao uso"
           message="Pra mostrar o tempo de tela, o Dívida precisa do acesso ao uso do Android. Nada sai do celular."
         >
-          <Button label="Ativar em Permissões" onPress={() => void requireFeature('usageStats')} />
+          <Button label="Abrir o guia de permissões" onPress={() => router.push('/permissoes')} />
         </EmptyState>
       ) : (
         <>
-          <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-            <Text style={[styles.total, { color: theme.text }]}>
+          <Card
+            onPress={topApp ? () => openDetail(topApp.package) : undefined}
+            accessibilityLabel={
+              topApp
+                ? `Tempo de tela ${formatDuration(data.usage.totalMs)}. Ver detalhe de ${topApp.label}`
+                : undefined
+            }
+          >
+            <AppText variant="caption" color="textMuted">
+              Tempo de tela
+            </AppText>
+            <AppText variant="display">
               {data.loading ? '…' : formatDuration(data.usage.totalMs)}
-            </Text>
-            <Text style={[styles.caption, { color: theme.textSecondary }]}>
+            </AppText>
+            {topApp ? (
+              <View style={styles.topLink}>
+                <AppText variant="caption" color="textMuted" style={styles.flex}>
+                  Mais usado: {topApp.label} · {formatDuration(topApp.ms)}
+                </AppText>
+                <Icon name="chevron-right" size={20} color={theme.textFaint} />
+              </View>
+            ) : null}
+          </Card>
+
+          <Card
+            variant="tonal"
+            tone="primary"
+            accessibilityLabel={daySummaryText(summaryMs, taskSummary)}
+          >
+            <AppText variant="bodyStrong" color="primaryInk">
               {daySummaryText(summaryMs, taskSummary)}
-            </Text>
-          </View>
+            </AppText>
+          </Card>
 
           {!data.loading && !hasData ? (
             <EmptyState
+              kind="search"
               title="Sem tempo de tela registrado"
               message={
                 isToday
@@ -116,120 +171,83 @@ export function UsageScreen() {
           ) : null}
 
           {hasData ? (
-            <Section
-              title={kind === 'hour' ? 'Por hora' : 'Por app'}
-              hint={
-                kind === 'app'
-                  ? 'Esse dia não tem detalhe por hora; as barras mostram os apps.'
-                  : undefined
-              }
-            >
-              <Chart bars={bars} byHour={kind === 'hour'} />
-            </Section>
+            <Card>
+              <UsageChart bars={bars} byHour={kind === 'hour'} />
+              {kind === 'app' ? (
+                <AppText variant="caption" color="textMuted" style={styles.hint}>
+                  Esse dia não tem detalhe por hora; o gráfico mostra os apps.
+                </AppText>
+              ) : null}
+            </Card>
           ) : null}
 
           {hasData ? (
-            <Section title="Tempo por app" count={data.usage.apps.length}>
-              <View style={styles.list}>
-                {data.usage.apps.map((app) => (
-                  <View
-                    key={app.package}
-                    accessible
-                    accessibilityLabel={`${app.label}, ${formatDuration(app.ms)}, ${app.percent} por cento`}
-                    style={styles.appRow}
-                  >
-                    <View style={styles.appHead}>
-                      <Text style={[styles.appName, { color: theme.text }]}>{app.label}</Text>
-                      <Text style={[styles.appTime, { color: theme.textSecondary }]}>
-                        {formatDuration(app.ms)} · {app.percent}%
-                      </Text>
-                    </View>
-                    <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-                      <View
-                        style={[
-                          styles.fill,
-                          { backgroundColor: theme.primary, width: `${Math.max(app.percent, 2)}%` },
-                        ]}
-                      />
-                    </View>
-                  </View>
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+              >
+                <FilterChip
+                  label="Todos"
+                  selected={activeCategory === null}
+                  onPress={() => setCategory(null)}
+                />
+                {categories.map((c) => (
+                  <FilterChip
+                    key={c}
+                    label={categoryLabel(c)}
+                    selected={activeCategory === c}
+                    onPress={() => setCategory(c)}
+                  />
                 ))}
+              </ScrollView>
+
+              <View>
+                <AppText variant="label" color="textMuted" style={styles.listTitle}>
+                  Tempo por app · {shown.apps.length}
+                </AppText>
+                <Card style={styles.listCard}>
+                  {shown.apps.map((app, i) => (
+                    <View key={app.package}>
+                      <AppUsageRow
+                        label={app.label}
+                        iconUri={info.iconUri(app.package)}
+                        ms={app.ms}
+                        percent={app.percent}
+                        onPress={() => openDetail(app.package)}
+                      />
+                      {i < shown.apps.length - 1 ? (
+                        <View style={[styles.divider, { backgroundColor: theme.border }]} />
+                      ) : null}
+                    </View>
+                  ))}
+                </Card>
               </View>
-            </Section>
+            </>
           ) : null}
 
-          <Text style={[styles.note, { color: theme.textSecondary }]}>
-            Só entram Instagram, YouTube, TikTok e Kwai. Instagram e YouTube contam o app inteiro,
-            não só Reels e Shorts.
-          </Text>
+          <AppText variant="caption" color="textMuted">
+            Mostra o tempo na frente de cada app da gaveta, medido pelo Android; o Dívida e a tela
+            inicial ficam de fora. Instagram e YouTube contam o app inteiro, não só Reels e Shorts.
+            O Android guarda poucos dias de histórico.
+          </AppText>
         </>
       )}
-    </Screen>
-  );
-}
 
-function Chart({ bars, byHour }: { bars: Bar[]; byHour: boolean }) {
-  const theme = useTheme();
-  const summary = bars
-    .filter((b) => b.ms > 0)
-    .map((b) => `${byHour ? `${b.label} h` : b.label}: ${formatDuration(b.ms)}`)
-    .join('; ');
-  return (
-    <View
-      accessible
-      accessibilityLabel={`Gráfico. ${summary || 'Sem uso.'}`}
-      style={[styles.card, { backgroundColor: theme.backgroundElement }]}
-    >
-      <View style={styles.chart}>
-        {bars.map((bar) => (
-          <View key={bar.label} style={styles.barSlot}>
-            <View
-              style={[
-                styles.bar,
-                {
-                  backgroundColor: theme.primary,
-                  // Barra com tempo mas minúscula ainda aparece (mínimo de 3 px).
-                  height: bar.ms > 0 ? Math.max(3, bar.ratio * CHART_HEIGHT) : 1,
-                  opacity: bar.ms > 0 ? 1 : 0.25,
-                },
-              ]}
-            />
-          </View>
-        ))}
-      </View>
-      {byHour ? (
-        <View style={styles.ticks}>
-          {HOUR_TICKS.map((h) => (
-            <Text key={h} style={[styles.tick, { color: theme.textSecondary }]}>
-              {h} h
-            </Text>
-          ))}
-        </View>
-      ) : (
-        <View style={styles.ticks}>
-          {bars.map((b) => (
-            <Text
-              key={b.label}
-              numberOfLines={1}
-              style={[styles.tick, styles.appTick, { color: theme.textSecondary }]}
-            >
-              {b.label}
-            </Text>
-          ))}
-        </View>
-      )}
-    </View>
+      <AppDetailSheet app={detail} now={now} offset={offset} onClose={() => setDetail(null)} />
+    </Screen>
   );
 }
 
 function NavButton({
   label,
-  glyph,
+  icon,
   onPress,
   disabled = false,
 }: {
   label: string;
-  glyph: string;
+  icon: 'chevron-left' | 'chevron-right';
   onPress: () => void;
   disabled?: boolean;
 }) {
@@ -241,43 +259,28 @@ function NavButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={8}
-      style={[styles.navButton, { backgroundColor: theme.backgroundElement }]}
+      hitSlop={4}
+      style={[styles.navButton, { backgroundColor: theme.surface, opacity: disabled ? 0.35 : 1 }]}
     >
-      <Text style={[styles.navGlyph, { color: theme.text, opacity: disabled ? 0.3 : 1 }]}>
-        {glyph}
-      </Text>
+      <Icon name={icon} size={24} color={theme.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 28, fontFamily: DisplayFont.bold },
+  flex: { flex: 1 },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dayTitle: { fontSize: 18, fontFamily: DisplayFont.semibold },
   navButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navGlyph: { fontSize: 26, lineHeight: 30 },
-  card: { borderRadius: 16, padding: Spacing.three, gap: Spacing.one },
-  total: { fontSize: 36, fontFamily: DisplayFont.bold },
-  caption: { fontSize: 14, lineHeight: 20 },
-  chart: { height: CHART_HEIGHT, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  barSlot: { flex: 1, justifyContent: 'flex-end' },
-  bar: { width: '100%', borderRadius: 3 },
-  ticks: { flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.two },
-  tick: { fontSize: 11 },
-  appTick: { flex: 1, textAlign: 'center' },
-  list: { gap: Spacing.three },
-  appRow: { gap: Spacing.one },
-  appHead: { flexDirection: 'row', justifyContent: 'space-between' },
-  appName: { fontSize: 15, fontWeight: 600 },
-  appTime: { fontSize: 14 },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3 },
-  note: { fontSize: 12, lineHeight: 18 },
+  topLink: { flexDirection: 'row', alignItems: 'center', marginTop: Space.s2 },
+  hint: { marginTop: Space.s2 },
+  chips: { gap: Space.s2, paddingVertical: Space.s1 },
+  listTitle: { marginBottom: Space.s2 },
+  listCard: { padding: 0 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 68 },
 });
