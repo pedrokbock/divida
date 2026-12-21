@@ -40,6 +40,8 @@ import { useTheme } from '@/hooks/use-theme';
 import { now } from '@/lib/clock';
 import { newId } from '@/lib/id';
 
+import { categoryMembers, type CategoryMembers } from './category-members';
+import { CategoryMembersList, membersSummary } from './category-members-list';
 import { signingRules } from './contract-defaults';
 import {
   allAppsSelected,
@@ -151,11 +153,14 @@ export function LimitSheet(props: LimitSheetProps) {
   const appCount = [...selection.values()].filter((t) => 'packageName' in t).length;
   const catCount = selection.size - appCount;
 
-  function countIn(category: AppCategory): number {
-    return categoryApps.filter(
-      (a) => a.category === category && a.exempt !== true && !isCategoryExempt(a.packageName),
-    ).length;
-  }
+  const [openCat, setOpenCat] = useState<AppCategory | null>(null);
+  const membersOf = useMemo(
+    () =>
+      Object.fromEntries(
+        ALL_APP_CATEGORIES.map((c) => [c, categoryMembers(c, categoryApps, installed)]),
+      ) as Record<AppCategory, CategoryMembers>,
+    [categoryApps, installed],
+  );
 
   async function askPermissions(limit: TimeLimitRule): Promise<boolean> {
     const needed = essentialFor([featureForLimit(limit)]);
@@ -309,26 +314,47 @@ export function LimitSheet(props: LimitSheetProps) {
             <View style={{ minHeight: listHeight }}>
               {ALL_APP_CATEGORIES.map((category) => {
                 const target = { category } as const;
-                const n = countIn(category);
+                const members = membersOf[category];
+                const expanded = openCat === category;
                 return (
-                  <PickRow
-                    key={category}
-                    label={CATEGORY_LABELS[category]}
-                    hint={`${n} ${n === 1 ? 'app' : 'apps'}, sem os isentos`}
-                    selected={selection.has(targetKey(target))}
-                    onPress={() => setSelection(toggleTarget(selection, target))}
-                    leading={
-                      <View
-                        style={[
-                          styles.appIcon,
-                          styles.catIcon,
-                          { backgroundColor: theme.surfaceActive },
-                        ]}
-                      >
-                        <Icon name="grid" size={22} color={theme.textMuted} />
+                  <View key={category}>
+                    <PickRow
+                      label={CATEGORY_LABELS[category]}
+                      hint={membersSummary(members)}
+                      selected={selection.has(targetKey(target))}
+                      onPress={() => setSelection(toggleTarget(selection, target))}
+                      leading={
+                        <View
+                          style={[
+                            styles.appIcon,
+                            styles.catIcon,
+                            { backgroundColor: theme.surfaceActive },
+                          ]}
+                        >
+                          <Icon name="grid" size={22} color={theme.textMuted} />
+                        </View>
+                      }
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded }}
+                      accessibilityLabel={`${expanded ? 'Esconder' : 'Ver'} os apps de ${CATEGORY_LABELS[category]}`}
+                      onPress={() => setOpenCat(expanded ? null : category)}
+                      style={styles.seeApps}
+                    >
+                      <AppText variant="bodyMedium" color="primaryInk">
+                        {expanded ? 'Esconder apps' : 'Ver quais apps'}
+                      </AppText>
+                      <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
+                        <Icon name="chevron-down" size={16} color={theme.textMuted} />
                       </View>
-                    }
-                  />
+                    </Pressable>
+                    {expanded ? (
+                      <View style={styles.members}>
+                        <CategoryMembersList members={members} />
+                      </View>
+                    ) : null}
+                  </View>
                 );
               })}
             </View>
@@ -529,6 +555,14 @@ const styles = StyleSheet.create({
     paddingVertical: Space.s2,
   },
   appIcon: { width: 40, height: 40, borderRadius: Radius.xs },
+  seeApps: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Space.s1,
+    minHeight: 36,
+    paddingLeft: 40 + Space.s3,
+  },
+  members: { paddingLeft: 40 + Space.s3, paddingBottom: Space.s2 },
   catIcon: { alignItems: 'center', justifyContent: 'center' },
   check: {
     width: 24,

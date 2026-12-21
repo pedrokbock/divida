@@ -2,12 +2,13 @@
 // dívida ou Sempre. A regra mora no contrato: endurecer vale na hora, afrouxar só
 // depois da trava de 21 dias e com espera de 24h. Antes de gravar, mostra qual dos
 // dois casos é (previewCategoryRule).
-import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ChoiceChips, type ChipOption } from '@/components/choice-chips';
 import { Section } from '@/components/section';
+import { AppText, Button as UiButton, Sheet } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import {
   ALL_APP_CATEGORIES,
@@ -18,13 +19,22 @@ import {
   type Contract,
 } from '@/core/rules-engine';
 import { describePlannedChange, formatDayTime } from '@/features/contract/format';
+import { useInstalledApps } from '@/features/contract/use-installed-apps';
 import { requireFeature } from '@/features/permissions';
 import { variantFeatures } from '@/features/variant';
 import { useTheme } from '@/hooks/use-theme';
 import { now } from '@/lib/clock';
 
 import { CategoryAppsModal } from './category-apps';
-import { categoryRulesOf, previewCategoryRule, setCategoryRule } from './categories';
+import {
+  categoryRulesOf,
+  previewCategoryRule,
+  setCategoryRule,
+  useCategoryRows,
+} from './categories';
+import { categoryMembers } from './category-members';
+import { CategoryMembersList, membersSummary } from './category-members-list';
+import { rowsToCategoryApps } from './categories-mapping';
 
 type Choice = 'free' | BlockWhen;
 
@@ -51,20 +61,6 @@ function featureFor(category: AppCategory) {
     : ('blockApps' as const);
 }
 
-function confirm(title: string, message: string, okLabel: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    Alert.alert(
-      title,
-      message,
-      [
-        { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
-        { text: okLabel, onPress: () => resolve(true) },
-      ],
-      { cancelable: true, onDismiss: () => resolve(false) },
-    );
-  });
-}
-
 export function CategoriesSection({
   active,
   scheduled,
@@ -75,8 +71,32 @@ export function CategoriesSection({
   const theme = useTheme();
   const [busy, setBusy] = useState(false);
   const [listing, setListing] = useState(false);
+  const { apps: installed } = useInstalledApps();
+  const categoryRows = useCategoryRows();
+  const categoryApps = useMemo(() => rowsToCategoryApps(categoryRows), [categoryRows]);
+  const [review, setReview] = useState<{
+    category: AppCategory;
+    title: string;
+    effect: string;
+  } | null>(null);
+  const reviewDone = useRef<((ok: boolean) => void) | null>(null);
+
+  /** Folha de confirmação: efeito da mudança + os apps que a categoria alcança. */
+  function askReview(category: AppCategory, title: string, effect: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      reviewDone.current = resolve;
+      setReview({ category, title, effect });
+    });
+  }
+  function answer(ok: boolean) {
+    reviewDone.current?.(ok);
+    reviewDone.current = null;
+    setReview(null);
+  }
   const rules = categoryRulesOf(active);
   const scheduledRules = scheduled ? categoryRulesOf(scheduled) : null;
+
+  const members = (category: AppCategory) => categoryMembers(category, categoryApps, installed);
 
   async function choose(category: AppCategory, choice: Choice) {
     if (busy || choice === choiceOf(rules, category)) return;
@@ -94,10 +114,10 @@ export function CategoriesSection({
         hasActive: active !== null,
         scheduled,
       });
-      const ok = await confirm(
+      const ok = await askReview(
+        category,
         `${CATEGORY_LABELS[category]}: ${WHEN_TEXT[choice]}?`,
         effect,
-        'Confirmar',
       );
       if (!ok) return;
       const result = await setCategoryRule(category, when);
@@ -142,12 +162,29 @@ export function CategoriesSection({
       </Text>
       <Button label="Ver apps por categoria" variant="secondary" onPress={() => setListing(true)} />
       <CategoryAppsModal visible={listing} onClose={() => setListing(false)} />
+      <Sheet visible={review !== null} onClose={() => answer(false)} title={review?.title}>
+        {review ? (
+          <View style={styles.review}>
+            <AppText variant="body">{review.effect}</AppText>
+            <AppText variant="label" color="textMuted">
+              Apps desta categoria ({membersSummary(members(review.category))})
+            </AppText>
+            <ScrollView style={styles.reviewList} nestedScrollEnabled>
+              <CategoryMembersList members={members(review.category)} />
+            </ScrollView>
+            <UiButton label="Confirmar" fullWidth onPress={() => answer(true)} />
+            <UiButton label="Cancelar" variant="ghost" fullWidth onPress={() => answer(false)} />
+          </View>
+        ) : null}
+      </Sheet>
     </Section>
   );
 }
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.two },
+  review: { gap: Spacing.three },
+  reviewList: { maxHeight: 280 },
   name: { fontSize: 16, fontWeight: 600 },
   note: { fontSize: 13, lineHeight: 18 },
 });

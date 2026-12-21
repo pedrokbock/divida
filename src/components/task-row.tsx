@@ -226,7 +226,7 @@ function TaskRowView({ task, now, onPress, meta }: TaskRowProps & { meta: RowMet
   );
 
   const swipeable =
-    actions.complete || actions.tomorrow || actions.remove ? (
+    actions.complete || actions.tomorrow || actions.remove || actions.overdueHint ? (
       <ReanimatedSwipeable
         ref={swipeRef}
         friction={2}
@@ -247,9 +247,25 @@ function TaskRowView({ task, now, onPress, meta }: TaskRowProps & { meta: RowMet
             : undefined
         }
         renderRightActions={
-          actions.tomorrow || actions.remove
+          actions.tomorrow || actions.remove || actions.overdueHint
             ? () => (
                 <View style={styles.actionsRight}>
+                  {actions.overdueHint ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Atrasada: conclua ou abra a tarefa"
+                      onPress={() => {
+                        closeSwipe();
+                        onPress();
+                      }}
+                      style={[styles.hint, { backgroundColor: theme.surface }]}
+                    >
+                      <Icon name="lock" size={18} color={theme.textMuted} />
+                      <AppText variant="caption" color="textMuted" style={styles.hintText}>
+                        Atrasada: conclua ou abra a tarefa
+                      </AppText>
+                    </Pressable>
+                  ) : null}
                   {actions.tomorrow ? (
                     <Pressable
                       accessibilityRole="button"
@@ -338,4 +354,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   actionsRight: { flexDirection: 'row' },
+  hint: {
+    width: 168,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: Space.s3,
+  },
+  hintText: { textAlign: 'center' },
 });

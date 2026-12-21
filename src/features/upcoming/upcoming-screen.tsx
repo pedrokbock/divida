@@ -22,10 +22,11 @@ import {
   countByDay,
   dayHeading,
   dayKey,
+  compactDays,
   daySequence,
+  gapLabel,
   groupByDay,
   monthGrid,
-  sequenceLength,
   weekOffsetOf,
   weekStrip,
   type DayCell,
@@ -33,10 +34,13 @@ import {
 import { useAgendaEvents } from './use-agenda-events';
 import { MonthCalendar, WeekStrip } from './week-strip';
 
+const shortDate = (at: number) => `${format(at, 'd MMM', { locale: ptBR }).replace(/[.]$/, '')}.`;
 const hhmm = (at: number) => format(at, 'HH:mm');
 const UNDATED_KEY = 'upcoming:undated';
 /** Dias oferecidos no menu "Mudar de dia". */
 const MOVE_DAYS = 14;
+/** Janela inicial e passo de "mostrar mais", em dias. */
+const WINDOW = 30;
 const MORE_STEP = 30;
 
 export function UpcomingScreen() {
@@ -62,13 +66,8 @@ export function UpcomingScreen() {
     () => groupByDay(tasks, events, now, { from: selectedDay }),
     [tasks, events, now, selectedDay],
   );
-  const sequence = useMemo(
-    () =>
-      daySequence(
-        groups.days,
-        selectedDay,
-        Math.min(365, sequenceLength(groups.days, selectedDay) + extraDays),
-      ),
+  const compact = useMemo(
+    () => compactDays(groups.days, selectedDay, Math.min(365, WINDOW + extraDays)),
     [groups.days, selectedDay, extraDays],
   );
   const week = weekStrip(now, weekOffset, counts);
@@ -87,6 +86,7 @@ export function UpcomingScreen() {
     ? capitalize(format(month.month, 'MMMM yyyy', { locale: ptBR }))
     : capitalize(format(week[3].day, 'MMMM yyyy', { locale: ptBR }));
   const empty = tasks.length === 0 && events.length === 0;
+  const nothingAhead = compact.items.length === 0 && compact.hiddenDays === 0;
   const undatedCollapsed = collapsed.has(UNDATED_KEY);
 
   const moveActions: MenuAction[] = moving
@@ -185,16 +185,23 @@ export function UpcomingScreen() {
           message="Nenhuma tarefa aberta nem evento na agenda. Use o + pra planejar algo, com data."
         />
       ) : (
-        sequence.map((d) => {
+        compact.items.map((item) => {
+          if (item.type === 'gap') {
+            return (
+              <AppText key={item.key} variant="caption" color="textFaint" style={styles.gap}>
+                {gapLabel(item.from, item.until)}
+              </AppText>
+            );
+          }
+          const d = item.day;
           const isToday = d.day === today;
-          const blank = d.tasks.length === 0 && d.events.length === 0;
           return (
             <View key={d.key} style={styles.day}>
               <View style={styles.dayHead}>
                 <AppText
                   variant="titleS"
                   accessibilityRole="header"
-                  color={blank ? 'textFaint' : isToday ? 'primaryInk' : 'text'}
+                  color={isToday ? 'primaryInk' : 'text'}
                 >
                   {dayHeading(d.day, now)}
                 </AppText>
@@ -231,14 +238,16 @@ export function UpcomingScreen() {
                   <View style={styles.flex}>
                     <TaskRow task={t} now={now} onPress={() => open(t)} />
                   </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Mudar o dia de ${t.title}`}
-                    onPress={() => setMoving(t)}
-                    style={styles.moveButton}
-                  >
-                    <Icon name="calendar" size={20} color={theme.textMuted} />
-                  </Pressable>
+                  {t.phase === 'overdue' ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mudar o dia de ${t.title}`}
+                      onPress={() => setMoving(t)}
+                      style={styles.moveButton}
+                    >
+                      <Icon name="calendar" size={20} color={theme.textMuted} />
+                    </Pressable>
+                  )}
                 </View>
               ))}
             </View>
@@ -246,11 +255,23 @@ export function UpcomingScreen() {
         })
       )}
 
-      {!empty && sequence.length < 365 ? (
+      {!empty && nothingAhead ? (
+        <AppText variant="caption" color="textFaint" style={styles.gap}>
+          {selected === null ? 'Nada com data pela frente.' : 'Nada a partir deste dia.'}
+        </AppText>
+      ) : null}
+
+      {compact.hiddenDays > 0 && compact.nextDay !== null ? (
         <Button
-          label={`Mostrar mais ${MORE_STEP} dias`}
+          label={`Mostrar mais · próximo em ${shortDate(compact.nextDay)}`}
           variant="secondary"
-          onPress={() => setExtraDays((n) => n + MORE_STEP)}
+          onPress={() =>
+            setExtraDays((n) => {
+              // Pelo menos um passo e o suficiente pra alcançar o próximo dia com conteúdo.
+              const reach = Math.round(((compact.nextDay ?? 0) - selectedDay) / 86_400_000) + 1;
+              return Math.max(n + MORE_STEP, reach - WINDOW);
+            })
+          }
           fullWidth
         />
       ) : null}
@@ -334,6 +355,7 @@ const styles = StyleSheet.create({
   },
   alignStart: { alignItems: 'flex-start' },
   day: { gap: Space.s1 },
+  gap: { paddingVertical: Space.s1 },
   dayHead: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: 40 },
   events: { padding: Space.s3, gap: Space.s3 },
   event: { flexDirection: 'row', gap: Space.s3 },

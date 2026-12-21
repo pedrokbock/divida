@@ -10,6 +10,8 @@ export interface SwipeActions {
   complete: boolean;
   tomorrow: boolean;
   remove: boolean;
+  /** Atrasada: não muda de dia; deslizar pra esquerda mostra só a dica. */
+  overdueHint: boolean;
 }
 
 type SwipeTask = Task & { phase: string };
@@ -25,5 +27,6 @@ export function swipeActions(task: SwipeTask, now: number): SwipeActions {
       when !== null &&
       differenceInCalendarDays(when, now) !== 1,
     remove: open && canDelete(task, now).ok,
+    overdueHint: open && task.phase === 'overdue',
   };
 }

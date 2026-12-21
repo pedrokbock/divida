@@ -134,3 +134,38 @@ export function parsePriorityParam(value: string | undefined): Priority | null {
 
 /** Cores das prioridades: a paleta única do design system (tokens.json). */
 export const PRIORITY_COLORS: Record<Priority, string> = { ...priorityPalettes.dark };
+
+export interface ProjectProgress {
+  open: number;
+  overdue: number;
+  done: number;
+  /** 0 a 100: concluídas sobre (abertas + concluídas). 0 se o projeto nunca teve tarefa. */
+  percent: number;
+}
+
+/** Resumo do cabeçalho do projeto: abertas, atrasadas, concluídas e o progresso. */
+export function projectProgress(
+  tasks: readonly (Groupable & { phase?: string })[],
+  doneTasks: readonly Groupable[],
+  projectId: string,
+): ProjectProgress {
+  const open = tasks.filter((t) => t.projectId === projectId && isOpenTask(t));
+  const overdue = open.filter((t) => t.phase === 'overdue').length;
+  const done = doneTasks.filter(
+    (t) => t.projectId === projectId && t.status === 'done' && !t.isStep,
+  ).length;
+  const total = open.length + done;
+  return {
+    open: open.length,
+    overdue,
+    done,
+    percent: total === 0 ? 0 : Math.round((done / total) * 100),
+  };
+}
+
+/** "5 abertas · 2 atrasadas" / "Nenhuma aberta" (cabeçalho do projeto). */
+export function projectSummary(p: ProjectProgress): string {
+  const open = p.open === 0 ? 'Nenhuma aberta' : p.open === 1 ? '1 aberta' : `${p.open} abertas`;
+  if (p.overdue === 0) return open;
+  return `${open} · ${p.overdue === 1 ? '1 atrasada' : `${p.overdue} atrasadas`}`;
+}

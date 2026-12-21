@@ -1,8 +1,10 @@
 import {
+  compactDays,
   countByDay,
   dayHeading,
   dayKey,
   dayLabel,
+  gapLabel,
   daySequence,
   groupByDay,
   monthGrid,
@@ -191,5 +193,51 @@ describe('dias em sequência', () => {
   it('atravessa a virada de mês e de ano', () => {
     const seq = daySequence([], at(12, 30, 0), 4);
     expect(seq.map((d) => d.key)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
+  });
+});
+
+describe('compactDays', () => {
+  const D = (n: number) => new Date(2026, 11, n).getTime();
+  const g = (n: number, tasks = 1) => ({
+    key: dayKey(D(n)),
+    day: D(n),
+    tasks: Array.from({ length: tasks }, () => ({})),
+    events: [],
+  });
+  it('sem nada: vazio', () => {
+    const r = compactDays([], D(20), 30);
+    expect(r.items).toEqual([]);
+    expect(r.nextDay).toBeNull();
+  });
+  it('lacuna entre dias com conteúdo e nenhuma depois do último', () => {
+    const r = compactDays([g(20), g(25)], D(20), 30);
+    expect(r.items.map((i) => i.type)).toEqual(['day', 'gap', 'day']);
+    const gap = r.items[1];
+    expect(gap.type === 'gap' && gap.until).toBe(D(24));
+    expect(gap.type === 'gap' && gap.from).toBe(D(21));
+  });
+  it('lacuna no começo quando o primeiro dia não é o escolhido', () => {
+    const r = compactDays([g(23)], D(20), 30);
+    expect(r.items[0]).toMatchObject({ type: 'gap', from: D(20), until: D(22) });
+  });
+  it('dias além da janela ficam escondidos, com o próximo', () => {
+    const r = compactDays([g(21), g(30)], D(20), 5);
+    expect(r.items).toHaveLength(2);
+    expect(r.hiddenDays).toBe(1);
+    expect(r.nextDay).toBe(D(30));
+  });
+  it('ignora dias vazios do agrupamento', () => {
+    expect(compactDays([g(21, 0)], D(20), 30).items).toEqual([]);
+  });
+});
+
+describe('gapLabel', () => {
+  it('um dia e vários dias', () => {
+    expect(gapLabel(new Date(2026, 11, 22).getTime(), new Date(2026, 11, 22).getTime())).toBe(
+      'Nada em 22 dez.',
+    );
+    expect(gapLabel(new Date(2026, 11, 21).getTime(), new Date(2026, 11, 28).getTime())).toBe(
+      'Nada até 28 dez.',
+    );
   });
 });

@@ -25,7 +25,12 @@ function task(over: Record<string, unknown> = {}) {
 
 describe('swipeActions', () => {
   it('rascunho: conclui, adia pra amanhã e exclui', () => {
-    expect(swipeActions(task(), NOW)).toEqual({ complete: true, tomorrow: true, remove: true });
+    expect(swipeActions(task(), NOW)).toEqual({
+      complete: true,
+      tomorrow: true,
+      remove: true,
+      overdueHint: false,
+    });
   });
   it('travada (mais de 1h): não exclui', () => {
     const a = swipeActions(task({ createdAt: NOW - 2 * HOUR, phase: 'locked' }), NOW);
@@ -34,7 +39,12 @@ describe('swipeActions', () => {
   });
   it('atrasada: só conclui', () => {
     const a = swipeActions(task({ createdAt: NOW - 5 * HOUR, phase: 'overdue' }), NOW);
-    expect(a).toEqual({ complete: true, tomorrow: false, remove: false });
+    expect(a).toEqual({
+      complete: true,
+      tomorrow: false,
+      remove: false,
+      overdueHint: true,
+    });
   });
   it('sem data: não oferece amanhã (criaria dívida) mas exclui', () => {
     const a = swipeActions(task({ dueAt: null, phase: 'undated' }), NOW);
@@ -50,6 +60,7 @@ describe('swipeActions', () => {
       complete: false,
       tomorrow: false,
       remove: false,
+      overdueHint: false,
     });
   });
 });

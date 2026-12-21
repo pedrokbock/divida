@@ -5,6 +5,8 @@ import {
   openCountByPriority,
   openCountByProject,
   parsePriorityParam,
+  projectProgress,
+  projectSummary,
   groupProjectTasks,
   taskCountLabel,
   tasksWithLabel,
@@ -164,5 +166,37 @@ describe('ordem manual nas telas', () => {
     ];
     expect(tasksWithPriority(tasks, 2).map((t) => t.id)).toEqual(['b', 'a']);
     expect(tasksWithLabel(tasks, { a: ['l'], b: ['l'] }, 'l').map((t) => t.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('projectProgress', () => {
+  const t = (
+    id: string,
+    projectId: string,
+    status: string,
+    phase?: string,
+  ): Parameters<typeof projectProgress>[0][number] => ({
+    id,
+    projectId,
+    sectionId: null,
+    priority: 4,
+    dueAt: null,
+    createdAt: 0,
+    status,
+    phase,
+  });
+  it('conta abertas, atrasadas, concluídas e o percentual do projeto', () => {
+    const p = projectProgress(
+      [t('a', 'p', 'open'), t('b', 'p', 'open', 'overdue'), t('c', 'q', 'open')],
+      [t('d', 'p', 'done'), t('e', 'q', 'done')],
+      'p',
+    );
+    expect(p).toEqual({ open: 2, overdue: 1, done: 1, percent: 33 });
+    expect(projectSummary(p)).toBe('2 abertas · 1 atrasada');
+  });
+  it('projeto vazio: 0%', () => {
+    const p = projectProgress([], [], 'p');
+    expect(p.percent).toBe(0);
+    expect(projectSummary(p)).toBe('Nenhuma aberta');
   });
 });

@@ -10,7 +10,7 @@ export function dictationErrorMessage(code: string): string | null {
     case 'speech-timeout':
       return 'Não ouvi nada. Toque no microfone e fale a tarefa.';
     case 'not-allowed':
-      return 'Sem permissão do microfone. Libere em Configurações > Apps > Dívida > Permissões.';
+      return 'Sem permissão do microfone. Toque no microfone de novo pra liberar.';
     case 'network':
       return 'Sem internet pro reconhecimento de voz. Digite a tarefa.';
     case 'language-not-supported':

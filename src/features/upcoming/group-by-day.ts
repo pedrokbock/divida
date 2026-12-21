@@ -239,3 +239,53 @@ export function daySequence<T, E>(
     return byKey.get(key) ?? { key, day, tasks: [], events: [] };
   });
 }
+
+/** Item da lista compacta: um dia com conteúdo ou uma lacuna de dias vazios. */
+export type CompactItem<T, E> =
+  { type: 'day'; day: DayGroup<T, E> } | { type: 'gap'; key: string; from: number; until: number };
+
+export interface CompactDays<T, E> {
+  items: CompactItem<T, E>[];
+  /** Dias com conteúdo que ficaram além da janela (carregar mais mostra). */
+  hiddenDays: number;
+  /** Primeiro dia com conteúdo além da janela, ou null. */
+  nextDay: number | null;
+}
+
+/**
+ * Só os dias com tarefa ou evento dentro de `windowDays` a partir de `from`; os vazios
+ * entre eles viram uma lacuna ("Nada até 28 dez."). Sem lacuna final (depois do último
+ * dia com conteúdo não há o que dizer).
+ */
+export function compactDays<T, E>(
+  days: readonly DayGroup<T, E>[],
+  from: number,
+  windowDays: number,
+): CompactDays<T, E> {
+  const start = startOfDay(from).getTime();
+  const limit = addDays(start, Math.max(0, windowDays)).getTime();
+  const filled = days.filter((d) => d.day >= start && (d.tasks.length > 0 || d.events.length > 0));
+  const visible = filled.filter((d) => d.day < limit);
+  const hidden = filled.filter((d) => d.day >= limit);
+  const items: CompactItem<T, E>[] = [];
+  let cursor = start;
+  for (const d of visible) {
+    if (d.day > cursor) {
+      items.push({
+        type: 'gap',
+        key: `gap-${dayKey(cursor)}`,
+        from: cursor,
+        until: addDays(d.day, -1).getTime(),
+      });
+    }
+    items.push({ type: 'day', day: d });
+    cursor = addDays(d.day, 1).getTime();
+  }
+  return { items, hiddenDays: hidden.length, nextDay: hidden[0]?.day ?? null };
+}
+
+/** "Nada até 28 dez." (vários dias) ou "Nada em 22 dez." (um dia só). */
+export function gapLabel(from: number, until: number): string {
+  const fmt = (d: number) => format(d, 'd MMM', { locale: ptBR }).replace(/\.$/, '') + '.';
+  return from === until ? `Nada em ${fmt(until)}` : `Nada até ${fmt(until)}`;
+}

@@ -4,12 +4,14 @@ import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { withAlpha } from '@/components/ui/ui-logic';
+
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { TaskRow } from '@/components/task-row';
 import { useUndoFooter } from '@/components/undo-toast';
 import { AppText, Button, EmptyState, Icon } from '@/components/ui';
-import { Space } from '@/constants/theme';
+import { Radius, Space } from '@/constants/theme';
 import { INBOX_PROJECT_ID, INBOX_PROJECT_NAME, type Section } from '@/core/rules-engine';
 import { AddTaskRow, openCreate } from '@/features/organize/add-task-row';
 import { moveSection, reorderSections } from '@/features/organize/actions';
@@ -25,6 +27,7 @@ import {
   renameSection,
   reorderTasks,
   updateProject,
+  useDoneTasks,
   useOpenTasks,
   useProjects,
   useSections,
@@ -33,8 +36,7 @@ import {
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
-import { groupProjectTasks } from './group';
-import { ColorDot } from './ui';
+import { groupProjectTasks, projectProgress, projectSummary } from './group';
 
 type Sheet =
   | { kind: 'project-menu' }
@@ -52,6 +54,7 @@ export function ProjectScreen() {
   const project = projects.find((p) => p.id === id);
   const sections = useSections(id);
   const tasks = useOpenTasks();
+  const doneTasks = useDoneTasks();
   const now = useNow();
   const undoFooter = useUndoFooter();
   const collapsed = useCollapsed();
@@ -70,6 +73,7 @@ export function ProjectScreen() {
   const loose = groups.find((g) => g.section === null)?.tasks ?? [];
   const sectionGroups = groups.filter((g) => g.section !== null);
   const total = groups.reduce((sum, g) => sum + g.tasks.length, 0);
+  const progress = projectProgress(tasks, doneTasks, project.id);
 
   const openTask = (t: TaskView) => router.push({ pathname: '/tarefa/[id]', params: { id: t.id } });
 
@@ -129,6 +133,7 @@ export function ProjectScreen() {
     {
       key: 'new-section',
       label: 'Nova seção',
+      subtitle: 'Agrupa as tarefas do projeto',
       icon: 'plus',
       onPress: () => setSheet({ kind: 'new-section' }),
     },
@@ -137,6 +142,7 @@ export function ProjectScreen() {
           {
             key: 'reorder',
             label: 'Reordenar seções',
+            subtitle: 'Muda a ordem em que aparecem',
             icon: 'subtask' as const,
             onPress: () => setSheet({ kind: 'reorder-sections' }),
           },
@@ -145,6 +151,7 @@ export function ProjectScreen() {
     {
       key: 'done',
       label: 'Tarefas concluídas',
+      subtitle: progress.done === 0 ? 'Nenhuma ainda' : `${progress.done} feitas neste projeto`,
       icon: 'check-circle',
       onPress: () =>
         router.push({
@@ -155,12 +162,14 @@ export function ProjectScreen() {
     {
       key: 'favorite',
       label: project.favorite ? 'Tirar dos favoritos' : 'Favoritar',
+      subtitle: project.favorite ? 'Sai da lista de favoritos' : 'Aparece no topo do Navegar',
       icon: 'flag',
       onPress: () => void updateProject(project.id, { favorite: !project.favorite }),
     },
     {
       key: 'edit',
-      label: isInbox ? 'Editar cor e favorito' : 'Editar projeto',
+      label: isInbox ? 'Editar cor' : 'Editar projeto',
+      subtitle: isInbox ? 'A Entrada não muda de nome' : 'Nome e cor',
       icon: 'edit',
       onPress: () => router.push({ pathname: '/projeto/novo', params: { id: project.id } }),
     },
@@ -170,6 +179,8 @@ export function ProjectScreen() {
           {
             key: 'delete',
             label: 'Apagar projeto',
+            subtitle:
+              total === 0 ? undefined : `As ${total} tarefas abertas vão pra ${INBOX_PROJECT_NAME}`,
             icon: 'trash' as const,
             destructive: true,
             onPress: confirmDeleteProject,
@@ -233,37 +244,73 @@ export function ProjectScreen() {
     <Screen footer={undoFooter} fab={{ projectId: project.id }}>
       <Stack.Screen
         options={{
-          title: project.name,
+          title: '',
           headerRight: () => (
-            <View style={styles.headerButtons}>
-              <HeaderButton
-                icon="plus"
-                label="Adicionar tarefa neste projeto"
-                onPress={() => openCreate(project.id)}
-              />
-              <HeaderButton
-                icon="more"
-                label="Mais opções do projeto"
-                onPress={() => setSheet({ kind: 'project-menu' })}
-              />
-            </View>
+            <HeaderButton
+              icon="more"
+              label="Mais opções do projeto"
+              onPress={() => setSheet({ kind: 'project-menu' })}
+            />
           ),
         }}
       />
       <View style={styles.header}>
-        <ColorDot color={project.color} size={14} />
-        <AppText variant="caption" color="textMuted">
-          {total === 1 ? '1 tarefa aberta' : `${total} tarefas abertas`}
-        </AppText>
+        <View style={[styles.mark, { backgroundColor: withAlpha(project.color, 0.16) }]}>
+          <AppText variant="titleM" style={{ color: project.color }} accessibilityElementsHidden>
+            #
+          </AppText>
+        </View>
+        <View style={styles.headerTexts}>
+          <AppText variant="titleL" accessibilityRole="header" numberOfLines={2}>
+            {project.name}
+          </AppText>
+          <AppText
+            variant="caption"
+            color={progress.overdue > 0 ? 'danger' : 'textMuted'}
+            accessibilityLabel={`${projectSummary(progress)}. ${progress.done} concluídas.`}
+          >
+            {projectSummary(progress)}
+          </AppText>
+        </View>
       </View>
+      {progress.open + progress.done > 0 ? (
+        <View
+          style={styles.progress}
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Progresso: ${progress.done} de ${progress.open + progress.done} tarefas concluídas`}
+          accessibilityValue={{ min: 0, max: 100, now: progress.percent }}
+        >
+          <View style={[styles.track, { backgroundColor: theme.surfaceActive }]}>
+            <View
+              style={[
+                styles.fill,
+                { backgroundColor: project.color, width: `${progress.percent}%` },
+              ]}
+            />
+          </View>
+          <AppText variant="caption" color="textMuted">
+            {progress.done} de {progress.open + progress.done} feitas
+          </AppText>
+        </View>
+      ) : null}
 
       {total === 0 && sections.length === 0 ? (
         <EmptyState
           kind="today"
-          title="Nenhuma tarefa aqui"
-          message="Adicione a primeira tarefa deste projeto."
+          title={progress.done > 0 ? 'Tudo feito por aqui' : 'Projeto vazio'}
+          message={
+            progress.done > 0
+              ? `${progress.done} ${progress.done === 1 ? 'tarefa concluída' : 'tarefas concluídas'}. Adicione outra quando surgir.`
+              : 'Adicione tarefas, ou crie seções pra organizar por etapa.'
+          }
         >
           <Button label="Adicionar tarefa" onPress={() => openCreate(project.id)} />
+          <Button
+            label="Nova seção"
+            variant="ghost"
+            onPress={() => setSheet({ kind: 'new-section' })}
+          />
         </EmptyState>
       ) : (
         <>
@@ -298,18 +345,6 @@ export function ProjectScreen() {
           })}
         </>
       )}
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Adicionar seção"
-        onPress={() => setSheet({ kind: 'new-section' })}
-        style={styles.newSection}
-      >
-        <Icon name="plus" size={18} color={theme.textMuted} />
-        <AppText variant="bodyMedium" color="textMuted">
-          Adicionar seção
-        </AppText>
-      </Pressable>
 
       <ActionSheet
         visible={sheet?.kind === 'project-menu'}
@@ -368,7 +403,7 @@ function HeaderButton({
   label,
   onPress,
 }: {
-  icon: 'plus' | 'more';
+  icon: 'more';
   label: string;
   onPress: () => void;
 }) {
@@ -386,9 +421,18 @@ function HeaderButton({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
-  headerButtons: { flexDirection: 'row' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Space.s3 },
+  mark: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerTexts: { flex: 1, gap: 2 },
+  progress: { gap: Space.s1 },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3 },
   headerButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   section: { gap: Space.s1 },
-  newSection: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: 48 },
 });
