@@ -16,6 +16,9 @@ const routineSchema = z.object({
   days: z.array(z.number()),
   active: z.boolean(),
   createdAt: z.number(),
+  projectId: z.string().min(1).optional(),
+  sectionId: z.string().nullable().optional(),
+  priority: z.number().optional(),
 });
 
 /** Lista gravada. Item inválido é descartado e contado em `dropped`. */

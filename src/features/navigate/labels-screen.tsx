@@ -1,12 +1,12 @@
 // Rota /etiquetas: lista de etiquetas e formulário pra criar uma nova.
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Section } from '@/components/section';
+import { Card } from '@/components/ui';
 import { TextField } from '@/components/text-field';
 import { DEFAULT_COLOR } from '@/core/rules-engine';
 import { createLabel, useLabels, useOpenTasks, useTaskLabelMap } from '@/features/tasks';
@@ -59,17 +59,19 @@ export function LabelsScreen() {
             message="Etiquetas marcam tarefas de projetos diferentes, como @casa."
           />
         ) : (
-          <View style={{ gap: 8 }}>
-            {labels.map((l) => (
+          <Card style={{ padding: 0 }}>
+            {labels.map((l, i) => (
               <NavRow
                 key={l.id}
-                label={`@${l.name}`}
+                label={l.name}
                 color={l.color}
+                glyph="@"
+                divider={i < labels.length - 1}
                 trailing={taskCountLabel(counts[l.id] ?? 0)}
                 href={{ pathname: '/etiqueta/[id]', params: { id: l.id } }}
               />
             ))}
-          </View>
+          </Card>
         )}
       </Section>
     </Screen>

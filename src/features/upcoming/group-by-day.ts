@@ -1,6 +1,7 @@
 // Agrupamento da aba Em breve: funções puras (recebem `now`), sem React.
 // Dia local, igual ao resto do app. Dia da tarefa = plannedAt ?? dueAt.
 import { addDays, addMonths, format, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
+import { ptBR } from 'date-fns/locale/pt-BR';
 
 /** O mínimo que o agrupamento precisa de uma tarefa. */
 export interface DatedTask {
@@ -187,4 +188,54 @@ export function weekOffsetOf(day: number, now: number): number {
   const a = startOfWeek(now, { weekStartsOn: 1 });
   const b = startOfWeek(day, { weekStartsOn: 1 });
   return Math.round((b.getTime() - a.getTime()) / (7 * 24 * 3600 * 1000));
+}
+
+/** "Domingo, 20 dez." (sem o complemento de hoje/amanhã). */
+export function dayLabel(day: number): string {
+  const text = format(day, 'EEEE, d MMM', { locale: ptBR }).replace(/\.$/, '');
+  return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+}
+
+/** "Domingo, 20 dez. • Hoje" / "• Amanhã"; os outros dias só a data. */
+export function dayHeading(day: number, now: number): string {
+  const today = startOfDay(now).getTime();
+  const base = dayLabel(day);
+  if (day === today) return `${base} • Hoje`;
+  if (day === addDays(today, 1).getTime()) return `${base} • Amanhã`;
+  return base;
+}
+
+/**
+ * Quantos dias mostrar a partir de `from`: até o último dia com tarefa ou evento,
+ * no mínimo `min` e no máximo `max` (os vazios no meio entram, só ficam apagados).
+ */
+export function sequenceLength(
+  days: readonly { day: number }[],
+  from: number,
+  options: { min?: number; max?: number } = {},
+): number {
+  const min = options.min ?? 14;
+  const max = options.max ?? 120;
+  const start = startOfDay(from).getTime();
+  let last = 0;
+  for (const d of days) {
+    const n = Math.round((d.day - start) / 86_400_000) + 1;
+    if (n > last) last = n;
+  }
+  return Math.min(max, Math.max(min, last));
+}
+
+/** Todos os dias em sequência (inclusive os vazios), de `from`, com o que cada um tem. */
+export function daySequence<T, E>(
+  groups: readonly DayGroup<T, E>[],
+  from: number,
+  count: number,
+): DayGroup<T, E>[] {
+  const byKey = new Map(groups.map((g) => [g.key, g]));
+  const start = startOfDay(from);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => {
+    const day = addDays(start, i).getTime();
+    const key = dayKey(day);
+    return byKey.get(key) ?? { key, day, tasks: [], events: [] };
+  });
 }

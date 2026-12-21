@@ -1,8 +1,12 @@
 import {
   countByDay,
+  dayHeading,
   dayKey,
+  dayLabel,
+  daySequence,
   groupByDay,
   monthGrid,
+  sequenceLength,
   taskDay,
   weekOffsetOf,
   weekStrip,
@@ -153,5 +157,39 @@ describe('weekOffsetOf', () => {
     expect(weekOffsetOf(at(12, 20), NOW)).toBe(0);
     expect(weekOffsetOf(at(12, 21), NOW)).toBe(1);
     expect(weekOffsetOf(at(12, 10), NOW)).toBe(-1);
+  });
+});
+
+describe('dias em sequência', () => {
+  it('cabeçalho com data e complemento de hoje e amanhã', () => {
+    expect(dayLabel(at(12, 20, 0))).toBe('Domingo, 20 dez.');
+    expect(dayHeading(at(12, 20, 0), NOW)).toBe('Domingo, 20 dez. • Hoje');
+    expect(dayHeading(at(12, 21, 0), NOW)).toBe('Segunda-feira, 21 dez. • Amanhã');
+    expect(dayHeading(at(12, 23, 0), NOW)).toBe('Quarta-feira, 23 dez.');
+  });
+
+  it('inclui os dias vazios no meio, de hoje em diante', () => {
+    const groups = groupByDay([task('a', at(12, 23), null)], [], NOW);
+    const seq = daySequence(groups.days, at(12, 20, 0), 5);
+    expect(seq.map((d) => d.key)).toEqual([
+      '2026-12-20',
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+      '2026-12-24',
+    ]);
+    expect(seq.map((d) => d.tasks.length)).toEqual([0, 0, 0, 1, 0]);
+  });
+
+  it('o tamanho cobre o último dia com algo, com mínimo e máximo', () => {
+    const days = [{ day: at(12, 25, 0) }];
+    expect(sequenceLength(days, at(12, 20, 0), { min: 3 })).toBe(6);
+    expect(sequenceLength([], at(12, 20, 0))).toBe(14);
+    expect(sequenceLength([{ day: at(12, 20, 0) + 400 * 86_400_000 }], at(12, 20, 0))).toBe(120);
+  });
+
+  it('atravessa a virada de mês e de ano', () => {
+    const seq = daySequence([], at(12, 30, 0), 4);
+    expect(seq.map((d) => d.key)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
   });
 });

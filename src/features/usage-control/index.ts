@@ -66,4 +66,12 @@ export {
   type AppCategoryEntry,
   type CategoryRow,
 } from './categories-mapping';
-export { previewTimeLimit, setTimeLimit, timeLimitsOf } from './time-limits';
+export {
+  previewTimeLimit,
+  previewTimeLimits,
+  removeLimit,
+  saveTimeLimits,
+  setTimeLimit,
+  timeLimitsOf,
+  upsertLimit,
+} from './time-limits';

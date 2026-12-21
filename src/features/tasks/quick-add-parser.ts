@@ -4,12 +4,18 @@
 // Padrão: `academia amanhã 18h #Saúde /Treino @rotina p1 {sexta 20h}`.
 // Data e hora soltas vêm do mesmo leitor da voz (parseDictation). Sem Date.now():
 // `now` e o fuso entram por parâmetro.
-import type { TaskKind, UtcOffsetMinutes } from '@/core/rules-engine';
+import {
+  findDatePhrases,
+  type TaskKind,
+  type UtcOffsetMinutes,
+  type Weekday,
+} from '@/core/rules-engine';
 import { parseDictation } from '@/features/voice/parse';
 
 const MINUTE_MS = 60 * 1000;
 
-export type QuickAddTokenType = 'date' | 'project' | 'section' | 'label' | 'priority' | 'deadline';
+export type QuickAddTokenType =
+  'date' | 'recurrence' | 'project' | 'section' | 'label' | 'priority' | 'deadline';
 
 export interface QuickAddToken {
   type: QuickAddTokenType;
@@ -45,6 +51,10 @@ export interface QuickAddResult {
   priority: 1 | 2 | 3 | 4 | null;
   /** Prazo final vindo de `{...}` (instante); 23h59 se só disse o dia. */
   deadline: number | null;
+  /** Dias da semana de "toda segunda", "dias úteis"...: vira rotina (features/routines). */
+  recurrence: Weekday[] | null;
+  /** Horário dito ("18h"), se houver. */
+  time: { hour: number; minute: number } | null;
   /** Em ordem de posição, sem sobreposição. */
   tokens: QuickAddToken[];
 }
@@ -79,6 +89,18 @@ function endOfLocalDay(now: number, offset: UtcOffsetMinutes, dayOffset: number)
   return Date.UTC(year, month, day + dayOffset, 23, 59) - offset * MINUTE_MS;
 }
 
+/** Instante de hoje + `dayOffset` dias, às `hour`:`minute` locais. */
+function instantAt(
+  now: number,
+  offset: UtcOffsetMinutes,
+  dayOffset: number,
+  hour: number,
+  minute: number,
+): number {
+  const { year, month, day } = localParts(now, offset);
+  return Date.UTC(year, month, day + dayOffset, hour, minute) - offset * MINUTE_MS;
+}
+
 function isoDay(now: number, offset: UtcOffsetMinutes, dayOffset: number): string {
   const d = new Date(endOfLocalDay(now, offset, dayOffset) + offset * MINUTE_MS);
   const p = (n: number) => String(n).padStart(2, '0');
@@ -101,8 +123,38 @@ function isWordChar(ch: string | undefined): boolean {
   return ch !== undefined && /[a-z0-9à-ÿ]/i.test(ch);
 }
 
+/** Preenchimento de um trecho desligado: não casa com nada nem com fronteira de palavra. */
+const FILL = '·';
+
+/**
+ * `ignored`: trechos reconhecidos que o usuário desligou (comparados sem diferenciar
+ * caixa). Eles deixam de ser token e ficam no título como texto comum.
+ */
 export function parseQuickAdd(
   text: string,
+  now: number,
+  offset: UtcOffsetMinutes,
+  known?: QuickAddKnown,
+  ignored: readonly string[] = [],
+): QuickAddResult {
+  const off = new Set(ignored.map((i) => i.toLowerCase()));
+  let parseText = text;
+  let result = parseCore(text, parseText, now, offset, known);
+  for (let i = 0; i < 12 && off.size > 0; i++) {
+    const hits = result.tokens.filter((t) => off.has(t.text.toLowerCase()));
+    if (hits.length === 0) break;
+    for (const t of hits) {
+      parseText =
+        parseText.slice(0, t.start) + FILL.repeat(t.end - t.start) + parseText.slice(t.end);
+    }
+    result = parseCore(text, parseText, now, offset, known);
+  }
+  return result;
+}
+
+function parseCore(
+  text: string,
+  parseText: string,
   now: number,
   offset: UtcOffsetMinutes,
   known?: QuickAddKnown,
@@ -111,7 +163,7 @@ export function parseQuickAdd(
   const push = (type: QuickAddTokenType, start: number, end: number) =>
     tokens.push({ type, start, end, text: text.slice(start, end) });
 
-  let masked = text;
+  let masked = parseText;
   let project: string | null = null;
   let section: string | null = null;
   let priority: 1 | 2 | 3 | 4 | null = null;
@@ -122,7 +174,7 @@ export function parseQuickAdd(
   // 1) Prazo `{...}`: o primeiro que for data/hora vale; os outros ficam no título.
   BRACE_RE.lastIndex = 0;
   let b: RegExpExecArray | null;
-  while ((b = BRACE_RE.exec(text)) !== null) {
+  while ((b = BRACE_RE.exec(parseText)) !== null) {
     const start = b.index + b[1].length;
     const end = start + b[2].length;
     const value = parseDeadline(b[3], now, offset);
@@ -183,6 +235,23 @@ export function parseQuickAdd(
 
   // 3) Data e hora soltas: o mesmo leitor da voz, sobre o texto sem os tokens acima.
   for (const t of tokens) masked = blank(masked, t.start, t.end);
+  // 3a) Frases além do leitor da voz: "daqui a 3 dias", "dia 15", "toda segunda"...
+  let phraseDay: number | null = null;
+  let recurrence: Weekday[] | null = null;
+  for (const phrase of findDatePhrases(masked, now, offset)) {
+    if (phrase.recurrence !== null && recurrence === null) {
+      recurrence = phrase.recurrence;
+      push('recurrence', phrase.start, phrase.end);
+    } else if (phrase.dayOffset !== null && phraseDay === null) {
+      phraseDay = phrase.dayOffset;
+      push('date', phrase.start, phrase.end);
+    } else {
+      continue;
+    }
+    masked = blank(masked, phrase.start, phrase.end);
+  }
+
+  // 3b) Data e hora que sobraram: o mesmo leitor da voz.
   const hints = parseDictation(masked, now, offset);
   let cursor = 0;
   for (const raw of hints.matches) {
@@ -208,12 +277,36 @@ export function parseQuickAdd(
     .replace(/\s+([,.;!?])/g, '$1')
     .replace(/^[,.;\s]+|[,;\s]+$/g, '');
 
-  const timed = hints.kind === 'timed' && hints.dueAt !== null;
+  let kind: TaskKind = hints.kind === 'timed' && hints.dueAt !== null ? 'timed' : 'end_of_day';
+  let dueAt: number | null = kind === 'timed' ? hints.dueAt : null;
+  let dayOffset = hints.dayOffset;
+  if (phraseDay !== null && recurrence === null) {
+    // A frase diz o dia; a hora (se houver) vem do leitor da voz. Dia futuro sem hora
+    // vale 23h59 daquele dia, como no leitor da voz.
+    dayOffset = phraseDay;
+    if (hints.time) {
+      kind = 'timed';
+      dueAt = instantAt(now, offset, phraseDay, hints.time.hour, hints.time.minute);
+    } else if (phraseDay > 0) {
+      kind = 'timed';
+      dueAt = endOfLocalDay(now, offset, phraseDay);
+    } else {
+      kind = 'end_of_day';
+      dueAt = null;
+    }
+  } else if (recurrence !== null) {
+    // Rotina: quem decide o dia de cada ocorrência é a rotina, não o texto.
+    dayOffset = null;
+    kind = hints.time ? 'timed' : 'end_of_day';
+    dueAt = null;
+  }
   return {
     title,
-    kind: timed ? 'timed' : 'end_of_day',
-    dueAt: timed ? hints.dueAt : null,
-    plannedDate: hints.dayOffset !== null ? isoDay(now, offset, hints.dayOffset) : null,
+    kind,
+    dueAt,
+    plannedDate: dayOffset !== null ? isoDay(now, offset, dayOffset) : null,
+    recurrence,
+    time: hints.time,
     project,
     section,
     labels,

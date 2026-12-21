@@ -23,11 +23,13 @@ const INSTA = 'com.instagram.android';
 const GAME = 'com.exemplo.jogo';
 
 const insta = (minutes: number, scope: 'app' | 'short_video' = 'short_video'): TimeLimitRule => ({
-  target: { packageName: INSTA, label: 'Instagram', scope },
+  id: 'app:com.instagram.android',
+  targets: [{ packageName: INSTA, label: 'Instagram', scope }],
   dailyMs: minutes * MIN,
 });
 const games = (minutes: number): TimeLimitRule => ({
-  target: { category: 'game' },
+  id: 'cat:game',
+  targets: [{ category: 'game' }],
   dailyMs: minutes * MIN,
 });
 
@@ -53,17 +55,23 @@ describe('normalizeTimeLimits', () => {
 
   it('recusa app protegido, repetido, escopo inválido e categoria desconhecida', () => {
     const protegido: TimeLimitRule = {
-      target: { packageName: 'dev.pedro.divida', label: 'Dívida', scope: 'app' },
+      id: 'lim:x',
+      targets: [{ packageName: 'dev.pedro.divida', label: 'Dívida', scope: 'app' }],
       dailyMs: 10 * MIN,
     };
     expect(normalizeTimeLimits([protegido]).ok).toBe(false);
     expect(normalizeTimeLimits([insta(10), insta(20)]).ok).toBe(false);
     const semReels: TimeLimitRule = {
-      target: { packageName: GAME, label: 'Jogo', scope: 'short_video' },
+      id: 'lim:y',
+      targets: [{ packageName: GAME, label: 'Jogo', scope: 'short_video' }],
       dailyMs: 10 * MIN,
     };
     expect(normalizeTimeLimits([semReels]).ok).toBe(false);
-    const cat = { target: { category: 'musica' }, dailyMs: 10 * MIN } as unknown as TimeLimitRule;
+    const cat = {
+      id: 'lim:z',
+      targets: [{ category: 'musica' }],
+      dailyMs: 10 * MIN,
+    } as unknown as TimeLimitRule;
     expect(normalizeTimeLimits([cat]).ok).toBe(false);
   });
 });
@@ -73,7 +81,7 @@ describe('comparação e rigidez', () => {
     const a = insta(10);
     const b: TimeLimitRule = {
       ...a,
-      target: { packageName: INSTA, label: 'Outro nome', scope: 'short_video' },
+      targets: [{ packageName: INSTA, label: 'Outro nome', scope: 'short_video' }],
     };
     expect(sameTimeLimits([a], [b])).toBe(true);
   });

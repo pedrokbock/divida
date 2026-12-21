@@ -1,28 +1,31 @@
-// Aba Em breve: faixa da semana, calendário do mês e lista dia a dia, com os
-// eventos da agenda no meio (só leitura, nunca geram dívida).
-import { format, isSameDay } from 'date-fns';
+// Aba Em breve: faixa da semana, calendário do mês e todos os dias em sequência, com
+// os eventos da agenda num cartão à parte (só leitura, nunca geram dívida).
+import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
-import { EmptyState } from '@/components/empty-state';
-import { capitalize, formatDay } from '@/components/format';
+import { capitalize } from '@/components/format';
 import { Screen } from '@/components/screen';
-import { useUndoFooter } from '@/components/undo-toast';
-import { Section } from '@/components/section';
-import { plural } from '@/components/task-groups';
 import { TaskRow } from '@/components/task-row';
-import { DisplayFont, Spacing } from '@/constants/theme';
-import { useOpenTasks, type TaskView } from '@/features/tasks';
+import { useUndoFooter } from '@/components/undo-toast';
+import { AppText, Button, Card, EmptyState, Icon } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
+import { toggleCollapsed, useCollapsed } from '@/features/organize/collapsed';
+import { ActionSheet, type MenuAction } from '@/features/organize/sheets';
+import { setTaskDate, useOpenTasks, type TaskView } from '@/features/tasks';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
 import {
   countByDay,
+  dayHeading,
   dayKey,
+  daySequence,
   groupByDay,
   monthGrid,
+  sequenceLength,
   weekOffsetOf,
   weekStrip,
   type DayCell,
@@ -31,6 +34,10 @@ import { useAgendaEvents } from './use-agenda-events';
 import { MonthCalendar, WeekStrip } from './week-strip';
 
 const hhmm = (at: number) => format(at, 'HH:mm');
+const UNDATED_KEY = 'upcoming:undated';
+/** Dias oferecidos no menu "Mudar de dia". */
+const MOVE_DAYS = 14;
+const MORE_STEP = 30;
 
 export function UpcomingScreen() {
   const theme = useTheme();
@@ -38,12 +45,14 @@ export function UpcomingScreen() {
   const undoFooter = useUndoFooter();
   const tasks = useOpenTasks();
   const events = useAgendaEvents();
+  const collapsed = useCollapsed();
 
   const [selected, setSelected] = useState<number | null>(null); // 00:00 do dia, null = hoje
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const [monthOpen, setMonthOpen] = useState(false);
-  const [undatedOpen, setUndatedOpen] = useState(false);
+  const [extraDays, setExtraDays] = useState(0);
+  const [moving, setMoving] = useState<TaskView | null>(null);
 
   const counts = useMemo(() => countByDay(tasks), [tasks]);
   const today = new Date(now).setHours(0, 0, 0, 0);
@@ -53,6 +62,15 @@ export function UpcomingScreen() {
     () => groupByDay(tasks, events, now, { from: selectedDay }),
     [tasks, events, now, selectedDay],
   );
+  const sequence = useMemo(
+    () =>
+      daySequence(
+        groups.days,
+        selectedDay,
+        Math.min(365, sequenceLength(groups.days, selectedDay) + extraDays),
+      ),
+    [groups.days, selectedDay, extraDays],
+  );
   const week = weekStrip(now, weekOffset, counts);
   const month = monthGrid(now, monthOffset, counts);
 
@@ -60,48 +78,67 @@ export function UpcomingScreen() {
     setSelected(cell.day === today ? null : cell.day);
     setWeekOffset(weekOffsetOf(cell.day, now));
     setMonthOpen(false);
+    setExtraDays(0);
   };
   const open = (task: TaskView) =>
     router.push({ pathname: '/tarefa/[id]', params: { id: task.id } });
 
   const title = monthOpen
     ? capitalize(format(month.month, 'MMMM yyyy', { locale: ptBR }))
-    : capitalize(format(week[0].day, 'MMMM yyyy', { locale: ptBR }));
-  const selectedHasItems = groups.days.some((d) => d.key === selectedKey);
-  const empty = tasks.length === 0 && events.length === 0 && groups.undated.length === 0;
+    : capitalize(format(week[3].day, 'MMMM yyyy', { locale: ptBR }));
+  const empty = tasks.length === 0 && events.length === 0;
+  const undatedCollapsed = collapsed.has(UNDATED_KEY);
+
+  const moveActions: MenuAction[] = moving
+    ? daySequence([], today, MOVE_DAYS)
+        .filter((d) => d.key !== dayKey(moving.plannedAt ?? moving.dueAt ?? 0))
+        .map((d) => ({
+          key: d.key,
+          label: dayHeading(d.day, now),
+          icon: 'calendar' as const,
+          onPress: () => {
+            void setTaskDate(moving.id, { kind: 'end_of_day', day: d.key }).then((r) => {
+              if (!r.ok) Alert.alert('Não deu pra mudar o dia', r.error);
+            });
+          },
+        }))
+    : [];
 
   return (
     <Screen tab footer={undoFooter}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
+        <AppText variant="titleL" accessibilityRole="header">
           Em breve
-        </Text>
+        </AppText>
         <View style={styles.monthRow}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${title}. ${monthOpen ? 'Fechar' : 'Abrir'} o calendário do mês`}
             accessibilityState={{ expanded: monthOpen }}
             onPress={() => {
-              setMonthOffset(weekOffsetMonth(selectedDay, now));
+              setMonthOffset(monthsBetween(selectedDay, now));
               setMonthOpen((v) => !v);
             }}
             style={styles.monthButton}
           >
-            <Text style={[styles.monthLabel, { color: theme.textSecondary }]}>
-              {title} {monthOpen ? '▴' : '▾'}
-            </Text>
+            <AppText variant="bodyMedium" color="textMuted">
+              {title}
+            </AppText>
+            <View style={{ transform: [{ rotate: monthOpen ? '180deg' : '0deg' }] }}>
+              <Icon name="chevron-down" size={18} color={theme.textMuted} />
+            </View>
           </Pressable>
           <View style={styles.nav}>
             <NavButton
               label={monthOpen ? 'Mês anterior' : 'Semana anterior'}
-              glyph="‹"
+              icon="chevron-left"
               onPress={() =>
                 monthOpen ? setMonthOffset((m) => m - 1) : setWeekOffset((w) => w - 1)
               }
             />
             <NavButton
               label={monthOpen ? 'Próximo mês' : 'Próxima semana'}
-              glyph="›"
+              icon="chevron-right"
               onPress={() =>
                 monthOpen ? setMonthOffset((m) => m + 1) : setWeekOffset((w) => w + 1)
               }
@@ -116,94 +153,156 @@ export function UpcomingScreen() {
         <WeekStrip week={week} selectedKey={selectedKey} onSelect={select} />
       )}
 
+      {selected !== null ? (
+        <View style={styles.alignStart}>
+          <Button
+            label="Voltar para hoje"
+            variant="ghost"
+            size="sm"
+            icon="today"
+            onPress={() => {
+              setSelected(null);
+              setWeekOffset(0);
+              setExtraDays(0);
+            }}
+          />
+        </View>
+      ) : null}
+
       {groups.earlier.length > 0 ? (
-        <Text style={[styles.note, { color: theme.danger }]}>
-          {plural(groups.earlier.length, 'tarefa atrasada', 'tarefas atrasadas')}: ficam em Hoje.
-        </Text>
+        <AppText variant="caption" color="danger">
+          {groups.earlier.length === 1
+            ? '1 tarefa atrasada'
+            : `${groups.earlier.length} tarefas atrasadas`}
+          : ficam em Hoje.
+        </AppText>
       ) : null}
 
       {empty ? (
         <EmptyState
+          kind="upcoming"
           title="Nada pela frente"
           message="Nenhuma tarefa aberta nem evento na agenda. Use o + pra planejar algo, com data."
         />
-      ) : null}
-
-      {!empty && !selectedHasItems ? (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>
-          Nada em {formatDay(selectedDay, now).toLowerCase()}.
-        </Text>
-      ) : null}
-
-      {groups.days.map((d) => (
-        <Section
-          key={d.key}
-          title={dayTitle(d.day, now)}
-          count={d.tasks.length > 0 ? d.tasks.length : undefined}
-        >
-          {d.events.map((e) => (
-            <View
-              key={e.id}
-              accessible
-              accessibilityLabel={`Evento da agenda: ${e.title}, ${e.allDay ? 'dia inteiro' : `${hhmm(e.start)} às ${hhmm(e.end)}`}`}
-              style={[styles.event, { borderColor: theme.backgroundSelected }]}
-            >
-              <Text style={[styles.eventWhen, { color: theme.textSecondary }]}>
-                {e.allDay ? 'Dia inteiro' : `${hhmm(e.start)}–${hhmm(e.end)}`}
-              </Text>
-              <Text style={[styles.eventTitle, { color: theme.textSecondary }]} numberOfLines={2}>
-                {e.title}
-              </Text>
+      ) : (
+        sequence.map((d) => {
+          const isToday = d.day === today;
+          const blank = d.tasks.length === 0 && d.events.length === 0;
+          return (
+            <View key={d.key} style={styles.day}>
+              <View style={styles.dayHead}>
+                <AppText
+                  variant="titleS"
+                  accessibilityRole="header"
+                  color={blank ? 'textFaint' : isToday ? 'primaryInk' : 'text'}
+                >
+                  {dayHeading(d.day, now)}
+                </AppText>
+                {d.tasks.length > 0 ? (
+                  <AppText variant="caption" color="textMuted">
+                    {d.tasks.length}
+                  </AppText>
+                ) : null}
+              </View>
+              {d.events.length > 0 ? (
+                <Card style={styles.events}>
+                  {d.events.map((e) => (
+                    <View
+                      key={e.id}
+                      accessible
+                      accessibilityLabel={`Evento da agenda: ${e.title}, ${e.allDay ? 'dia inteiro' : `${hhmm(e.start)} às ${hhmm(e.end)}`}`}
+                      style={styles.event}
+                    >
+                      <View style={[styles.eventBar, { backgroundColor: theme.info }]} />
+                      <View style={styles.eventTexts}>
+                        <AppText variant="bodyMedium" numberOfLines={2}>
+                          {e.title}
+                        </AppText>
+                        <AppText variant="caption" color="textMuted">
+                          {e.allDay ? 'Dia inteiro' : `${hhmm(e.start)} às ${hhmm(e.end)}`}
+                        </AppText>
+                      </View>
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+              {d.tasks.map((t) => (
+                <View key={t.id} style={styles.taskLine}>
+                  <View style={styles.flex}>
+                    <TaskRow task={t} now={now} onPress={() => open(t)} />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Mudar o dia de ${t.title}`}
+                    onPress={() => setMoving(t)}
+                    style={styles.moveButton}
+                  >
+                    <Icon name="calendar" size={20} color={theme.textMuted} />
+                  </Pressable>
+                </View>
+              ))}
             </View>
-          ))}
-          {d.tasks.map((t) => (
-            <TaskRow key={t.id} task={t} now={now} onPress={() => open(t)} />
-          ))}
-        </Section>
-      ))}
+          );
+        })
+      )}
+
+      {!empty && sequence.length < 365 ? (
+        <Button
+          label={`Mostrar mais ${MORE_STEP} dias`}
+          variant="secondary"
+          onPress={() => setExtraDays((n) => n + MORE_STEP)}
+          fullWidth
+        />
+      ) : null}
 
       {groups.undated.length > 0 ? (
-        <View style={styles.undated}>
+        <View style={styles.day}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: undatedOpen }}
-            onPress={() => setUndatedOpen((v) => !v)}
+            accessibilityState={{ expanded: !undatedCollapsed }}
+            onPress={() => toggleCollapsed(UNDATED_KEY)}
+            style={styles.dayHead}
           >
-            <Text style={[styles.undatedTitle, { color: theme.textSecondary }]}>
-              SEM DATA ({groups.undated.length}) {undatedOpen ? '▴' : '▾'}
-            </Text>
+            <View style={{ transform: [{ rotate: undatedCollapsed ? '-90deg' : '0deg' }] }}>
+              <Icon name="chevron-down" size={20} color={theme.textMuted} />
+            </View>
+            <AppText variant="titleS">Sem data</AppText>
+            <AppText variant="caption" color="textMuted">
+              {groups.undated.length}
+            </AppText>
           </Pressable>
-          {undatedOpen
-            ? groups.undated.map((t) => (
+          {undatedCollapsed
+            ? null
+            : groups.undated.map((t) => (
                 <TaskRow key={t.id} task={t} now={now} onPress={() => open(t)} />
-              ))
-            : null}
+              ))}
         </View>
       ) : null}
+
+      <ActionSheet
+        visible={moving !== null}
+        title="Mudar de dia"
+        actions={moveActions}
+        onClose={() => setMoving(null)}
+      />
     </Screen>
   );
 }
 
 /** Meses de diferença entre o mês de `day` e o de `now`. */
-function weekOffsetMonth(day: number, now: number): number {
+function monthsBetween(day: number, now: number): number {
   const a = new Date(now);
   const b = new Date(day);
   return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth());
 }
 
-function dayTitle(day: number, now: number): string {
-  if (isSameDay(day, now)) return 'Hoje';
-  if (isSameDay(day, new Date(now).setDate(new Date(now).getDate() + 1))) return 'Amanhã';
-  return format(day, "EEEE, d 'de' MMM", { locale: ptBR });
-}
-
 function NavButton({
   label,
-  glyph,
+  icon,
   onPress,
 }: {
   label: string;
-  glyph: string;
+  icon: 'chevron-left' | 'chevron-right';
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -211,43 +310,36 @@ function NavButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={8}
+      hitSlop={6}
       onPress={onPress}
-      style={[styles.navButton, { backgroundColor: theme.backgroundElement }]}
+      style={[styles.navButton, { backgroundColor: theme.surface, borderColor: theme.border }]}
     >
-      <Text style={[styles.navGlyph, { color: theme.text }]}>{glyph}</Text>
+      <Icon name={icon} size={20} color={theme.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: Spacing.one },
-  title: { fontSize: 34, fontFamily: DisplayFont.bold, lineHeight: 40, letterSpacing: -0.7 },
+  header: { gap: Space.s1 },
   monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  monthButton: { paddingVertical: Spacing.one },
-  monthLabel: { fontSize: 15, fontWeight: 500 },
-  nav: { flexDirection: 'row', gap: Spacing.two },
+  monthButton: { flexDirection: 'row', alignItems: 'center', gap: Space.s1, minHeight: 44 },
+  nav: { flexDirection: 'row', gap: Space.s2 },
   navButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: Radius.full,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navGlyph: { fontSize: 22, lineHeight: 26 },
-  note: { fontSize: 13, lineHeight: 18 },
-  // Evento: sem preenchimento, só contorno tracejado, pra não parecer tarefa.
-  event: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-  },
-  eventWhen: { fontSize: 13, fontWeight: 600, minWidth: 96, fontVariant: ['tabular-nums'] },
-  eventTitle: { flex: 1, fontSize: 14 },
-  undated: { gap: Spacing.two },
-  undatedTitle: { fontSize: 12, fontFamily: DisplayFont.semibold, letterSpacing: 1 },
+  alignStart: { alignItems: 'flex-start' },
+  day: { gap: Space.s1 },
+  dayHead: { flexDirection: 'row', alignItems: 'center', gap: Space.s2, minHeight: 40 },
+  events: { padding: Space.s3, gap: Space.s3 },
+  event: { flexDirection: 'row', gap: Space.s3 },
+  eventBar: { width: 4, borderRadius: 2 },
+  eventTexts: { flex: 1, gap: 2 },
+  taskLine: { flexDirection: 'row', alignItems: 'center' },
+  flex: { flex: 1 },
+  moveButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

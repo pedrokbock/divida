@@ -56,12 +56,19 @@ function describeLoosen(current: readonly UsageRule[], next: readonly UsageRule[
 export function UsageSection({
   installed,
   loadingApps,
+  hide = [],
+  title = 'Sempre bloqueado',
 }: {
   installed: InstalledApp[];
   loadingApps: boolean;
+  /** Pacotes que já têm cartão próprio (Instagram, YouTube, TikTok, Kwai): não repetem aqui. */
+  hide?: readonly string[];
+  title?: string;
 }) {
   const theme = useTheme();
-  const rules = useUsageRules();
+  const allRules = useUsageRules();
+  const hidden = allRules.filter((r) => hide.includes(r.packageName));
+  const rules = allRules.filter((r) => !hide.includes(r.packageName));
   const [picking, setPicking] = useState(false);
   const [pending, setPending] = useState<UsageRule[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +76,8 @@ export function UsageSection({
   async function save(next: UsageRule[]) {
     setBusy(true);
     try {
-      const result = await saveUsageRules(next);
+      // As regras dos cartões ficam como estão: aqui só se mexe nas outras.
+      const result = await saveUsageRules([...hidden, ...next]);
       if (!result.ok) Alert.alert('Não dá pra aplicar', result.error);
     } finally {
       setBusy(false);
@@ -78,7 +86,7 @@ export function UsageSection({
 
   /** Liga o recurso só se as permissões dele estiverem concedidas (pede se faltar). */
   async function ensurePermissions(next: readonly UsageRule[]): Promise<boolean> {
-    const scopeOf = new Map(rules.map((r) => [r.packageName, r.scope]));
+    const scopeOf = new Map(allRules.map((r) => [r.packageName, r.scope]));
     const addsShort = next.some(
       (r) => r.scope === 'short_video' && scopeOf.get(r.packageName) !== 'short_video',
     );
@@ -96,7 +104,7 @@ export function UsageSection({
 
   return (
     <Section
-      title="Sempre bloqueado"
+      title={title}
       count={rules.length}
       hint="Vale na hora e o tempo todo, sem tarefa e sem contrato. Tirar um app pede 10 segundos de espera."
     >

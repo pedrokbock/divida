@@ -2,6 +2,7 @@
 // etiqueta e prioridade. Sem React nem banco: recebe tudo pronto.
 import type { Priority, Section } from '@/core/rules-engine';
 import { priorityPalettes } from '@/constants/tokens.generated';
+import { sortByManualOrder } from '@/features/organize/logic';
 
 /** O mínimo que o agrupamento precisa de uma tarefa (TaskView serve). */
 export interface Groupable {
@@ -11,6 +12,8 @@ export interface Groupable {
   priority: Priority;
   dueAt: number | null;
   createdAt: number;
+  /** Posição manual (arrastar); sem ela vale prioridade e prazo. */
+  sortOrder?: number;
   status: string;
   /** Passo de tarefa aberta: não conta nem lista como tarefa solta. */
   isStep?: boolean;
@@ -80,11 +83,15 @@ export function groupProjectTasks<T extends Groupable>(
 
   const loose = open.filter((t) => t.sectionId === null || !known.has(t.sectionId));
   const groups: SectionGroup<T>[] = [];
-  if (loose.length > 0) groups.push({ section: null, tasks: loose.sort(compareTasks) });
+  if (loose.length > 0)
+    groups.push({ section: null, tasks: sortByManualOrder(loose, compareTasks) });
   for (const section of own) {
     groups.push({
       section,
-      tasks: open.filter((t) => t.sectionId === section.id).sort(compareTasks),
+      tasks: sortByManualOrder(
+        open.filter((t) => t.sectionId === section.id),
+        compareTasks,
+      ),
     });
   }
   return groups;
@@ -96,9 +103,10 @@ export function tasksWithLabel<T extends Groupable>(
   labelMap: Readonly<Record<string, readonly string[]>>,
   labelId: string,
 ): T[] {
-  return tasks
-    .filter((t) => t.status === 'open' && (labelMap[t.id] ?? []).includes(labelId))
-    .sort(compareTasks);
+  return sortByManualOrder(
+    tasks.filter((t) => t.status === 'open' && (labelMap[t.id] ?? []).includes(labelId)),
+    compareTasks,
+  );
 }
 
 /** Tarefas abertas com a prioridade. */
@@ -106,7 +114,10 @@ export function tasksWithPriority<T extends Groupable>(
   tasks: readonly T[],
   priority: Priority,
 ): T[] {
-  return tasks.filter((t) => t.status === 'open' && t.priority === priority).sort(compareTasks);
+  return sortByManualOrder(
+    tasks.filter((t) => t.status === 'open' && t.priority === priority),
+    compareTasks,
+  );
 }
 
 /** "3 tarefas", "1 tarefa", "Nenhuma tarefa". */

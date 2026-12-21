@@ -28,6 +28,10 @@ export const tasks = sqliteTable('tasks', {
   /** Ocorrência de uma rotina (id da rotina). */
   recurrenceId: text('recurrence_id'),
   sortOrder: integer('sort_order').notNull().default(0),
+  /** Descrição em texto simples com Markdown básico. Nulo = sem descrição. */
+  description: text('description'),
+  /** Duração planejada em minutos (5 a 1440). Nulo = sem duração. */
+  durationMin: integer('duration_min'),
 });
 
 /** Projetos. A Entrada (id 'inbox') é fixa e criada na migração e no boot. */

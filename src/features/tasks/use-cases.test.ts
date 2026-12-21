@@ -14,6 +14,7 @@ import {
   previewDueAt,
   rescheduleTask,
   setTaskDate,
+  setTaskDetails,
   setTaskLabels,
   setTaskParent,
   setTaskPriority,
@@ -454,5 +455,60 @@ describe('organização', () => {
     put({ id: 'b', dueAt: null, plannedAt: null, parentId: 'a' });
     expect((await setTaskParent('a', 'a')).ok).toBe(false);
     expect((await setTaskParent('a', 'b')).ok).toBe(false);
+  });
+});
+
+describe('descrição e duração', () => {
+  it('createTask grava descrição (sem espaços nas pontas) e duração', async () => {
+    const res = await createTask({
+      title: 'Estudar',
+      kind: 'end_of_day',
+      description: '  cap. 3 **importante**  ',
+      durationMin: 45,
+    });
+    expect(res.ok).toBe(true);
+    const task = [...fakeDb.tasks.values()][0];
+    expect(task).toMatchObject({ description: 'cap. 3 **importante**', durationMin: 45 });
+  });
+
+  it('sem os campos, ficam nulos', async () => {
+    await createTask({ title: 'Estudar', kind: 'end_of_day' });
+    const task = [...fakeDb.tasks.values()][0];
+    expect(task).toMatchObject({ description: null, durationMin: null });
+  });
+
+  it('duração inválida e descrição enorme são recusadas', async () => {
+    const a = await createTask({ title: 'x', kind: 'end_of_day', durationMin: 5000 });
+    expect(a.ok).toBe(false);
+    const b = await createTask({ title: 'x', kind: 'end_of_day', description: 'a'.repeat(6000) });
+    expect(b.ok).toBe(false);
+    expect(fakeDb.tasks.size).toBe(0);
+  });
+
+  it('setTaskDetails edita em tarefa travada e registra edited com os campos', async () => {
+    put({ id: 'locked', createdAt: NOW - 3 * HOUR });
+    const res = await setTaskDetails('locked', { description: 'nota', durationMin: 30 });
+    expect(res.ok).toBe(true);
+    expect(fakeDb.tasks.get('locked')).toMatchObject({ description: 'nota', durationMin: 30 });
+    const last = fakeDb.events[fakeDb.events.length - 1];
+    expect(last.type).toBe('edited');
+    expect(last.meta?.fields).toEqual(['description', 'durationMin']);
+    // Não mexeu no prazo.
+    expect(fakeDb.tasks.get('locked')?.dueAt).toBe(NOW + 5 * HOUR);
+  });
+
+  it('setTaskDetails sem mudança não grava evento; vazio apaga', async () => {
+    put({ id: 't', description: 'a', durationMin: 15 });
+    const before = fakeDb.events.length;
+    await setTaskDetails('t', { description: 'a', durationMin: 15 });
+    expect(fakeDb.events.length).toBe(before);
+    await setTaskDetails('t', { description: '   ', durationMin: null });
+    expect(fakeDb.tasks.get('t')).toMatchObject({ description: null, durationMin: null });
+  });
+
+  it('setTaskDetails: tarefa inexistente e duração fora da faixa', async () => {
+    expect((await setTaskDetails('nope', { durationMin: 10 })).ok).toBe(false);
+    put({ id: 't2' });
+    expect((await setTaskDetails('t2', { durationMin: -3 })).ok).toBe(false);
   });
 });

@@ -32,6 +32,8 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
   priority: 4,
   recurrenceId: null,
   sortOrder: 0,
+  description: null,
+  durationMin: null,
   ...over,
 });
 

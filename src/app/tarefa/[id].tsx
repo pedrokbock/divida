@@ -26,12 +26,13 @@ import {
 } from '@/components/task-form';
 import { SubtaskList } from '@/components/subtask-list';
 import { TaskDates } from '@/components/task-dates';
-import { useTaskRowMeta } from '@/components/task-hooks';
 import { TaskOrganizer } from '@/components/task-organizer';
-import { dueLine } from '@/components/task-row';
 import { TextField } from '@/components/text-field';
 import { ARCHIVE_REASON_MIN_LENGTH, MAX_RESCHEDULES, type Result } from '@/core/rules-engine';
-import { PRIORITY_COLOR, priorityName, canUndoFree } from '@/features/tasks/view-extra';
+import { canUndoFree } from '@/features/tasks/view-extra';
+import { DescriptionBlock } from '@/features/task-detail/description-block';
+import { HistoryList } from '@/features/task-detail/history-list';
+import { TaskHeader } from '@/features/task-detail/task-header';
 import {
   archiveTask,
   completeTask,
@@ -43,7 +44,7 @@ import {
   useTask,
   type TaskView,
 } from '@/features/tasks';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -96,51 +97,23 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
   }
 
   const complete = () => void run('complete', () => completeTask(task.id));
-  const meta = useTaskRowMeta()(task);
   const open = task.status === 'open';
-  const priorityColor = PRIORITY_COLOR[task.priority];
 
   return (
     <Screen>
-      <View style={styles.summary}>
-        <PhaseBadge phase={task.phase} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>
-          {task.title}
-        </Text>
-        <Text style={[styles.due, { color: task.phase === 'overdue' ? theme.danger : theme.text }]}>
-          {dueLine(task, now)}
-        </Text>
-        <Text style={[styles.meta, { color: theme.textSecondary }]}>
-          {KIND_LABEL[task.kind]} · criada {formatWhen(task.createdAt, now)}
-          {task.reschedules > 0
-            ? ` · reagendada ${task.reschedules} ${task.reschedules === 1 ? 'vez' : 'vezes'}`
-            : ''}
-        </Text>
-        {task.priority !== 4 || meta.project || meta.labels.length > 0 ? (
-          <View style={styles.chips}>
-            {priorityColor ? (
-              <View style={[styles.chip, { backgroundColor: `${priorityColor}26` }]}>
-                <Text style={[styles.chipText, { color: priorityColor }]}>
-                  {priorityName(task.priority)}
-                </Text>
-              </View>
-            ) : null}
-            {meta.project ? (
-              <View style={styles.chip}>
-                <View style={[styles.dot, { backgroundColor: meta.project.color }]} />
-                <Text style={[styles.chipText, { color: theme.textSecondary }]}>
-                  {meta.project.name}
-                </Text>
-              </View>
-            ) : null}
-            {meta.labels.map((l) => (
-              <View key={l.id} style={[styles.chip, { backgroundColor: `${l.color}26` }]}>
-                <Text style={[styles.chipText, { color: l.color }]}>{l.name}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
+      <TaskHeader
+        task={task}
+        now={now}
+        onComplete={complete}
+        onError={setError}
+        badge={<PhaseBadge phase={task.phase} />}
+      />
+      <Text style={[styles.meta, { color: theme.textSecondary }]}>
+        {KIND_LABEL[task.kind]} · criada {formatWhen(task.createdAt, now)}
+        {task.reschedules > 0
+          ? ` · reagendada ${task.reschedules} ${task.reschedules === 1 ? 'vez' : 'vezes'}`
+          : ''}
+      </Text>
 
       {error ? (
         <Notice tone="danger" title="Não deu certo">
@@ -165,6 +138,8 @@ function TaskDetail({ task, now }: { task: TaskView; now: number }) {
       ) : null}
       {open && !task.isStep ? <TaskDates task={task} now={now} onError={setError} /> : null}
       {open ? <TaskOrganizer task={task} isStep={task.isStep} onError={setError} /> : null}
+      <DescriptionBlock task={task} onError={setError} />
+      <HistoryList taskId={task.id} now={now} />
     </Screen>
   );
 }
@@ -543,21 +518,7 @@ function ArchivedInfo({ task, now }: { task: TaskView; now: number }) {
 
 const styles = StyleSheet.create({
   loading: { marginTop: Spacing.six },
-  summary: { gap: Spacing.one },
-  title: { fontSize: 26, fontFamily: DisplayFont.bold, lineHeight: 32, letterSpacing: -0.4 },
-  due: { fontSize: 16, fontWeight: 600 },
   meta: { fontSize: 13 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: Spacing.one },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  chipText: { fontSize: 12, fontWeight: 600 },
   previewText: { fontSize: 16, fontWeight: 700 },
   quote: { borderLeftWidth: 3, paddingLeft: Spacing.three, paddingVertical: Spacing.one },
   quoteText: { fontSize: 16, lineHeight: 24, fontStyle: 'italic' },

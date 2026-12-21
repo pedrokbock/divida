@@ -1,10 +1,13 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Fab } from '@/components/fab';
+import { UndoToastHost } from '@/components/undo-toast';
+import { Fab, useHideOnScroll } from '@/components/ui';
 import { GuardBanner } from '@/components/guard-banner';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Space, Spacing } from '@/constants/theme';
 import { guardBanner } from '@/features/guard/permission-prompt';
 import { useGuardStatus } from '@/hooks/use-guard-status';
 import { useTheme } from '@/hooks/use-theme';
@@ -37,46 +40,55 @@ function Frame({ children, tab = false, footer, top }: ScreenProps & { top: Reac
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const topInset = tab ? insets.top : 0;
+  const fab = useHideOnScroll();
+  const floatBottom = (tab ? BottomTabInset : insets.bottom) + Space.s4;
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.flex, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      {top ? (
-        <View style={[styles.top, { paddingTop: topInset + Spacing.two }]}>
-          <View style={styles.inner}>{top}</View>
-        </View>
-      ) : null}
-      <ScrollView
-        style={styles.flex}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: (top ? 0 : topInset) + Spacing.three,
-            paddingBottom: (tab && !footer ? BottomTabInset : 0) + Spacing.five,
-          },
-        ]}
+    <GestureHandlerRootView style={styles.flex}>
+      <KeyboardAvoidingView
+        style={[styles.flex, { backgroundColor: theme.bg }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.inner}>{children}</View>
-      </ScrollView>
-      {footer ? (
-        <View
-          style={[
-            styles.footer,
+        {top ? (
+          <View style={[styles.top, { paddingTop: topInset + Spacing.two }]}>
+            <View style={styles.inner}>{top}</View>
+          </View>
+        ) : null}
+        <ScrollView
+          style={styles.flex}
+          keyboardShouldPersistTaps="handled"
+          onScroll={tab ? fab.onScroll : undefined}
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.content,
             {
-              borderTopColor: theme.border,
-              backgroundColor: theme.background,
-              paddingBottom: (tab ? BottomTabInset : insets.bottom) + Spacing.three,
+              paddingTop: (top ? 0 : topInset) + Spacing.three,
+              paddingBottom: (tab && !footer ? BottomTabInset + Space.s16 : 0) + Spacing.five,
             },
           ]}
         >
-          <View style={styles.inner}>{footer}</View>
-        </View>
-      ) : null}
-      {tab ? <Fab /> : null}
-    </KeyboardAvoidingView>
+          <View style={styles.inner}>{children}</View>
+        </ScrollView>
+        {footer ? (
+          <View
+            style={[
+              styles.footer,
+              {
+                borderTopColor: theme.border,
+                backgroundColor: theme.bg,
+                paddingBottom: (tab ? BottomTabInset : insets.bottom) + Spacing.three,
+              },
+            ]}
+          >
+            <View style={styles.inner}>{footer}</View>
+          </View>
+        ) : null}
+        <UndoToastHost bottom={footer ? floatBottom + 72 : floatBottom} />
+        {tab ? (
+          <Fab label="Criar tarefa" onPress={() => router.push('/criar')} visible={fab.visible} />
+        ) : null}
+      </KeyboardAvoidingView>
+    </GestureHandlerRootView>
   );
 }
 

@@ -28,7 +28,11 @@ function plan(
     // ADR 0011: a lista da dívida não fica vazia, senão a dívida não cobra nada.
     return activeContract(contracts, now) === null
       ? { ok: false, error: 'Escolha pelo menos um app pra assinar o contrato.' }
-      : { ok: false, error: 'A lista da dívida precisa de pelo menos um app.' };
+      : {
+          ok: false,
+          error:
+            'O contrato precisa de pelo menos uma regra. Ponha um app na lista da dívida antes de tirar a última.',
+        };
   }
   return planContractChange(contracts, change, id, now);
 }

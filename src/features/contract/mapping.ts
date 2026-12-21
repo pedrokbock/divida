@@ -38,17 +38,26 @@ const categoryRuleSchema = z.object({
 });
 export const categoryRulesSchema = z.array(categoryRuleSchema);
 
-const timeLimitSchema = z.object({
-  target: z.union([
-    z.object({
-      packageName: z.string().min(1),
-      label: z.string(),
-      scope: z.enum(['app', 'short_video']),
-    }),
-    z.object({ category: z.enum(['game', 'social', 'video', 'productivity', 'other']) }),
-  ]),
-  dailyMs: z.number(),
-});
+const timeLimitTargetSchema = z.union([
+  z.object({
+    packageName: z.string().min(1),
+    label: z.string(),
+    scope: z.enum(['app', 'short_video']),
+  }),
+  z.object({ category: z.enum(['game', 'social', 'video', 'productivity', 'other']) }),
+]);
+
+// Formato novo (ADR 0019): vários alvos e um id. Formato antigo (ADR 0017): um alvo só;
+// normalizeTimeLimits converte e mantém a chave que o limite já tinha.
+const timeLimitSchema = z.union([
+  z.object({
+    id: z.string().min(1),
+    name: z.string().optional(),
+    targets: z.array(timeLimitTargetSchema),
+    dailyMs: z.number(),
+  }),
+  z.object({ target: timeLimitTargetSchema, dailyMs: z.number() }),
+]);
 export const timeLimitsSchema = z.array(timeLimitSchema);
 
 function parseJson(text: string): unknown {

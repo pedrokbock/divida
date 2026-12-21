@@ -43,6 +43,8 @@ export function rowToTask(row: TaskRow): Task {
     priority: isPriority(row.priority) ? row.priority : DEFAULT_PRIORITY,
     recurrenceId: row.recurrenceId ?? null,
     sortOrder: row.sortOrder,
+    description: row.description ?? null,
+    durationMin: finiteOrNull(row.durationMin),
   };
 }
 
@@ -65,6 +67,8 @@ export function taskToRow(task: Task): TaskRow {
     priority: task.priority,
     recurrenceId: task.recurrenceId,
     sortOrder: task.sortOrder,
+    description: task.description ?? null,
+    durationMin: task.durationMin ?? null,
   };
 }
 

@@ -18,6 +18,7 @@ import { now, utcOffset } from '@/lib/clock';
 import { newId } from '@/lib/id';
 
 import { emitTasksChanged } from './events';
+import { undoStore } from './undo-store';
 
 export interface EditTaskPatch {
   title?: string;
@@ -125,6 +126,10 @@ export function createTask(input: NewTaskInput): Promise<Result<Task>> {
     await orgRepo.ensureInbox(at);
     const placement = await resolvePlacement(input);
     if (!placement.ok) return placement;
+    const description = rules.normalizeDescription(input.description);
+    if (!description.ok) return description;
+    const duration = rules.normalizeDuration(input.durationMin);
+    if (!duration.ok) return duration;
 
     // Só data, sem prazo: a data vale como prazo (ADR 0014). Por isso o prazo é sempre
     // preenchido junto e a data planejada, quando não vem, é igual a ele.
@@ -155,6 +160,8 @@ export function createTask(input: NewTaskInput): Promise<Result<Task>> {
       recurrenceId: input.recurrenceId ?? null,
       // Novas vão pro fim da lista manual (o instante só cresce).
       sortOrder: at,
+      description: description.value,
+      durationMin: duration.value,
     };
     await repo.insertTaskWithEvent(
       task,
@@ -170,6 +177,53 @@ export function createTask(input: NewTaskInput): Promise<Result<Task>> {
     );
     await emitTasksChanged();
     return { ok: true, value: task };
+  });
+}
+
+export interface TaskDetailsPatch {
+  /** Texto simples com Markdown básico; vazio ou null apaga. */
+  description?: string | null;
+  /** Minutos; null apaga. */
+  durationMin?: number | null;
+}
+
+/**
+ * Descrição e duração: campos livres, valem em qualquer fase (não mexem em prazo nem
+ * em dívida) e ficam no histórico como "edited".
+ */
+export function setTaskDetails(id: string, patch: TaskDetailsPatch): Promise<Result<Task>> {
+  return guarded('setTaskDetails', async () => {
+    const task = await repo.findTask(id);
+    if (!task) return fail(NOT_FOUND);
+    let { description, durationMin } = task;
+    if (patch.description !== undefined) {
+      const d = rules.normalizeDescription(patch.description);
+      if (!d.ok) return d;
+      description = d.value;
+    }
+    if (patch.durationMin !== undefined) {
+      const d = rules.normalizeDuration(patch.durationMin);
+      if (!d.ok) return d;
+      durationMin = d.value;
+    }
+    if (description === (task.description ?? null) && durationMin === (task.durationMin ?? null)) {
+      return { ok: true, value: task };
+    }
+    const changed: string[] = [];
+    if (description !== (task.description ?? null)) changed.push('description');
+    if (durationMin !== (task.durationMin ?? null)) changed.push('durationMin');
+    const at = now();
+    const next: Task = { ...task, description, durationMin };
+    await repo.updateTaskWithEvent(
+      next,
+      event('edited', at, {
+        fields: changed,
+        before: { durationMin: task.durationMin ?? null },
+        after: { durationMin },
+      }),
+    );
+    await emitTasksChanged();
+    return { ok: true, value: next };
   });
 }
 
@@ -291,6 +345,7 @@ export function completeTask(id: string): Promise<Result<Task>> {
       })),
     ]);
     await emitTasksChanged();
+    undoStore.recordCompleted(done.value.task, done.value.task.doneAt ?? at, at);
     return { ok: true, value: done.value.task };
   });
 }
@@ -330,6 +385,7 @@ export function uncompleteTask(id: string): Promise<Result<UncompleteResult>> {
       })),
     ]);
     await emitTasksChanged();
+    undoStore.recordReopened(id);
     return { ok: true, value: undone.value };
   });
 }

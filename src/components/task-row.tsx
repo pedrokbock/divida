@@ -1,13 +1,24 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { addDays, format } from 'date-fns';
+import { useRef } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import ReanimatedSwipeable, {
+  SwipeDirection,
+  type SwipeableMethods,
+} from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
-import type { TaskView } from '@/features/tasks';
-import { dateHint, formatSteps, PRIORITY_COLOR, priorityName } from '@/features/tasks/view-extra';
-import { Spacing } from '@/constants/theme';
+import { AppText, Checkbox, Icon } from '@/components/ui';
+import { Duration, ProjectColors, Radius, Space } from '@/constants/theme';
+import { deleteTask, setTaskDate, type TaskView } from '@/features/tasks';
+import { rowDate, type DateTone } from '@/features/tasks/row-date';
+import { swipeActions } from '@/features/tasks/swipe';
+import { formatSteps } from '@/features/tasks/view-extra';
+import { canUndo, undoStore } from '@/features/tasks/undo-store';
 import { useTheme } from '@/hooks/use-theme';
 
-import { capitalize, formatDay, formatDistance, formatLocksIn, formatWhen } from './format';
+import { capitalize, formatDistance, formatLocksIn, formatWhen } from './format';
 import { useTaskRowMeta, type RowMeta } from './task-hooks';
-import { completeWithUndo } from './undo-toast';
+import { completeWithUndo, undoCompletion } from './undo-toast';
 
 /** Linha de vencimento por extenso, de acordo com a fase. */
 export function dueLine(task: TaskView, now: number): string {
@@ -45,7 +56,7 @@ export function phaseLine(task: TaskView, now: number): string | null {
   }
 }
 
-/** Linha curta embaixo do título, no formato da lista (direção Grafite). */
+/** Linha curta embaixo do título (usada em outras telas e no rótulo de acessibilidade). */
 export function rowSubtitle(task: TaskView, now: number): string {
   const due = task.dueAt;
   if (due === null) return capitalize(dueLine(task, now));
@@ -70,9 +81,11 @@ type TaskRowProps = {
 };
 
 /**
- * Item de lista de tarefa: caixa de concluir (borda na cor da prioridade), título,
- * linha de prazo e fase, e uma linha de detalhes (projeto, etiquetas, passos, selo
- * de data). Concluir pela caixa mostra a faixa "Concluída. Desfazer".
+ * Linha de tarefa no estilo Todoist: círculo de concluir (cor da prioridade, mantida
+ * mesmo atrasada), título, e embaixo a data colorida, passos e etiquetas à esquerda,
+ * projeto à direita. Deslizar pra direita conclui; pra esquerda: "Amanhã" (muda só a
+ * data planejada) e "Excluir" (só enquanto rascunho ou sem data). Concluir abre a faixa
+ * de desfazer por 5 min.
  */
 export function TaskRow(props: TaskRowProps) {
   return props.meta ? <TaskRowView {...props} meta={props.meta} /> : <TaskRowWithMeta {...props} />;
@@ -85,152 +98,244 @@ function TaskRowWithMeta(props: TaskRowProps) {
 
 function TaskRowView({ task, now, onPress, meta }: TaskRowProps & { meta: RowMeta }) {
   const theme = useTheme();
-  const overdue = task.phase === 'overdue';
-  const done = task.phase === 'done';
+  const reduced = useReducedMotion();
+  const swipeRef = useRef<SwipeableMethods>(null);
+  const done = task.status === 'done';
   const open = task.status === 'open';
-  const hint = dateHint(task, now);
-  const subtitle = hint === 'undated' ? null : rowSubtitle(task, now);
-  const priorityColor = PRIORITY_COLOR[task.priority];
-  const details = [
-    task.priority !== 4 ? priorityName(task.priority) : null,
-    meta.project ? meta.project.name : null,
-    meta.steps ? `${formatSteps(meta.steps)} passos` : null,
-    hint === 'undated' ? 'sem data' : null,
-    hint === 'planned-passed' ? 'data planejada passou' : null,
-    ...meta.labels.map((l) => `etiqueta ${l.name}`),
-  ].filter((d): d is string => d !== null);
+  const date = rowDate(task, now);
+  const actions = swipeActions(task, now);
+  const tone: Record<DateTone, string> = {
+    danger: theme.danger,
+    success: theme.success,
+    warning: theme.warning,
+    violet: ProjectColors.violet,
+    muted: theme.textMuted,
+  };
+  const dateColor = date ? tone[date.tone] : theme.textMuted;
+  const freeUndo = done && canUndo(undoStore.getState(), task.id, now);
 
-  return (
+  const a11y = [
+    task.title,
+    rowSubtitle(task, now),
+    meta.project ? `Projeto ${meta.project.name}` : null,
+    meta.steps ? `${formatSteps(meta.steps)} passos` : null,
+    ...meta.labels.map((l) => `etiqueta ${l.name}`),
+    task.priority !== 4 ? `prioridade ${task.priority}` : null,
+  ]
+    .filter(Boolean)
+    .join('. ');
+
+  function closeSwipe() {
+    swipeRef.current?.close();
+  }
+
+  async function tomorrow() {
+    closeSwipe();
+    const day = format(addDays(now, 1), 'yyyy-MM-dd');
+    const result = await setTaskDate(task.id, { kind: 'end_of_day', day });
+    if (!result.ok) Alert.alert('Não deu pra mudar a data', result.error);
+  }
+
+  function remove() {
+    closeSwipe();
+    Alert.alert('Excluir tarefa?', `"${task.title}" some de vez. Só dá enquanto é rascunho.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: () =>
+          void deleteTask(task.id).then((r) => {
+            if (!r.ok) Alert.alert('Não deu pra excluir', r.error);
+          }),
+      },
+    ]);
+  }
+
+  const content = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[task.title, subtitle, ...details].filter(Boolean).join('. ') + '.'}
+      accessibilityLabel={a11y + '.'}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
-        {
-          backgroundColor: done ? 'transparent' : theme.backgroundElement,
-          borderColor: overdue ? theme.danger : 'transparent',
-          opacity: done ? 0.55 : pressed ? 0.75 : 1,
-        },
+        { backgroundColor: pressed ? theme.surface : theme.bg, borderBottomColor: theme.border },
       ]}
     >
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={`Concluir ${task.title}`}
-        accessibilityState={{ checked: done, disabled: !open }}
-        disabled={!open}
-        onPress={() => void completeWithUndo(task)}
-        hitSlop={12}
-        style={[
-          styles.check,
-          done
-            ? { backgroundColor: theme.primary, borderColor: theme.primary }
-            : {
-                borderColor: overdue ? theme.danger : (priorityColor ?? theme.backgroundSelected),
-                backgroundColor: priorityColor && !overdue ? `${priorityColor}22` : undefined,
-              },
-        ]}
-      >
-        {done ? <Text style={[styles.checkMark, { color: theme.onPrimary }]}>✓</Text> : null}
-      </Pressable>
+      <Checkbox
+        checked={done}
+        priority={task.priority}
+        label={task.title}
+        disabled={!open && !freeUndo}
+        onChange={(next) => {
+          if (next) void completeWithUndo(task);
+          else if (freeUndo) void undoCompletion(task.id, task.title);
+        }}
+      />
       <View style={styles.body}>
-        <Text
-          style={[styles.title, { color: theme.text }, done && styles.doneTitle]}
+        <AppText
+          variant="bodyMedium"
+          color={done ? 'textMuted' : 'text'}
+          style={done ? styles.doneTitle : undefined}
           numberOfLines={3}
         >
           {task.title}
-        </Text>
-        {subtitle ? (
-          <Text style={[styles.subtitle, { color: overdue ? theme.danger : theme.textSecondary }]}>
-            {subtitle}
-          </Text>
-        ) : null}
-        {hint !== null || meta.project || meta.labels.length > 0 || meta.steps ? (
-          <View style={styles.chips}>
-            {hint === 'undated' ? (
-              <Chip text="Sem data" color={theme.textSecondary} bg={theme.backgroundSelected} />
-            ) : null}
-            {hint === 'planned-passed' && task.plannedAt !== null ? (
-              <Chip
-                text={`Era pra ${formatDay(task.plannedAt, now)}`}
-                color={theme.danger}
-                bg={theme.dangerSoft}
-              />
+        </AppText>
+        <View style={styles.meta}>
+          <View style={styles.metaLeft}>
+            {date ? (
+              <View style={styles.inline}>
+                <Icon name="calendar" size={12} color={dateColor} />
+                <AppText variant="caption" style={{ color: dateColor }} numberOfLines={1}>
+                  {date.label}
+                </AppText>
+              </View>
             ) : null}
             {meta.steps ? (
-              <Chip
-                text={`☑ ${formatSteps(meta.steps)}`}
-                color={theme.textSecondary}
-                bg={theme.backgroundSelected}
-              />
+              <View style={styles.inline}>
+                <Icon name="subtask" size={12} color={theme.textMuted} />
+                <AppText variant="caption" color="textMuted">
+                  {formatSteps(meta.steps)}
+                </AppText>
+              </View>
             ) : null}
-            {meta.project ? (
-              <Chip text={meta.project.name} dot={meta.project.color} color={theme.textSecondary} />
+            {task.phase === 'draft' ? (
+              <Icon name="lock-open" size={12} color={theme.textMuted} />
             ) : null}
             {meta.labels.map((l) => (
-              <Chip key={l.id} text={l.name} color={l.color} bg={`${l.color}26`} />
+              <AppText key={l.id} variant="caption" style={{ color: l.color }} numberOfLines={1}>
+                {l.name}
+              </AppText>
             ))}
           </View>
-        ) : null}
+          {meta.project ? (
+            <View style={styles.project}>
+              <AppText
+                variant="caption"
+                color="textMuted"
+                numberOfLines={1}
+                style={styles.flexText}
+              >
+                {meta.project.name}
+              </AppText>
+              <View style={[styles.dot, { backgroundColor: meta.project.color }]} />
+            </View>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
-}
 
-function Chip({
-  text,
-  color,
-  bg,
-  dot,
-}: {
-  text: string;
-  color: string;
-  bg?: string;
-  dot?: string;
-}) {
+  const swipeable =
+    actions.complete || actions.tomorrow || actions.remove ? (
+      <ReanimatedSwipeable
+        ref={swipeRef}
+        friction={2}
+        overshootLeft={false}
+        overshootRight={false}
+        leftThreshold={80}
+        rightThreshold={40}
+        renderLeftActions={
+          actions.complete
+            ? () => (
+                <View style={[styles.action, { backgroundColor: theme.success }]}>
+                  <Icon name="check" size={22} color={theme.onPrimary} />
+                  <AppText variant="label" style={{ color: theme.onPrimary }}>
+                    Concluir
+                  </AppText>
+                </View>
+              )
+            : undefined
+        }
+        renderRightActions={
+          actions.tomorrow || actions.remove
+            ? () => (
+                <View style={styles.actionsRight}>
+                  {actions.tomorrow ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mudar ${task.title} para amanhã`}
+                      onPress={() => void tomorrow()}
+                      style={[styles.action, { backgroundColor: theme.warning }]}
+                    >
+                      <Icon name="calendar" size={22} color={theme.onPrimary} />
+                      <AppText variant="label" style={{ color: theme.onPrimary }}>
+                        Amanhã
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                  {actions.remove ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Excluir ${task.title}`}
+                      onPress={remove}
+                      style={[styles.action, { backgroundColor: theme.danger }]}
+                    >
+                      <Icon name="trash" size={22} color={theme.onDanger} />
+                      <AppText variant="label" style={{ color: theme.onDanger }}>
+                        Excluir
+                      </AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              )
+            : undefined
+        }
+        onSwipeableOpen={(direction) => {
+          if (direction === SwipeDirection.RIGHT && actions.complete) {
+            closeSwipe();
+            void completeWithUndo(task);
+          }
+        }}
+      >
+        {content}
+      </ReanimatedSwipeable>
+    ) : (
+      content
+    );
+
   return (
-    <View style={[styles.chip, bg ? { backgroundColor: bg } : null]}>
-      {dot ? <View style={[styles.dot, { backgroundColor: dot }]} /> : null}
-      <Text numberOfLines={1} style={[styles.chipText, { color }]}>
-        {text}
-      </Text>
-    </View>
+    <Animated.View
+      layout={reduced ? undefined : LinearTransition.duration(Duration.base)}
+      exiting={reduced ? undefined : FadeOut.duration(Duration.base)}
+      style={{ opacity: done ? 0.6 : 1 }}
+    >
+      {swipeable}
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: 14,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 16,
-    borderWidth: 1,
+    alignItems: 'flex-start',
+    paddingVertical: Space.s2,
+    paddingRight: Space.s2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkMark: { fontSize: 15, fontWeight: 800, lineHeight: 18 },
-  body: { flex: 1, gap: 3 },
-  title: { fontSize: 16, fontWeight: 600, lineHeight: 21 },
+  body: { flex: 1, gap: 2, paddingVertical: Space.s2 },
   doneTitle: { textDecorationLine: 'line-through' },
-  subtitle: { fontSize: 13, lineHeight: 18 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
-  chip: {
+  meta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    maxWidth: '100%',
+    justifyContent: 'space-between',
+    gap: Space.s3,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  chipText: { fontSize: 12, fontWeight: 600 },
+  metaLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Space.s3,
+    flex: 1,
+  },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  project: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '40%' },
+  flexText: { flexShrink: 1 },
+  dot: { width: 8, height: 8, borderRadius: Radius.full },
+  action: {
+    width: 88,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  actionsRight: { flexDirection: 'row' },
 });

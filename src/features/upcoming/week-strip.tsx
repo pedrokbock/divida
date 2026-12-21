@@ -1,10 +1,11 @@
 // Faixa da semana (7 dias) e calendário do mês, sem biblioteca.
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale/pt-BR';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { capitalize } from '@/components/format';
-import { DisplayFont, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/ui';
+import { Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import type { DayCell } from './group-by-day';
@@ -33,22 +34,28 @@ function DayButton({ cell, selected, onPress, showWeekday = false }: DayButtonPr
       style={[
         styles.day,
         selected && { backgroundColor: theme.primary },
-        !selected && cell.isToday && { borderColor: theme.primary, borderWidth: 1 },
+        !selected && cell.isToday && { backgroundColor: theme.primarySoft },
       ]}
     >
       {showWeekday ? (
-        <Text style={[styles.weekday, { color: selected ? theme.onPrimary : theme.textSecondary }]}>
+        <AppText variant="micro" style={{ color: selected ? theme.onPrimary : theme.textMuted }}>
           {WEEKDAYS[(new Date(cell.day).getDay() + 6) % 7]}
-        </Text>
+        </AppText>
       ) : null}
-      <Text
-        style={[
-          styles.dayNumber,
-          { color: selected ? theme.onPrimary : dim ? theme.textSecondary : theme.text },
-        ]}
+      <AppText
+        variant="bodyStrong"
+        style={{
+          color: selected
+            ? theme.onPrimary
+            : cell.isToday
+              ? theme.primaryInk
+              : dim
+                ? theme.textFaint
+                : theme.text,
+        }}
       >
         {cell.label}
-      </Text>
+      </AppText>
       <View
         style={[
           styles.dot,
@@ -58,13 +65,6 @@ function DayButton({ cell, selected, onPress, showWeekday = false }: DayButtonPr
           },
         ]}
       />
-      {cell.count > 0 ? (
-        <Text style={[styles.count, { color: selected ? theme.onPrimary : theme.textSecondary }]}>
-          {cell.count}
-        </Text>
-      ) : (
-        <Text style={styles.count}> </Text>
-      )}
     </Pressable>
   );
 }
@@ -98,14 +98,13 @@ type MonthCalendarProps = {
 };
 
 export function MonthCalendar({ weeks, selectedKey, onSelect }: MonthCalendarProps) {
-  const theme = useTheme();
   return (
     <View style={styles.month}>
       <View style={styles.row}>
         {WEEKDAYS.map((w, i) => (
-          <Text key={i} style={[styles.monthHead, { color: theme.textSecondary }]}>
+          <AppText key={i} variant="micro" color="textMuted" style={styles.monthHead}>
             {w}
-          </Text>
+          </AppText>
         ))}
       </View>
       {weeks.map((w) => (
@@ -120,19 +119,17 @@ export function MonthCalendar({ weeks, selectedKey, onSelect }: MonthCalendarPro
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 4 },
-  month: { gap: 4 },
-  monthHead: { flex: 1, textAlign: 'center', fontSize: 12, fontFamily: DisplayFont.semibold },
+  row: { flexDirection: 'row', gap: Space.s1 },
+  month: { gap: Space.s1 },
+  monthHead: { flex: 1, textAlign: 'center' },
   day: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: Spacing.two,
-    borderRadius: 14,
-    minHeight: 56,
-    gap: 1,
+    justifyContent: 'center',
+    paddingVertical: Space.s2,
+    borderRadius: Radius.sm,
+    minHeight: 52,
+    gap: 2,
   },
-  weekday: { fontSize: 11, fontFamily: DisplayFont.semibold },
-  dayNumber: { fontSize: 16, fontFamily: DisplayFont.semibold },
-  dot: { width: 4, height: 4, borderRadius: 2 },
-  count: { fontSize: 10, fontWeight: 600, fontVariant: ['tabular-nums'] },
+  dot: { width: 5, height: 5, borderRadius: 3 },
 });

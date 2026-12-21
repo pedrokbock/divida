@@ -5,6 +5,7 @@ import {
   markRoutineDays,
   normalizeRoutine,
   routineOccurrences,
+  type NewTaskInput,
   type Result,
   type Routine,
 } from '@/core/rules-engine';
@@ -94,7 +95,12 @@ async function run(): Promise<number> {
     const done: { routineId: string; day: string }[] = [];
     for (const occurrence of due) {
       // Cada ocorrência é uma tarefa própria, ligada à rotina (ADR 0014): vencida, é uma dívida separada.
-      const result = await createTask({ ...occurrence.input, recurrenceId: occurrence.routineId });
+      let result = await createTask({ ...occurrence.input, recurrenceId: occurrence.routineId });
+      if (!result.ok && occurrence.input.projectId !== undefined) {
+        // Projeto ou seção apagados: cria na Entrada, pra rotina não parar de criar.
+        const { projectId: _p, sectionId: _s, ...plain } = occurrence.input;
+        result = await createTask({ ...plain, recurrenceId: occurrence.routineId } as NewTaskInput);
+      }
       if (result.ok) done.push(occurrence);
       else console.warn('[rotinas] tarefa não criada:', result.error);
     }

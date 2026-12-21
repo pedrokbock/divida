@@ -156,3 +156,40 @@ export async function deleteLabelEverywhere(id: string): Promise<void> {
     tx.delete(labels).where(eq(labels.id, id)).run();
   });
 }
+
+// ---------- Ordem manual e mover (reordenar por arrastar) ----------
+
+/** Grava a ordem das seções: a posição na lista vira o `sortOrder`. */
+export async function saveSectionOrder(orderedIds: readonly string[]): Promise<void> {
+  db.transaction((tx) => {
+    orderedIds.forEach((id, index) => {
+      tx.update(sections).set({ sortOrder: index }).where(eq(sections.id, id)).run();
+    });
+  });
+}
+
+/** Grava a ordem dos projetos. A Entrada fica sempre em 0; os demais vêm depois dela. */
+export async function saveProjectOrder(orderedIds: readonly string[]): Promise<void> {
+  db.transaction((tx) => {
+    orderedIds
+      .filter((id) => id !== INBOX_PROJECT_ID)
+      .forEach((id, index) => {
+        tx.update(projects)
+          .set({ sortOrder: index + 1 })
+          .where(eq(projects.id, id))
+          .run();
+      });
+  });
+}
+
+/** Leva a seção e as tarefas dela (de qualquer status) pra outro projeto, no fim da ordem. */
+export async function moveSectionToProject(
+  sectionId: string,
+  projectId: string,
+  sortOrder: number,
+): Promise<void> {
+  db.transaction((tx) => {
+    tx.update(sections).set({ projectId, sortOrder }).where(eq(sections.id, sectionId)).run();
+    tx.update(tasks).set({ projectId }).where(eq(tasks.sectionId, sectionId)).run();
+  });
+}

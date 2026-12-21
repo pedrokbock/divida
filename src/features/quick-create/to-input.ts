@@ -3,6 +3,7 @@
 // parâmetro. Regra de ouro: o texto vence o chip.
 import type {
   NewTaskInput,
+  Weekday,
   Priority,
   Project,
   Section,
@@ -25,6 +26,9 @@ export interface QuickChips {
   priority: Priority | null;
   /** Prazo final escolhido no chip (instante). */
   deadline: number | null;
+  /** Descrição e duração escolhidas no menu "+". */
+  description: string | null;
+  durationMin: number | null;
 }
 
 export const EMPTY_CHIPS: QuickChips = {
@@ -34,6 +38,8 @@ export const EMPTY_CHIPS: QuickChips = {
   labelIds: [],
   priority: null,
   deadline: null,
+  description: null,
+  durationMin: null,
 };
 
 export interface QuickCatalog {
@@ -61,6 +67,12 @@ export interface QuickResolved {
   /** True quando a data veio do texto. */
   dateFromText: boolean;
   deadline: number | null;
+  /** Dias da semana quando o texto diz "toda segunda": vira rotina, não tarefa avulsa. */
+  recurrence: Weekday[] | null;
+  /** Horário dito no texto ("18h"). */
+  time: { hour: number; minute: number } | null;
+  description: string | null;
+  durationMin: number | null;
 }
 
 /** Minúsculas e sem acento, pra comparar nomes. */
@@ -161,6 +173,10 @@ export function resolveQuick(
     date,
     dateFromText,
     deadline: parsed.deadline ?? chips.deadline,
+    recurrence: parsed.recurrence,
+    time: parsed.time,
+    description: chips.description,
+    durationMin: chips.durationMin,
   };
 }
 
@@ -181,11 +197,15 @@ export function buildQuickInput(
     sectionId?: string | null;
     priority?: Priority;
     labelIds?: string[];
+    description?: string;
+    durationMin?: number;
   } = {};
   if (resolved.projectId !== null) extras.projectId = resolved.projectId;
   if (resolved.sectionId !== null) extras.sectionId = resolved.sectionId;
   if (resolved.priority !== null) extras.priority = resolved.priority;
   if (resolved.labelIds.length > 0) extras.labelIds = resolved.labelIds;
+  if (resolved.description !== null) extras.description = resolved.description;
+  if (resolved.durationMin !== null) extras.durationMin = resolved.durationMin;
   const base = { title: resolved.title, ...extras };
 
   if (resolved.deadline !== null) {
@@ -222,4 +242,45 @@ export function highlightSegments(text: string, tokens: QuickAddToken[]): Highli
   }
   if (cursor < text.length) out.push({ text: text.slice(cursor) });
   return out;
+}
+
+/**
+ * Colar várias linhas cria uma tarefa por linha. Devolve as linhas com texto (sem
+ * espaços nas pontas, sem marcadores de lista "-", "*", "•" ou "1." no começo). Menos de
+ * duas linhas = não é colagem: o campo segue como está.
+ */
+export function splitPastedLines(text: string): string[] {
+  if (!/[\r\n]/.test(text)) return [];
+  const lines = text
+    .split(/\r\n|\r|\n/)
+    .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)]|\[[ xX]?\])\s+/, '').trim())
+    .filter((l) => l.length > 0);
+  return lines.length >= 2 ? lines : [];
+}
+
+/** Rotina que o texto pede ("toda segunda 18h"): título, horário e dias. */
+export function buildRoutineDraft(resolved: QuickResolved): {
+  title: string;
+  kind: 'end_of_day' | 'timed';
+  time: { hour: number; minute: number } | null;
+  days: Weekday[];
+  active: true;
+  projectId?: string;
+  sectionId?: string | null;
+  priority?: Priority;
+} | null {
+  if (resolved.recurrence === null) return null;
+  const draft: NonNullable<ReturnType<typeof buildRoutineDraft>> = {
+    title: resolved.title,
+    kind: resolved.time ? 'timed' : 'end_of_day',
+    time: resolved.time,
+    days: resolved.recurrence,
+    active: true,
+  };
+  if (resolved.projectId !== null) {
+    draft.projectId = resolved.projectId;
+    draft.sectionId = resolved.sectionId;
+  }
+  if (resolved.priority !== null) draft.priority = resolved.priority;
+  return draft;
 }

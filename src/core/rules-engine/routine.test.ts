@@ -120,3 +120,38 @@ describe('describeWeekdays', () => {
     expect(describeWeekdays([5, 1, 3])).toBe('seg, qua, sex');
   });
 });
+
+describe('rotina com projeto e prioridade (criação rápida)', () => {
+  const withExtras: Routine = {
+    ...base,
+    kind: 'timed',
+    time: { hour: 18, minute: 0 },
+    days: [1],
+    projectId: 'p-saude',
+    sectionId: 's-treino',
+    priority: 2,
+  };
+
+  it('cada ocorrência nasce no projeto, na seção e com a prioridade da rotina', () => {
+    // Domingo 20/12 9h: a ocorrência de amanhã (segunda) às 18h.
+    const out = routineOccurrences([withExtras], {}, brt(20, 9), BRT);
+    expect(out).toHaveLength(1);
+    expect(out[0].input).toMatchObject({
+      title: 'Estudar',
+      kind: 'timed',
+      projectId: 'p-saude',
+      sectionId: 's-treino',
+      priority: 2,
+    });
+  });
+
+  it('rotina antiga (sem esses campos) segue igual', () => {
+    const out = routineOccurrences([base], {}, brt(20, 9), BRT);
+    expect(out[0].input).toEqual({ title: 'Estudar', kind: 'end_of_day' });
+  });
+
+  it('prioridade inválida some na normalização', () => {
+    const r = normalizeRoutine({ ...withExtras, priority: 9 as never });
+    expect(r.ok && r.value.priority).toBeUndefined();
+  });
+});

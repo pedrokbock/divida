@@ -127,3 +127,42 @@ describe('textos e parâmetros', () => {
     expect(parsePriorityParam('abc')).toBeNull();
   });
 });
+
+describe('ordem manual nas telas', () => {
+  const MANUAL = (n: number) => ({ sortOrder: n });
+  const NEW = 1.7e12;
+
+  it('sem ordem manual segue prioridade e prazo', () => {
+    const tasks = [
+      task('baixa', { priority: 4, sortOrder: NEW }),
+      task('alta', { priority: 1, sortOrder: NEW + 1 }),
+    ];
+    expect(
+      tasksWithPriority(
+        tasks.map((t) => ({ ...t, priority: 1 as const })),
+        1,
+      ),
+    ).toHaveLength(2);
+    const groups = groupProjectTasks(tasks, [], 'inbox');
+    expect(groups[0].tasks.map((t) => t.id)).toEqual(['alta', 'baixa']);
+  });
+
+  it('com ordem manual ela vence a prioridade; as novas vão pro fim', () => {
+    const tasks = [
+      task('nova', { priority: 1, sortOrder: NEW, createdAt: 9 }),
+      task('baixa', { priority: 4, ...MANUAL(0) }),
+      task('alta', { priority: 1, ...MANUAL(1) }),
+    ];
+    const groups = groupProjectTasks(tasks, [], 'inbox');
+    expect(groups[0].tasks.map((t) => t.id)).toEqual(['baixa', 'alta', 'nova']);
+  });
+
+  it('etiqueta e prioridade também respeitam a ordem manual', () => {
+    const tasks = [
+      task('a', { priority: 2, ...MANUAL(1) }),
+      task('b', { priority: 2, ...MANUAL(0) }),
+    ];
+    expect(tasksWithPriority(tasks, 2).map((t) => t.id)).toEqual(['b', 'a']);
+    expect(tasksWithLabel(tasks, { a: ['l'], b: ['l'] }, 'l').map((t) => t.id)).toEqual(['b', 'a']);
+  });
+});

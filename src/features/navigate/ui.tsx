@@ -1,13 +1,15 @@
 // Peças visuais da aba Navegar e das telas de projeto, etiqueta e prioridade.
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { COLOR_PALETTE } from '@/core/rules-engine';
-import { EmptyState } from '@/components/empty-state';
 import { TaskRow } from '@/components/task-row';
-import { Spacing } from '@/constants/theme';
-import type { TaskView } from '@/features/tasks';
+import { AppText, EmptyState, Icon, type IconName } from '@/components/ui';
+import { withAlpha } from '@/components/ui/ui-logic';
+import { Radius, Space } from '@/constants/theme';
+import { COLOR_PALETTE } from '@/core/rules-engine';
+import { reorderTasks, type TaskView } from '@/features/tasks';
+import { ReorderableList } from '@/features/organize/reorderable-list';
 import { useTheme } from '@/hooks/use-theme';
 
 /** Bolinha colorida (projeto, etiqueta, prioridade). */
@@ -21,39 +23,78 @@ export function ColorDot({ color, size = 12 }: { color: string; size?: number })
   );
 }
 
+/** Marca de um projeto ou etiqueta: "#" (projeto) ou "@" (etiqueta) na cor dele. */
+export function HashMark({ color, glyph = '#' }: { color: string; glyph?: '#' | '@' }) {
+  return (
+    <AppText variant="titleS" style={[styles.hash, { color }]} accessibilityElementsHidden>
+      {glyph}
+    </AppText>
+  );
+}
+
 type NavRowProps = {
   label: string;
   hint?: string;
   /** Texto à direita (contador). */
   trailing?: string;
+  /** Cor do "#" (ou "@") antes do nome. */
   color?: string;
+  glyph?: '#' | '@';
+  /** Ícone antes do nome (quando não há cor). */
+  icon?: IconName;
   href?: Href;
   onPress?: () => void;
+  divider?: boolean;
 };
 
-/** Linha tocável de lista da aba Navegar. */
-export function NavRow({ label, hint, trailing, color, href, onPress }: NavRowProps) {
+/** Linha tocável de lista da aba Navegar (sem cartão por linha: use dentro de um grupo). */
+export function NavRow({
+  label,
+  hint,
+  trailing,
+  color,
+  glyph = '#',
+  icon,
+  href,
+  onPress,
+  divider = false,
+}: NavRowProps) {
   const theme = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={hint ? `${label}. ${hint}` : label}
-      onPress={() => (onPress ? onPress() : href ? router.push(href) : undefined)}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: theme.backgroundElement, opacity: pressed ? 0.8 : 1 },
-      ]}
-    >
-      {color ? <ColorDot color={color} /> : null}
-      <View style={styles.rowText}>
-        <Text style={[styles.label, { color: theme.text }]} numberOfLines={1}>
-          {label}
-        </Text>
-        {hint ? <Text style={[styles.hint, { color: theme.textSecondary }]}>{hint}</Text> : null}
-      </View>
-      {trailing ? <Text style={{ color: theme.textSecondary }}>{trailing}</Text> : null}
-      <Text style={{ color: theme.textSecondary }}>›</Text>
-    </Pressable>
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={hint ? `${label}. ${hint}` : label}
+        onPress={() => (onPress ? onPress() : href ? router.push(href) : undefined)}
+        android_ripple={{ color: withAlpha(theme.text, 0.08) }}
+        style={styles.row}
+      >
+        <View style={styles.lead}>
+          {color ? (
+            <HashMark color={color} glyph={glyph} />
+          ) : icon ? (
+            <Icon name={icon} size={22} color={theme.textMuted} />
+          ) : null}
+        </View>
+        <View style={styles.rowText}>
+          <AppText variant="bodyMedium" numberOfLines={1}>
+            {label}
+          </AppText>
+          {hint ? (
+            <AppText variant="caption" color="textMuted" numberOfLines={2}>
+              {hint}
+            </AppText>
+          ) : null}
+        </View>
+        {trailing ? (
+          <AppText variant="label" color="textMuted">
+            {trailing}
+          </AppText>
+        ) : null}
+        <Icon name="chevron-right" size={18} color={theme.textFaint} />
+      </Pressable>
+      {divider ? <View style={[styles.divider, { backgroundColor: theme.border }]} /> : null}
+    </View>
   );
 }
 
@@ -88,46 +129,58 @@ export function ColorPicker({
   );
 }
 
-/** Lista de TaskRow, ou o estado vazio. */
+/**
+ * Lista de TaskRow reordenável (alça à direita), ou o estado vazio. A ordem fica em
+ * `sortOrder`; enquanto ninguém arrasta, vale prioridade e prazo.
+ */
 export function TaskList({
   tasks,
   now,
   emptyTitle,
   emptyMessage,
+  reorderable = true,
 }: {
   tasks: TaskView[];
   now: number;
   emptyTitle: string;
   emptyMessage?: string;
+  reorderable?: boolean;
 }): ReactNode {
-  if (tasks.length === 0) return <EmptyState title={emptyTitle} message={emptyMessage} />;
-  return tasks.map((t) => (
-    <TaskRow
-      key={t.id}
-      task={t}
-      now={now}
-      onPress={() => router.push({ pathname: '/tarefa/[id]', params: { id: t.id } })}
+  if (tasks.length === 0)
+    return <EmptyState kind="search" title={emptyTitle} message={emptyMessage} />;
+  const open = (t: TaskView) => router.push({ pathname: '/tarefa/[id]', params: { id: t.id } });
+  if (!reorderable) {
+    return tasks.map((t) => <TaskRow key={t.id} task={t} now={now} onPress={() => open(t)} />);
+  }
+  return (
+    <ReorderableList
+      items={tasks}
+      keyOf={(t) => t.id}
+      handleLabel={(t) => `Reordenar ${t.title}`}
+      onReorder={(ids) => void reorderTasks(ids)}
+      renderItem={(t) => <TaskRow task={t} now={now} onPress={() => open(t)} />}
     />
-  ));
+  );
 }
 
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: 12,
+    gap: Space.s3,
+    paddingHorizontal: Space.s4,
+    paddingVertical: Space.s3,
     minHeight: 56,
   },
+  lead: { width: 24, alignItems: 'center' },
+  hash: { fontSize: 20, lineHeight: 24 },
   rowText: { flex: 1, gap: 2 },
-  label: { fontSize: 16 },
-  hint: { fontSize: 13 },
-  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: Space.s4 + 24 + Space.s3 },
+  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s2 },
   swatch: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: Radius.full,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',

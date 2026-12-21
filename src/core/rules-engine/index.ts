@@ -31,6 +31,17 @@ export type { DatedTask } from './subtasks';
 export { isUndoFree, stepsToReopen, uncompleteTask, undoWindowEndsAt } from './undo';
 export type { UndoKind, UndoOutcome } from './undo';
 export { overdueByRecurrence } from './recurrence';
+export { findDatePhrases } from './date-phrases';
+export {
+  DESCRIPTION_MAX_LENGTH,
+  DURATION_MAX_MINUTES,
+  DURATION_MIN_MINUTES,
+  DURATION_PRESETS,
+  formatDuration,
+  normalizeDescription,
+  normalizeDuration,
+} from './task-details';
+export type { DatePhrase } from './date-phrases';
 export {
   COLOR_PALETTE,
   DEFAULT_COLOR,
@@ -52,12 +63,19 @@ export { compileTimeline } from './timeline';
 export {
   compileTimeLimits,
   formatLimit,
+  formatRemaining,
+  limitPackages,
   limitedCategories,
   loosensTimeLimits,
+  newTimeLimitId,
   normalizeTimeLimits,
   sameTimeLimits,
+  targetKey,
+  targetLabel,
   timeLimitKey,
   timeLimitLabel,
+  upgradeTimeLimit,
+  usedFraction,
   withTimeLimit,
 } from './time-limits';
 export { allRules, controlRules, debtRules, layerTargets } from './layers';

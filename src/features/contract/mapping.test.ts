@@ -155,8 +155,8 @@ describe('sameChange e hasAnyRule', () => {
   });
 });
 
-describe('limites de tempo (ADR 0017)', () => {
-  const limit = { target: { category: 'game' as const }, dailyMs: 3_600_000 };
+describe('limites de tempo (ADR 0017 e 0019)', () => {
+  const limit = { id: 'cat:game', targets: [{ category: 'game' as const }], dailyMs: 3_600_000 };
 
   it('ida e volta pela linha do banco', () => {
     const c: Contract = {
@@ -170,6 +170,35 @@ describe('limites de tempo (ADR 0017)', () => {
     const row = contractToRow(c);
     expect(row.timeLimitsJson).toBe(JSON.stringify([limit]));
     expect(rowToContract(row)).toEqual(c);
+  });
+
+  it('linha gravada no formato antigo (um alvo) é lida com a mesma chave', () => {
+    const legacy = JSON.stringify([{ target: { category: 'game' }, dailyMs: 3_600_000 }]);
+    const c = rowToContract({ ...modern, timeLimitsJson: legacy });
+    expect(c?.timeLimits).toEqual([limit]);
+    // Regravar já sai no formato novo.
+    expect(contractToRow(c!).timeLimitsJson).toBe(JSON.stringify([limit]));
+  });
+
+  it('limite novo com vários alvos e nome faz ida e volta', () => {
+    const multi = {
+      id: 'lim:k1',
+      name: 'Vídeos curtos',
+      targets: [
+        { packageName: 'com.instagram.android', label: 'Instagram', scope: 'short_video' as const },
+        { packageName: 'com.zhiliaoapp.musically', label: 'TikTok', scope: 'app' as const },
+      ],
+      dailyMs: 1_800_000,
+    };
+    const c: Contract = {
+      id: 'c10',
+      rules: [insta],
+      timeLimits: [multi],
+      effectiveAt: 1,
+      lockedUntil: 2,
+      createdAt: 1,
+    };
+    expect(rowToContract(contractToRow(c))).toEqual(c);
   });
 
   it('linha sem limites (ou com JSON ruim) vira contrato sem o campo', () => {

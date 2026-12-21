@@ -303,3 +303,92 @@ describe('parseQuickAdd: nomes conhecidos', () => {
     expect(parse('a @rotina @Rotina', known).labels).toEqual(['Rotina']);
   });
 });
+
+describe('parseQuickAdd: frases de data ampliadas', () => {
+  it('"daqui a 3 dias" vira prazo às 23h59 daquele dia', () => {
+    const r = parse('pagar boleto daqui a 3 dias');
+    expect(r.title).toBe('pagar boleto');
+    expect(r.plannedDate).toBe('2026-12-22');
+    expect(r.kind).toBe('timed');
+    expect(r.dueAt).toBe(local(22, 23, 59));
+    expect(r.tokens.map((t) => [t.type, t.text])).toEqual([['date', 'daqui a 3 dias']]);
+  });
+
+  it('"dia 25 às 14h" junta o dia da frase com a hora do leitor da voz', () => {
+    const r = parse('reunião dia 25 às 14h');
+    expect(r.title).toBe('reunião');
+    expect(r.kind).toBe('timed');
+    expect(r.dueAt).toBe(local(25, 14));
+    expect(r.plannedDate).toBe('2026-12-25');
+  });
+
+  it('"próxima semana" é a próxima segunda', () => {
+    const r = parse('planejar próxima semana');
+    expect(r.title).toBe('planejar');
+    expect(r.plannedDate).toBe('2026-12-21');
+  });
+
+  it('"fim de semana" num sábado vale hoje (fim do dia)', () => {
+    const r = parse('limpar a casa fim de semana');
+    expect(r.kind).toBe('end_of_day');
+    expect(r.plannedDate).toBe('2026-12-19');
+  });
+});
+
+describe('parseQuickAdd: recorrência', () => {
+  const text = 'academia toda segunda 18h #Saúde p1';
+  const r = parse(text);
+
+  it('lê os dias, a hora e o resto do padrão', () => {
+    expect(r.title).toBe('academia');
+    expect(r.recurrence).toEqual([1]);
+    expect(r.time).toEqual({ hour: 18, minute: 0 });
+    expect(r.project).toBe('Saúde');
+    expect(r.priority).toBe(1);
+  });
+
+  it('a recorrência não vira data da tarefa', () => {
+    expect(r.plannedDate).toBeNull();
+    expect(r.dueAt).toBeNull();
+    expect(r.tokens.map((t) => [t.type, t.text])).toEqual([
+      ['recurrence', 'toda segunda'],
+      ['date', '18h'],
+      ['project', '#Saúde'],
+      ['priority', 'p1'],
+    ]);
+  });
+
+  it('"todo dia" sem hora', () => {
+    const d = parse('beber água todo dia');
+    expect(d.title).toBe('beber água');
+    expect(d.recurrence).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(d.time).toBeNull();
+  });
+});
+
+describe('parseQuickAdd: desligar um trecho reconhecido', () => {
+  it('trecho desligado volta pro título e deixa de valer', () => {
+    const r = parseQuickAdd('reunião amanhã 18h', NOW, OFFSET, undefined, ['amanhã']);
+    expect(r.title).toBe('reunião amanhã');
+    expect(r.tokens.map((t) => t.text)).toEqual(['18h']);
+    expect(r.plannedDate).not.toBe('2026-12-20');
+  });
+
+  it('desligar #projeto e p1', () => {
+    const r = parseQuickAdd('ler #livro p1', NOW, OFFSET, undefined, ['#livro', 'P1']);
+    expect(r.title).toBe('ler #livro p1');
+    expect(r.project).toBeNull();
+    expect(r.priority).toBeNull();
+    expect(r.tokens).toEqual([]);
+  });
+
+  it('desligar a recorrência', () => {
+    const r = parseQuickAdd('estudar toda segunda', NOW, OFFSET, undefined, ['toda segunda']);
+    expect(r.recurrence).toBeNull();
+    expect(r.title).toBe('estudar toda segunda');
+  });
+
+  it('sem nada desligado, o resultado é o mesmo', () => {
+    expect(parseQuickAdd('ler p2', NOW, OFFSET, undefined, [])).toEqual(parse('ler p2'));
+  });
+});

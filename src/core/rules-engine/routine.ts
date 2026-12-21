@@ -5,12 +5,14 @@
 // O app cria as tarefas de hoje e de amanhã. A de amanhã nasce um dia antes, então
 // no dia ela já passou da hora de rascunho (travada) e já está na timeline: vence
 // e bloqueia mesmo que o app não seja aberto naquele dia.
+import { isPriority } from './organize';
 import { localParts, localToInstant } from './time';
 import {
   DRAFT_WINDOW_MS,
   END_OF_DAY,
   LATE_CREATION_HOUR,
   type NewTaskInput,
+  type Priority,
   type Result,
   type TaskKind,
   type UtcOffsetMinutes,
@@ -30,6 +32,10 @@ export interface Routine {
   /** Pausada = não cria tarefa nova (as já criadas continuam). */
   active: boolean;
   createdAt: number;
+  /** Onde as tarefas nascem (padrão: Entrada). Vindo da criação rápida ("#projeto /seção p1"). */
+  projectId?: string;
+  sectionId?: string | null;
+  priority?: Priority;
 }
 
 /** Tarefa que uma rotina deve criar agora. */
@@ -82,15 +88,33 @@ export function normalizeRoutine(routine: Routine): Result<Routine> {
       t.minute <= 59;
     if (!valid) return { ok: false, error: 'Escolha o horário da rotina.' };
   }
+  const priority =
+    routine.priority !== undefined && isPriority(routine.priority) ? routine.priority : undefined;
   return {
     ok: true,
     value: {
       ...routine,
+      priority,
       title,
       days,
       time: routine.kind === 'timed' ? routine.time : null,
     },
   };
+}
+
+/** Projeto, seção e prioridade da rotina, só o que foi escolhido. */
+export function routineExtras(routine: Routine): {
+  projectId?: string;
+  sectionId?: string | null;
+  priority?: Priority;
+} {
+  const out: { projectId?: string; sectionId?: string | null; priority?: Priority } = {};
+  if (routine.projectId !== undefined) out.projectId = routine.projectId;
+  if (routine.projectId !== undefined && routine.sectionId !== undefined) {
+    out.sectionId = routine.sectionId;
+  }
+  if (routine.priority !== undefined) out.priority = routine.priority;
+  return out;
 }
 
 /**
@@ -108,9 +132,12 @@ function occurrenceInput(
   delta: number,
 ): NewTaskInput | null {
   const today = localParts(now, offset);
+  const extras = routineExtras(routine);
   if (routine.kind === 'end_of_day') {
     if (delta === 0) {
-      return today.hour < LATE_CREATION_HOUR ? { title: routine.title, kind: 'end_of_day' } : null;
+      return today.hour < LATE_CREATION_HOUR
+        ? { title: routine.title, kind: 'end_of_day', ...extras }
+        : null;
     }
     const dueAt = localToInstant(
       today.year,
@@ -122,7 +149,7 @@ function occurrenceInput(
       999,
       offset,
     );
-    return { title: routine.title, kind: 'timed', dueAt };
+    return { title: routine.title, kind: 'timed', dueAt, ...extras };
   }
   if (routine.time === null) return null;
   const dueAt = localToInstant(
@@ -136,7 +163,7 @@ function occurrenceInput(
     offset,
   );
   if (dueAt <= now + DRAFT_WINDOW_MS) return null;
-  return { title: routine.title, kind: 'timed', dueAt };
+  return { title: routine.title, kind: 'timed', dueAt, ...extras };
 }
 
 /**

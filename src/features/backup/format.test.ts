@@ -147,7 +147,7 @@ function expectError(input: unknown, fragment: string | RegExp): void {
 
 describe('formato 3 (modelo de tarefas do Todoist)', () => {
   it('o formato novo é o 4', () => {
-    expect(BACKUP_FORMAT_VERSION).toBe(5);
+    expect(BACKUP_FORMAT_VERSION).toBe(6);
   });
 
   it('ida e volta guarda projetos, seções, etiquetas, passos e tarefa sem data', () => {
@@ -169,6 +169,24 @@ describe('formato 3 (modelo de tarefas do Todoist)', () => {
     });
     const file = buildBackup(data, T0);
     expect(parseBackup(serializeBackup(file))).toEqual({ ok: true, value: file });
+  });
+
+  it('ida e volta guarda descrição e duração da tarefa', () => {
+    const data = sampleData();
+    data.tasks[0] = { ...data.tasks[0], description: '**nota** - item', durationMin: 90 };
+    const file = buildBackup(data, T0);
+    const back = parseBackup(serializeBackup(file));
+    expect(back).toEqual({ ok: true, value: file });
+    expect(back.ok && back.value.tasks[0]).toMatchObject({
+      description: '**nota** - item',
+      durationMin: 90,
+    });
+  });
+
+  it('descrição ou duração inválidas no arquivo são recusadas', () => {
+    const file = JSON.parse(serializeBackup(buildBackup(sampleData(), T0)));
+    file.tasks[0].durationMin = 99999;
+    expect(validateBackup(file).ok).toBe(false);
   });
 
   it('backup antigo (formato 2, sem campos novos) importa: Entrada, P4, data planejada = prazo', () => {
@@ -200,6 +218,9 @@ describe('formato 3 (modelo de tarefas do Todoist)', () => {
       recurrenceId: null,
       sortOrder: 0,
       plannedAt: r.value.tasks[0].dueAt,
+      // Formato 5 e anteriores não têm descrição nem duração.
+      description: null,
+      durationMin: null,
     });
   });
 
@@ -806,20 +827,38 @@ describe('formato 5 (limite de tempo por dia, ADR 0017)', () => {
       ...data.contracts[0],
       timeLimits: [
         {
-          target: {
-            packageName: 'com.instagram.android',
-            label: 'Instagram',
-            scope: 'short_video',
-          },
+          id: 'app:com.instagram.android',
+          targets: [
+            {
+              packageName: 'com.instagram.android',
+              label: 'Instagram',
+              scope: 'short_video',
+            },
+          ],
           dailyMs: 10 * 60 * 1000,
         },
-        { target: { category: 'game' }, dailyMs: 60 * 60 * 1000 },
+        {
+          id: 'lim:k1',
+          name: 'Jogos e vídeo',
+          targets: [{ category: 'game' }, { category: 'video' }],
+          dailyMs: 60 * 60 * 1000,
+        },
       ],
     };
     const file = buildBackup(data, T0);
     const r = parseBackup(serializeBackup(file));
     expect(r).toEqual({ ok: true, value: file });
     expect(r.ok && r.value.contracts[0].timeLimits).toHaveLength(2);
+  });
+
+  it('limite gravado no formato antigo (um alvo) importa como limite de um alvo só', () => {
+    const data = sampleData();
+    const file = JSON.parse(serializeBackup(buildBackup(data, T0)));
+    file.contracts[0].timeLimits = [{ target: { category: 'game' }, dailyMs: 60 * 60 * 1000 }];
+    const r = parseBackup(JSON.stringify(file));
+    expect(r.ok && r.value.contracts[0].timeLimits).toEqual([
+      { id: 'cat:game', targets: [{ category: 'game' }], dailyMs: 60 * 60 * 1000 },
+    ]);
   });
 
   it('backup do formato 4 (sem limites) importa sem timeLimits', () => {

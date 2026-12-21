@@ -2,10 +2,12 @@ import { parseQuickAdd } from '@/features/tasks/quick-add-parser';
 
 import {
   buildQuickInput,
+  buildRoutineDraft,
   EMPTY_CHIPS,
   highlightSegments,
   isoDayFrom,
   resolveQuick,
+  splitPastedLines,
   type QuickCatalog,
 } from './to-input';
 
@@ -110,5 +112,70 @@ describe('highlightSegments', () => {
     const segs = highlightSegments(text, parsed.tokens);
     expect(segs.map((s) => s.text).join('')).toBe(text);
     expect(segs.find((s) => s.type === 'project')?.text).toBe('#Saúde');
+  });
+});
+
+describe('splitPastedLines', () => {
+  it('uma tarefa por linha, sem marcadores de lista', () => {
+    expect(splitPastedLines('- comprar pão\n* pagar luz\n1. ligar pro João\n\n  ')).toEqual([
+      'comprar pão',
+      'pagar luz',
+      'ligar pro João',
+    ]);
+  });
+
+  it('aceita quebra do Windows e caixa de seleção', () => {
+    expect(splitPastedLines('[ ] a\r\n[x] b')).toEqual(['a', 'b']);
+  });
+
+  it('uma linha só (mesmo com Enter no fim) não é colagem', () => {
+    expect(splitPastedLines('pagar luz')).toEqual([]);
+    expect(splitPastedLines('pagar luz\n')).toEqual([]);
+  });
+
+  it('o padrão de cada linha vale por linha', () => {
+    const lines = splitPastedLines('academia amanhã 18h p1\nler #Saúde');
+    expect(lines).toHaveLength(2);
+    expect(run(lines[0]).input).toMatchObject({ title: 'academia', priority: 1, kind: 'timed' });
+    expect(run(lines[1]).input).toMatchObject({ title: 'ler', projectId: 'p-saude' });
+  });
+});
+
+describe('recorrência e extras', () => {
+  it('"toda segunda 18h" vira rotina com horário, projeto e prioridade', () => {
+    const { resolved } = run('academia toda segunda 18h #Saúde p2');
+    expect(buildRoutineDraft(resolved)).toEqual({
+      title: 'academia',
+      kind: 'timed',
+      time: { hour: 18, minute: 0 },
+      days: [1],
+      active: true,
+      projectId: 'p-saude',
+      sectionId: null,
+      priority: 2,
+    });
+  });
+
+  it('sem hora a rotina é de fim do dia; sem recorrência não há rotina', () => {
+    expect(buildRoutineDraft(run('beber água todo dia').resolved)).toMatchObject({
+      kind: 'end_of_day',
+      time: null,
+      days: [0, 1, 2, 3, 4, 5, 6],
+    });
+    expect(buildRoutineDraft(run('beber água').resolved)).toBeNull();
+  });
+
+  it('descrição e duração dos chips entram na tarefa', () => {
+    const { input } = run('estudar', { ...EMPTY_CHIPS, description: 'cap. 3', durationMin: 45 });
+    expect(input).toMatchObject({ title: 'estudar', description: 'cap. 3', durationMin: 45 });
+  });
+
+  it('frase "daqui a 3 dias" chega como data da tarefa', () => {
+    const { input } = run('pagar boleto daqui a 3 dias');
+    expect(input).toMatchObject({
+      title: 'pagar boleto',
+      kind: 'timed',
+      dueAt: Date.UTC(2026, 11, 25, 2, 59), // 24/12 23h59 em Brasília
+    });
   });
 });

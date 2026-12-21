@@ -1,55 +1,69 @@
-// Painel de criação no estilo Todoist (REDESENHO seção 6): um campo só, teclado aberto,
-// chips com o padrão já marcado, trechos reconhecidos destacados e o painel continua
-// aberto depois de enviar, pra próxima tarefa.
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+// Criação de tarefa (REDESENHO seção 6): folha inferior por cima da tela atual, teclado
+// aberto, UM campo só, chips embaixo (projeto, data, prioridade, etiquetas, +), trechos
+// reconhecidos destacados (com botão pra desligar cada um) e a folha continua aberta
+// depois de enviar. Colar várias linhas cria uma tarefa por linha. "toda segunda 18h"
+// vira rotina (features/routines). É a ÚNICA porta de criação do app.
+//
+// Rota: /criar. Parâmetros opcionais: projectId e sectionId (a folha nasce dentro do
+// projeto/seção de onde foi aberta) e text (texto inicial).
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { DueAtPicker } from '@/components/due-at-picker';
 import { capitalize, formatDay, formatWhen } from '@/components/format';
 import { defaultTimedDueAt, minTimedDueAt } from '@/components/task-form';
-import { Spacing } from '@/constants/theme';
-import type { Priority, UtcOffsetMinutes } from '@/core/rules-engine';
+import { AppText, FilterChip, Icon, Sheet } from '@/components/ui';
+import { Radius, Space, TypeScale } from '@/constants/theme';
 import {
-  createLabel,
-  createTask,
-  quickTimes,
-  useLabels,
-  useProjects,
-  useSections,
-} from '@/features/tasks';
+  describeWeekdays,
+  DURATION_PRESETS,
+  formatDuration,
+  type Priority,
+  type UtcOffsetMinutes,
+} from '@/core/rules-engine';
+import { saveRoutine } from '@/features/routines';
+import { createLabel, createTask, useLabels, useProjects, useSections } from '@/features/tasks';
 import { parseQuickAdd, type QuickAddTokenType } from '@/features/tasks/quick-add-parser';
 import { useDictation } from '@/features/voice/use-dictation';
 import { useNow } from '@/hooks/use-now';
 import { useTheme } from '@/hooks/use-theme';
 import { utcOffset } from '@/lib/clock';
 
+import { DateSheet } from './date-sheet';
 import {
   buildQuickInput,
+  buildRoutineDraft,
   dateInstant,
   EMPTY_CHIPS,
   highlightSegments,
-  isoDayFrom,
+  normName,
   resolveQuick,
+  splitPastedLines,
   type DateChoice,
   type QuickChips,
+  type QuickResolved,
 } from './to-input';
 
-type PickerName = 'date' | 'deadline' | 'project' | 'section' | 'labels' | 'priority';
+type PickerName =
+  'project' | 'priority' | 'labels' | 'more' | 'deadline' | 'section' | 'description' | 'duration';
 
 const PRIORITY_LABEL: Record<Priority, string> = { 1: 'P1', 2: 'P2', 3: 'P3', 4: 'P4' };
+const PRIORITY_TEXT: Record<Priority, string> = {
+  1: 'Prioridade 1',
+  2: 'Prioridade 2',
+  3: 'Prioridade 3',
+  4: 'Prioridade 4',
+};
+const CLOSE_DELAY_MS = 240;
+
+function closeScreen() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
 
 export function QuickCreatePanel() {
+  const params = useLocalSearchParams<{ projectId?: string; sectionId?: string; text?: string }>();
   const theme = useTheme();
   const now = useNow(15_000);
   const offset = utcOffset(now);
@@ -57,14 +71,36 @@ export function QuickCreatePanel() {
   const allSections = useSections();
   const labels = useLabels();
 
-  const [text, setText] = useState('');
+  const [visible, setVisible] = useState(true);
+  const [text, setText] = useState(params.text ?? '');
   // Muda quando o texto é trocado de fora (voz, envio): o campo recomeça com o novo texto.
   const [fieldKey, setFieldKey] = useState(0);
-  const [chips, setChips] = useState<QuickChips>(EMPTY_CHIPS);
+  const [chips, setChips] = useState<QuickChips>(() => ({
+    ...EMPTY_CHIPS,
+    projectId: params.projectId && params.projectId !== 'inbox' ? params.projectId : null,
+    sectionId: params.sectionId ? params.sectionId : null,
+  }));
+  const [ignored, setIgnored] = useState<string[]>([]);
   const [picker, setPicker] = useState<PickerName | null>(null);
+  const [dateOpen, setDateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Etiquetas criadas nesta sessão (a lista reativa pode demorar um instante a chegar).
+  const createdLabels = useRef<Record<string, string>>({});
+
+  useEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+    },
+    [],
+  );
+
+  function close() {
+    setVisible(false);
+    closeTimer.current = setTimeout(closeScreen, CLOSE_DELAY_MS);
+  }
 
   const dictation = useDictation((spoken) => {
     setText(spoken);
@@ -81,15 +117,23 @@ export function QuickCreatePanel() {
     }),
     [projects, allSections, labels],
   );
+  const known = useMemo(
+    () => ({
+      projects: catalog.projects.map((p) => p.name),
+      sections: catalog.sections.map((s) => s.name),
+      labels: catalog.labels.map((l) => l.name),
+    }),
+    [catalog],
+  );
 
+  // Só vale desligar o que ainda está no texto.
+  const activeIgnored = useMemo(
+    () => ignored.filter((i) => text.toLowerCase().includes(i.toLowerCase())),
+    [ignored, text],
+  );
   const parsed = useMemo(
-    () =>
-      parseQuickAdd(text, now, offset, {
-        projects: catalog.projects.map((p) => p.name),
-        sections: catalog.sections.map((s) => s.name),
-        labels: catalog.labels.map((l) => l.name),
-      }),
-    [text, now, offset, catalog],
+    () => parseQuickAdd(text, now, offset, known, activeIgnored),
+    [text, now, offset, known, activeIgnored],
   );
   const resolved = useMemo(() => resolveQuick(parsed, chips, catalog), [parsed, chips, catalog]);
   const segments = useMemo(() => highlightSegments(text, parsed.tokens), [text, parsed.tokens]);
@@ -110,35 +154,73 @@ export function QuickCreatePanel() {
     setDone(null);
   }
 
-  async function submit() {
-    if (saving) return;
-    if (!resolved.title) {
-      setError('Escreva o que você vai fazer.');
-      return;
+  /** Cria as etiquetas digitadas que não existem e devolve os ids finais. */
+  async function labelIdsFor(r: QuickResolved): Promise<string[] | string> {
+    const ids = [...r.labelIds];
+    for (const name of r.missingLabels) {
+      const key = normName(name);
+      const cached = createdLabels.current[key];
+      if (cached) {
+        ids.push(cached);
+        continue;
+      }
+      const created = await createLabel(name);
+      if (!created.ok) return created.error;
+      createdLabels.current[key] = created.value.id;
+      ids.push(created.value.id);
     }
+    return ids;
+  }
+
+  /** Cria uma tarefa (ou rotina) a partir de uma linha. Devolve a mensagem de erro, se houver. */
+  async function createFromLine(
+    line: string,
+    withIgnored: readonly string[],
+  ): Promise<{ error: string } | { message: string }> {
+    const p = parseQuickAdd(line, now, offset, known, withIgnored);
+    const r = resolveQuick(p, chips, catalog);
+    if (!r.title) return { error: 'Escreva o que você vai fazer.' };
+    const labelIds = await labelIdsFor(r);
+    if (typeof labelIds === 'string') return { error: labelIds };
+
+    const routine = buildRoutineDraft(r);
+    if (routine) {
+      const saved = await saveRoutine(routine);
+      if (!saved.ok) return { error: saved.error };
+      return { message: `Rotina criada: ${describeWeekdays(routine.days)}` };
+    }
+    const created = await createTask(buildQuickInput({ ...r, labelIds }, now, offset));
+    if (!created.ok) return { error: created.error };
+    const due = created.value.dueAt;
+    return {
+      message: due === null ? 'Criada: sem data' : `Criada: vence ${formatWhen(due, now)}`,
+    };
+  }
+
+  async function submitLines(lines: string[], withIgnored: readonly string[]) {
+    if (saving) return;
     setSaving(true);
     setError(null);
     setDone(null);
+    let ok = 0;
     try {
-      // Etiqueta digitada que não existe: cria.
-      const labelIds = [...resolved.labelIds];
-      for (const name of resolved.missingLabels) {
-        const created = await createLabel(name);
-        if (!created.ok) {
-          setError(created.error);
+      let last = '';
+      for (const line of lines) {
+        const result = await createFromLine(line, withIgnored);
+        if ('error' in result) {
+          setError(
+            lines.length > 1
+              ? `${ok} de ${lines.length} criadas. Parou em "${line}": ${result.error}`
+              : result.error,
+          );
           return;
         }
-        labelIds.push(created.value.id);
+        ok += 1;
+        last = result.message;
       }
-      const input = buildQuickInput({ ...resolved, labelIds }, now, offset);
-      const result = await createTask(input);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      const due = result.value.dueAt;
-      setDone(due === null ? 'Criada: sem data' : `Criada: vence ${formatWhen(due, now)}`);
+      setDone(ok > 1 ? `${ok} tarefas criadas` : last);
       setText('');
+      setIgnored([]);
       setFieldKey((k) => k + 1);
       // Projeto e seção ficam (várias tarefas seguidas no mesmo lugar); o resto volta ao padrão.
       setChips((c) => ({ ...EMPTY_CHIPS, projectId: c.projectId, sectionId: c.sectionId }));
@@ -150,8 +232,29 @@ export function QuickCreatePanel() {
     }
   }
 
+  function submit() {
+    if (!text.trim()) {
+      setError('Escreva o que você vai fazer.');
+      return;
+    }
+    void submitLines([text], activeIgnored);
+  }
+
+  function onChangeText(t: string) {
+    const lines = splitPastedLines(t);
+    if (lines.length >= 2) {
+      // Colou várias linhas: uma tarefa por linha.
+      void submitLines(lines, []);
+      return;
+    }
+    setText(t);
+    setError(null);
+    setDone(null);
+  }
+
   const tokenColor: Record<QuickAddTokenType, string> = {
     date: theme.primary,
+    recurrence: theme.primary,
     project: theme.warning,
     section: theme.warning,
     label: theme.success,
@@ -166,229 +269,317 @@ export function QuickCreatePanel() {
     warnings.push(`Seção "${resolved.missingSection}" não existe em ${projectName}.`);
   if (resolved.missingLabels.length > 0)
     warnings.push(`Etiqueta nova será criada: ${resolved.missingLabels.join(', ')}.`);
+  if (resolved.recurrence && resolved.labelIds.length + resolved.missingLabels.length > 0)
+    warnings.push('Rotinas ainda não guardam etiquetas: a tarefa nasce sem elas.');
 
-  const dateLabel = describeDate(resolved.date, now, offset);
+  const dateLabel = describeDate(resolved, now, offset);
 
   function toggle(name: PickerName) {
     setPicker((p) => (p === name ? null : name));
   }
 
+  const hasText = text.trim().length > 0;
+
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.root}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Fechar"
-        style={styles.backdrop}
-        onPress={() => router.back()}
-      />
-      <View style={[styles.sheet, { backgroundColor: theme.backgroundElement }]}>
+    <>
+      <Sheet visible={visible} onClose={close} maxHeightFraction={0.85}>
         {done ? (
-          <Text accessibilityLiveRegion="polite" style={[styles.done, { color: theme.success }]}>
+          <AppText
+            variant="label"
+            accessibilityLiveRegion="polite"
+            style={[styles.status, { color: theme.success }]}
+          >
             {done}
-          </Text>
+          </AppText>
         ) : null}
         {error ? (
-          <Text accessibilityRole="alert" style={[styles.done, { color: theme.danger }]}>
+          <AppText
+            variant="label"
+            accessibilityRole="alert"
+            style={[styles.status, { color: theme.danger }]}
+          >
             {error}
-          </Text>
+          </AppText>
         ) : null}
 
         <View style={styles.inputRow}>
           <TextInput
             key={fieldKey}
             autoFocus
-            multiline={false}
-            onChangeText={(t) => {
-              setText(t);
-              setError(null);
-              setDone(null);
-            }}
+            multiline
+            onChangeText={onChangeText}
             onSubmitEditing={submit}
             submitBehavior="submit"
             returnKeyType="done"
-            placeholder="academia amanhã 18h #Saúde /Treino @rotina p1"
-            placeholderTextColor={theme.textSecondary}
+            placeholder="academia amanhã 18h #Saúde @rotina p1"
+            placeholderTextColor={theme.textFaint}
             accessibilityLabel="Nova tarefa"
-            maxLength={200}
-            style={[styles.input, { color: theme.text }]}
+            maxLength={400}
+            style={[TypeScale.titleS, styles.input, { color: theme.text }]}
           >
             {segments.map((seg, i) => (
-              <Text
-                key={i}
-                style={seg.type ? { color: tokenColor[seg.type], fontWeight: '700' } : undefined}
-              >
+              <Text key={i} style={seg.type ? { color: tokenColor[seg.type] } : undefined}>
                 {seg.text}
               </Text>
             ))}
           </TextInput>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={dictation.listening ? 'Parar de ouvir' : 'Ditar a tarefa'}
-            onPress={() => (dictation.listening ? dictation.stop() : void dictation.start())}
-            hitSlop={4}
-            style={[
-              styles.iconButton,
-              { backgroundColor: dictation.listening ? theme.dangerSoft : 'transparent' },
-            ]}
-          >
-            <Text
-              style={{
-                fontSize: 13,
-                fontWeight: '700',
-                color: dictation.listening ? theme.danger : theme.textSecondary,
-              }}
+          {hasText ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Criar tarefa"
+              accessibilityState={{ disabled: !canSend }}
+              disabled={!canSend}
+              onPress={submit}
+              style={[
+                styles.sendButton,
+                { backgroundColor: canSend ? theme.primary : theme.surfaceActive },
+              ]}
             >
-              {dictation.listening ? 'Parar' : 'Voz'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Criar tarefa"
-            accessibilityState={{ disabled: !canSend }}
-            disabled={!canSend}
-            onPress={submit}
-            style={[
-              styles.iconButton,
-              { backgroundColor: canSend ? theme.primary : theme.backgroundSelected },
-            ]}
-          >
-            <Text
-              style={{
-                fontSize: 22,
-                fontWeight: '700',
-                color: canSend ? theme.onPrimary : theme.textSecondary,
-              }}
+              <Icon name="send" size={22} color={canSend ? theme.onPrimary : theme.textFaint} />
+            </Pressable>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={dictation.listening ? 'Parar de ouvir' : 'Ditar a tarefa'}
+              onPress={() => (dictation.listening ? dictation.stop() : void dictation.start())}
+              style={[
+                styles.sendButton,
+                { backgroundColor: dictation.listening ? theme.dangerSoft : theme.surfaceActive },
+              ]}
             >
-              +
-            </Text>
-          </Pressable>
+              <Icon
+                name="mic"
+                size={22}
+                color={dictation.listening ? theme.danger : theme.textMuted}
+              />
+            </Pressable>
+          )}
         </View>
 
         {dictation.listening ? (
-          <Text style={[styles.hint, { color: theme.primary }]}>
+          <AppText variant="caption" style={[styles.hint, { color: theme.primaryInk }]}>
             {dictation.partial || 'Ouvindo… fale a tarefa e o prazo.'}
-          </Text>
+          </AppText>
         ) : dictation.error ? (
-          <Text style={[styles.hint, { color: theme.danger }]}>{dictation.error}</Text>
+          <AppText variant="caption" style={[styles.hint, { color: theme.danger }]}>
+            {dictation.error}
+          </AppText>
         ) : null}
         {warnings.map((w) => (
-          <Text key={w} style={[styles.hint, { color: theme.warning }]}>
+          <AppText key={w} variant="caption" style={[styles.hint, { color: theme.warning }]}>
             {w}
-          </Text>
+          </AppText>
         ))}
+
+        {parsed.tokens.length > 0 || activeIgnored.length > 0 ? (
+          <View style={styles.tokenBox}>
+            <AppText variant="caption" color="textMuted">
+              Toque pra desligar o que foi reconhecido
+            </AppText>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.chipRow}
+            >
+              {parsed.tokens.map((t) => (
+                <FilterChip
+                  key={`${t.start}-${t.text}`}
+                  label={t.text}
+                  icon="close"
+                  selected
+                  onPress={() => setIgnored((list) => [...list, t.text])}
+                />
+              ))}
+              {activeIgnored.map((t) => (
+                <FilterChip
+                  key={`off-${t}`}
+                  label={`Reconhecer "${t}"`}
+                  icon="plus"
+                  onPress={() =>
+                    setIgnored((list) => list.filter((i) => i.toLowerCase() !== t.toLowerCase()))
+                  }
+                />
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
 
         {picker ? (
           <ScrollView style={styles.picker} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
-            {picker === 'date' ? (
-              <DatePicker
-                value={chips.date}
-                now={now}
-                offset={offset}
-                onPick={(date) => {
-                  patchChips({ date });
-                }}
-              />
+            {picker === 'project' ? (
+              <View style={styles.wrap}>
+                {catalog.projects.map((p) => (
+                  <FilterChip
+                    key={p.id}
+                    label={p.name}
+                    icon="folder"
+                    selected={p.id === effectiveProjectId}
+                    onPress={() => {
+                      patchChips({ projectId: p.id === 'inbox' ? null : p.id, sectionId: null });
+                      setPicker(null);
+                    }}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {picker === 'priority' ? (
+              <View style={styles.wrap}>
+                {([1, 2, 3, 4] as Priority[]).map((p) => (
+                  <FilterChip
+                    key={p}
+                    label={PRIORITY_TEXT[p]}
+                    icon="flag"
+                    selected={(resolved.priority ?? 4) === p}
+                    onPress={() => {
+                      patchChips({ priority: p === 4 ? null : p });
+                      setPicker(null);
+                    }}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {picker === 'labels' ? (
+              catalog.labels.length === 0 ? (
+                <AppText variant="caption" color="textMuted">
+                  Sem etiquetas ainda. Escreva @nome no texto pra criar.
+                </AppText>
+              ) : (
+                <View style={styles.wrap}>
+                  {catalog.labels.map((l) => {
+                    const on = chips.labelIds.includes(l.id) || resolved.labelIds.includes(l.id);
+                    return (
+                      <FilterChip
+                        key={l.id}
+                        label={`@${l.name}`}
+                        selected={on}
+                        onPress={() =>
+                          patchChips({
+                            labelIds: chips.labelIds.includes(l.id)
+                              ? chips.labelIds.filter((id) => id !== l.id)
+                              : [...chips.labelIds, l.id],
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </View>
+              )
+            ) : null}
+            {picker === 'more' ? (
+              <View style={styles.wrap}>
+                <FilterChip
+                  label={
+                    resolved.deadline !== null
+                      ? `Prazo ${formatWhen(resolved.deadline, now)}`
+                      : 'Prazo final'
+                  }
+                  icon="alert"
+                  selected={resolved.deadline !== null}
+                  onPress={() => setPicker('deadline')}
+                />
+                <FilterChip
+                  label={sectionName ? `Seção: ${sectionName}` : 'Seção'}
+                  icon="subtask"
+                  selected={sectionName !== null}
+                  onPress={() => setPicker('section')}
+                />
+                <FilterChip
+                  label="Descrição"
+                  icon="edit"
+                  selected={chips.description !== null}
+                  onPress={() => setPicker('description')}
+                />
+                <FilterChip
+                  label={
+                    chips.durationMin !== null
+                      ? `Duração ${formatDuration(chips.durationMin)}`
+                      : 'Duração'
+                  }
+                  icon="clock"
+                  selected={chips.durationMin !== null}
+                  onPress={() => setPicker('duration')}
+                />
+              </View>
             ) : null}
             {picker === 'deadline' ? (
               <View style={styles.pickerBody}>
+                <AppText variant="caption" color="textMuted">
+                  A dívida nasce do prazo final. A data só organiza a semana.
+                </AppText>
                 <DueAtPicker
                   value={chips.deadline ?? defaultTimedDueAt(now)}
                   onChange={(deadline) => patchChips({ deadline })}
                   now={now}
                   minAt={minTimedDueAt(now)}
                 />
-                <TextButton
-                  label="Sem prazo"
-                  color={theme.danger}
+                <FilterChip
+                  label="Sem prazo final"
                   onPress={() => {
                     patchChips({ deadline: null });
-                    setPicker(null);
+                    setPicker('more');
                   }}
-                />
-              </View>
-            ) : null}
-            {picker === 'project' ? (
-              <View style={styles.pickerBody}>
-                <ChoiceChips
-                  accessibilityLabel="Projeto"
-                  value={chips.projectId ?? 'inbox'}
-                  onChange={(id) => {
-                    patchChips({ projectId: id === 'inbox' ? null : id, sectionId: null });
-                    setPicker(null);
-                  }}
-                  options={catalog.projects.map((p) => ({ value: p.id, label: p.name }))}
                 />
               </View>
             ) : null}
             {picker === 'section' ? (
-              <View style={styles.pickerBody}>
-                {projectSections.length === 0 ? (
-                  <Text style={{ color: theme.textSecondary }}>
-                    {projectName} não tem seções ainda.
-                  </Text>
-                ) : (
-                  <ChoiceChips
-                    accessibilityLabel="Seção"
-                    value={chips.sectionId ?? 'none'}
-                    onChange={(id) => {
-                      patchChips({ sectionId: id === 'none' ? null : id });
-                      setPicker(null);
+              projectSections.length === 0 ? (
+                <AppText variant="caption" color="textMuted">
+                  {projectName} não tem seções ainda.
+                </AppText>
+              ) : (
+                <View style={styles.wrap}>
+                  <FilterChip
+                    label="Sem seção"
+                    selected={resolved.sectionId === null}
+                    onPress={() => {
+                      patchChips({ sectionId: null });
+                      setPicker('more');
                     }}
-                    options={[
-                      { value: 'none', label: 'Sem seção' },
-                      ...projectSections.map((s) => ({ value: s.id, label: s.name })),
-                    ]}
                   />
-                )}
-              </View>
+                  {projectSections.map((s) => (
+                    <FilterChip
+                      key={s.id}
+                      label={s.name}
+                      selected={s.id === resolved.sectionId}
+                      onPress={() => {
+                        patchChips({ sectionId: s.id });
+                        setPicker('more');
+                      }}
+                    />
+                  ))}
+                </View>
+              )
             ) : null}
-            {picker === 'labels' ? (
-              <View style={styles.pickerBody}>
-                {catalog.labels.length === 0 ? (
-                  <Text style={{ color: theme.textSecondary }}>
-                    Sem etiquetas ainda. Escreva @nome no texto pra criar.
-                  </Text>
-                ) : (
-                  <View style={styles.wrap}>
-                    {catalog.labels.map((l) => {
-                      const on = chips.labelIds.includes(l.id);
-                      return (
-                        <Chip
-                          key={l.id}
-                          label={`@${l.name}`}
-                          active={on}
-                          onPress={() =>
-                            patchChips({
-                              labelIds: on
-                                ? chips.labelIds.filter((id) => id !== l.id)
-                                : [...chips.labelIds, l.id],
-                            })
-                          }
-                        />
-                      );
-                    })}
-                  </View>
-                )}
-              </View>
+            {picker === 'description' ? (
+              <TextInput
+                multiline
+                value={chips.description ?? ''}
+                onChangeText={(d) => patchChips({ description: d.length > 0 ? d : null })}
+                placeholder="Detalhes da tarefa (aceita **negrito**, listas com - e links)"
+                placeholderTextColor={theme.textFaint}
+                accessibilityLabel="Descrição"
+                maxLength={5000}
+                style={[
+                  TypeScale.body,
+                  styles.description,
+                  { color: theme.text, borderColor: theme.border, backgroundColor: theme.surface },
+                ]}
+              />
             ) : null}
-            {picker === 'priority' ? (
-              <View style={styles.pickerBody}>
-                <ChoiceChips
-                  accessibilityLabel="Prioridade"
-                  layout="segmented"
-                  value={chips.priority ?? 4}
-                  onChange={(p) => {
-                    patchChips({ priority: p === 4 ? null : (p as Priority) });
-                    setPicker(null);
-                  }}
-                  options={([1, 2, 3, 4] as Priority[]).map((p) => ({
-                    value: p,
-                    label: PRIORITY_LABEL[p],
-                  }))}
-                />
+            {picker === 'duration' ? (
+              <View style={styles.wrap}>
+                {DURATION_PRESETS.map((m) => (
+                  <FilterChip
+                    key={m}
+                    label={formatDuration(m)}
+                    selected={chips.durationMin === m}
+                    onPress={() => {
+                      patchChips({ durationMin: chips.durationMin === m ? null : m });
+                      setPicker('more');
+                    }}
+                  />
+                ))}
               </View>
             ) : null}
           </ScrollView>
@@ -399,46 +590,66 @@ export function QuickCreatePanel() {
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.chipRow}
+          style={styles.chips}
         >
-          <Chip
-            label={dateLabel}
-            active={picker === 'date' || resolved.dateFromText}
-            onPress={() => toggle('date')}
-          />
-          <Chip
-            label={
-              resolved.deadline !== null ? `Prazo ${formatWhen(resolved.deadline, now)}` : 'Prazo'
-            }
-            active={picker === 'deadline' || resolved.deadline !== null}
-            onPress={() => toggle('deadline')}
-          />
-          <Chip
-            label={`# ${projectName}`}
-            active={picker === 'project'}
+          <FilterChip
+            label={projectName}
+            icon="folder"
+            selected={picker === 'project' || effectiveProjectId !== 'inbox'}
             onPress={() => toggle('project')}
           />
-          <Chip
-            label={sectionName ? `/ ${sectionName}` : '/ Seção'}
-            active={picker === 'section' || sectionName !== null}
-            onPress={() => toggle('section')}
+          <FilterChip
+            label={dateLabel}
+            icon="calendar"
+            selected={dateOpen || resolved.dateFromText || chips.date !== null}
+            onPress={() => setDateOpen(true)}
           />
-          <Chip
-            label={labelNames.length > 0 ? labelNames.map((n) => `@${n}`).join(' ') : '@ Etiquetas'}
-            active={picker === 'labels' || labelNames.length > 0}
-            onPress={() => toggle('labels')}
-          />
-          <Chip
+          <FilterChip
             label={resolved.priority ? PRIORITY_LABEL[resolved.priority] : 'Prioridade'}
-            active={picker === 'priority' || resolved.priority !== null}
+            icon="flag"
+            selected={picker === 'priority' || resolved.priority !== null}
             onPress={() => toggle('priority')}
           />
+          <FilterChip
+            label={labelNames.length > 0 ? labelNames.map((n) => `@${n}`).join(' ') : 'Etiquetas'}
+            icon="label"
+            selected={picker === 'labels' || labelNames.length > 0}
+            onPress={() => toggle('labels')}
+          />
+          <FilterChip
+            label="Mais"
+            icon="plus"
+            selected={
+              ['more', 'deadline', 'section', 'description', 'duration'].includes(picker ?? '') ||
+              resolved.deadline !== null ||
+              chips.description !== null ||
+              chips.durationMin !== null
+            }
+            onPress={() => toggle('more')}
+          />
         </ScrollView>
-      </View>
-    </KeyboardAvoidingView>
+      </Sheet>
+
+      <DateSheet
+        visible={dateOpen}
+        onClose={() => setDateOpen(false)}
+        value={chips.date}
+        now={now}
+        offset={offset}
+        onPick={(date) => patchChips({ date })}
+      />
+    </>
   );
 }
 
-function describeDate(date: DateChoice | null, now: number, offset: UtcOffsetMinutes): string {
+function describeDate(resolved: QuickResolved, now: number, offset: UtcOffsetMinutes): string {
+  if (resolved.recurrence) {
+    const when = resolved.time
+      ? ` ${resolved.time.hour}h${resolved.time.minute ? String(resolved.time.minute).padStart(2, '0') : ''}`
+      : '';
+    return `Repete: ${describeWeekdays(resolved.recurrence)}${when}`;
+  }
+  const date: DateChoice | null = resolved.date;
   if (date === null) return 'Hoje';
   if (date.kind === 'none') return 'Sem data';
   if (date.kind === 'timed') return capitalize(formatWhen(date.dueAt, now));
@@ -446,155 +657,30 @@ function describeDate(date: DateChoice | null, now: number, offset: UtcOffsetMin
   return at === null ? 'Sem data' : capitalize(formatDay(at, now));
 }
 
-function DatePicker({
-  value,
-  now,
-  offset,
-  onPick,
-}: {
-  value: DateChoice | null;
-  now: number;
-  offset: UtcOffsetMinutes;
-  onPick: (date: DateChoice | null) => void;
-}) {
-  const tomorrow = isoDayFrom(now, offset, 1);
-  const shortcut =
-    value === null
-      ? 'today'
-      : value.kind === 'none'
-        ? 'none'
-        : value.kind === 'end_of_day' && value.day === tomorrow
-          ? 'tomorrow'
-          : null;
-  const times = quickTimes(now);
-  const timed = value?.kind === 'timed' ? value.dueAt : null;
-
-  return (
-    <View style={styles.pickerBody}>
-      <ChoiceChips
-        accessibilityLabel="Data"
-        layout="segmented"
-        value={shortcut}
-        onChange={(v) =>
-          onPick(
-            v === 'today'
-              ? null
-              : v === 'none'
-                ? { kind: 'none' }
-                : { kind: 'end_of_day', day: tomorrow },
-          )
-        }
-        options={[
-          { value: 'today', label: 'Hoje', description: '23h59' },
-          { value: 'tomorrow', label: 'Amanhã', description: '23h59' },
-          { value: 'none', label: 'Sem data', description: 'não cobra' },
-        ]}
-      />
-      <ChoiceChips
-        accessibilityLabel="Atalhos de horário"
-        value={times.find((q) => q.at === timed)?.at ?? null}
-        onChange={(dueAt) => onPick({ kind: 'timed', dueAt })}
-        options={times.map((q) => ({ value: q.at, label: q.label }))}
-      />
-      <DueAtPicker
-        value={timed ?? defaultTimedDueAt(now)}
-        onChange={(dueAt) => onPick({ kind: 'timed', dueAt })}
-        now={now}
-        minAt={minTimedDueAt(now)}
-      />
-    </View>
-  );
-}
-
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!active }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.chip,
-        {
-          backgroundColor: active ? theme.backgroundSelected : 'transparent',
-          borderColor: active ? theme.primary : theme.border,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
-      <Text
-        numberOfLines={1}
-        style={[styles.chipText, { color: active ? theme.text : theme.textSecondary }]}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function TextButton({
-  label,
-  color,
-  onPress,
-}: {
-  label: string;
-  color: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8}>
-      <Text style={{ color, fontWeight: '700', fontSize: 14 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.three,
-    gap: Spacing.two,
-  },
-  done: { fontSize: 14, fontWeight: '700', paddingHorizontal: Spacing.three },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.three,
-    gap: Spacing.one,
-  },
-  input: { flex: 1, fontSize: 18, paddingVertical: Spacing.two },
-  iconButton: {
-    minWidth: 44,
-    height: 44,
-    borderRadius: 12,
+  status: { paddingBottom: Space.s2 },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Space.s2 },
+  input: { flex: 1, maxHeight: 120, paddingVertical: Space.s2, textAlignVertical: 'top' },
+  sendButton: {
+    width: 48,
+    height: 48,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.two,
   },
-  hint: { fontSize: 13, lineHeight: 18, paddingHorizontal: Spacing.three },
-  picker: { maxHeight: 320, paddingHorizontal: Spacing.three },
-  pickerBody: { gap: Spacing.three, paddingBottom: Spacing.two },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chipRow: { gap: Spacing.two, paddingHorizontal: Spacing.three },
-  chip: {
-    minHeight: 36,
-    maxWidth: 240,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 18,
+  hint: { paddingTop: Space.s1 },
+  tokenBox: { gap: Space.s1, paddingTop: Space.s2 },
+  picker: { maxHeight: 280, marginTop: Space.s2 },
+  pickerBody: { gap: Space.s3, paddingBottom: Space.s2 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s2, paddingVertical: Space.s1 },
+  chips: { flexGrow: 0, marginTop: Space.s3 },
+  chipRow: { gap: Space.s2, alignItems: 'center', paddingVertical: Space.s1 },
+  description: {
+    minHeight: 96,
+    maxHeight: 200,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: Radius.sm,
+    padding: Space.s3,
+    textAlignVertical: 'top',
   },
-  chipText: { fontSize: 14, fontWeight: '600' },
 });

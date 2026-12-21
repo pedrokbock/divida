@@ -43,12 +43,13 @@ export {
   repeatTaskTomorrow,
   rescheduleTask,
   setTaskDate,
+  setTaskDetails,
   setTaskLabels,
   setTaskParent,
   setTaskPriority,
   uncompleteTask,
 } from './use-cases';
-export type { UncompleteResult } from './use-cases';
+export type { TaskDetailsPatch, UncompleteResult } from './use-cases';
 
 // Projetos, seções e etiquetas (a Entrada é fixa: não renomeia nem apaga).
 export {

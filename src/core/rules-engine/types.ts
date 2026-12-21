@@ -103,6 +103,10 @@ export interface Task {
   recurrenceId: string | null;
   /** Ordem dentro do projeto/seção (menor primeiro). */
   sortOrder: number;
+  /** Descrição em texto simples com Markdown básico. Nulo = sem descrição. */
+  description: string | null;
+  /** Duração planejada em minutos. Nulo = sem duração. Não cobra nada. */
+  durationMin: number | null;
 }
 
 /** Valores de organização de uma tarefa recém-criada, sem projeto, data planejada nem pai. */
@@ -114,6 +118,8 @@ export const TASK_DEFAULTS = {
   priority: DEFAULT_PRIORITY,
   recurrenceId: null,
   sortOrder: 0,
+  description: null,
+  durationMin: null,
 } as const satisfies Partial<Task>;
 
 /** Projeto (a Entrada é o projeto fixo `INBOX_PROJECT_ID`). */
@@ -176,6 +182,10 @@ export interface NewTaskExtras {
    * prazo). Informada, pode ser diferente do prazo ("fazer terça, prazo sexta").
    */
   plannedAt?: number | null;
+  /** Descrição (texto simples com Markdown básico). */
+  description?: string | null;
+  /** Duração planejada, em minutos. */
+  durationMin?: number | null;
 }
 
 /**
@@ -283,12 +293,27 @@ export type TimeLimitTarget =
   { packageName: string; label: string; scope: BlockScope } | { category: AppCategory };
 
 /**
- * Limite de tempo por dia, dentro do contrato (ADR 0017). Num limite de categoria,
- * o tempo é a soma dos apps da categoria (menos os isentos).
+ * Limite de tempo por dia, dentro do contrato (ADR 0017 e 0019). Um limite tem vários
+ * alvos (apps e categorias) e UM tempo: o tempo é a soma do uso de todos os alvos
+ * (numa categoria, a soma dos apps dela, menos os isentos).
  */
 export interface TimeLimitRule {
-  target: TimeLimitTarget;
+  /**
+   * Chave estável do limite. Limite do formato antigo (um alvo só) ganha a chave que já
+   * tinha no snapshot ("app:<pacote>" ou "cat:<categoria>"); limite novo, "lim:<id>".
+   */
+  id: string;
+  /** Nome opcional dado pela pessoa. Não conta pra comparar nem pra afrouxar. */
+  name?: string;
+  /** Um ou mais alvos, sem repetir. */
+  targets: TimeLimitTarget[];
   /** Tempo máximo por dia, em ms. */
+  dailyMs: number;
+}
+
+/** Formato gravado antes do ADR 0019 (um alvo por limite). Só pra ler dados antigos. */
+export interface LegacyTimeLimitRule {
+  target: TimeLimitTarget;
   dailyMs: number;
 }
 
