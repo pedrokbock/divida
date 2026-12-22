@@ -38,7 +38,7 @@ class BlockCopyTest {
     assertEquals("Bloqueado por você.", copy.title)
     assertTrue(copy.body.contains("Controle de uso"))
     assertTrue(copy.tasks.isEmpty())
-    assertEquals("Abrir o Dívida", copy.primaryLabel)
+    assertEquals("Abrir o Prumo", copy.primaryLabel)
     assertFalse(copy.secondaryLeavesApp)
   }
 

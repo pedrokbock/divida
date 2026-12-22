@@ -59,7 +59,7 @@ describe('permissionGuide', () => {
         expect(guide.why.length).toBeGreaterThan(0);
         expect(guide.steps).toHaveLength(3);
         expect(guide.trail.length).toBeGreaterThanOrEqual(3);
-        expect(guide.trail[guide.trail.length - 1]).toMatch(/Dívida|Sem restri|Notificações/);
+        expect(guide.trail[guide.trail.length - 1]).toMatch(/Prumo|Sem restri|Notificações/);
       }
     }
   });
@@ -96,7 +96,7 @@ describe('permissionGuide', () => {
   it('avisa da configuração restrita na acessibilidade a partir do Android 13', () => {
     expect(permissionGuide('accessibility', M35).tip).toContain('Permitir configurações restritas');
     expect(permissionGuide('accessibility', M35).tip).toContain('Aplicativos');
-    expect(permissionGuide('accessibility', MOTO).tip).toContain('Apps > Dívida');
+    expect(permissionGuide('accessibility', MOTO).tip).toContain('Apps > Prumo');
     expect(permissionGuide('accessibility', OLD).tip).toBeUndefined();
     expect(permissionGuide('accessibility', UNKNOWN_DEVICE).tip).toBeUndefined();
   });

@@ -1,4 +1,4 @@
-// Tarefas -> eventos do calendário "Dívida" (ADR 0016). O reconciliador é puro
+// Tarefas -> eventos do calendário "Prumo" (ADR 0016). O reconciliador é puro
 // (recebe tarefas, mapa e porta) e idempotente: compara o que deveria existir
 // com o que o mapa diz que existe e só mexe na diferença. Quem liga isso ao app
 // (inscrição em "as tarefas mudaram", leitura do banco) fica em write-runner.ts.
@@ -12,7 +12,7 @@ export const TASK_EVENT_DURATION_MS = 30 * 60 * 1000;
 export const DONE_EVENT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 export const DONE_PREFIX = '✓ ';
-const NOTES = 'Tarefa do Dívida. Edite no app: mudar aqui não muda a tarefa.';
+const NOTES = 'Tarefa do Prumo. Edite no app: mudar aqui não muda a tarefa.';
 
 export interface MappedEvent {
   eventId: string;

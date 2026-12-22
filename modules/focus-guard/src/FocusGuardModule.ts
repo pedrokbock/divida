@@ -31,7 +31,7 @@ declare class FocusGuardModule extends NativeModule<{}> {
   /** Pacote do app em primeiro plano agora (UsageStats), ou null sem permissão. */
   getForegroundApp(): string | null;
 
-  /** Apps da gaveta (sem o próprio Dívida e sem a tela inicial), por nome. */
+  /** Apps da gaveta (sem o próprio Prumo e sem a tela inicial), por nome. */
   listInstalledApps(): Promise<InstalledApp[]>;
 
   /** Pacote e categoria do Android de cada app da gaveta, sem ícones. */

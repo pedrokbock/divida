@@ -377,13 +377,13 @@ describe('validateBackup: identificação e versão', () => {
   it('recusa arquivo de outro app', () => {
     const r = raw();
     r.app = 'outro';
-    expect(errorsOf(r)).toEqual(['Este arquivo não é um backup do Dívida.']);
+    expect(errorsOf(r)).toEqual(['Este arquivo não é um backup do Prumo.']);
   });
 
   it('recusa sem campo app', () => {
     const r = raw();
     delete r.app;
-    expect(errorsOf(r)).toEqual(['Este arquivo não é um backup do Dívida.']);
+    expect(errorsOf(r)).toEqual(['Este arquivo não é um backup do Prumo.']);
   });
 
   it.each([undefined, '1', 0, -1, 1.5, null])('recusa versão inválida (%p)', (v) => {

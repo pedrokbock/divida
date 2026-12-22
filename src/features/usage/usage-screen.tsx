@@ -118,7 +118,7 @@ export function UsageScreen() {
         <EmptyState
           kind="blocks"
           title="Sem acesso ao uso"
-          message="Pra mostrar o tempo de tela, o Dívida precisa do acesso ao uso do Android. Nada sai do celular."
+          message="Pra mostrar o tempo de tela, o Prumo precisa do acesso ao uso do Android. Nada sai do celular."
         >
           <Button label="Abrir o guia de permissões" onPress={() => router.push('/permissoes')} />
         </EmptyState>
@@ -165,7 +165,7 @@ export function UsageScreen() {
               message={
                 isToday
                   ? 'Ainda não há uso dos apps medidos hoje, ou o Android ainda não entregou.'
-                  : 'Não há registro desse dia. O Android guarda poucos dias, e o Dívida só copia o que viu.'
+                  : 'Não há registro desse dia. O Android guarda poucos dias, e o Prumo só copia o que viu.'
               }
             />
           ) : null}
@@ -228,7 +228,7 @@ export function UsageScreen() {
           ) : null}
 
           <AppText variant="caption" color="textMuted">
-            Mostra o tempo na frente de cada app da gaveta, medido pelo Android; o Dívida e a tela
+            Mostra o tempo na frente de cada app da gaveta, medido pelo Android; o Prumo e a tela
             inicial ficam de fora. Instagram e YouTube contam o app inteiro, não só Reels e Shorts.
             O Android guarda poucos dias de histórico.
           </AppText>

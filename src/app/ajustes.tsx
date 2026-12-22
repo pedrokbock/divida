@@ -132,7 +132,7 @@ export default function SettingsScreen() {
             onPress={() => void Linking.openURL(REPO_URL)}
           />
           <AppText variant="caption" color="textMuted" style={styles.version}>
-            Dívida, versão {version}
+            Prumo, versão {version}
           </AppText>
         </Section>
       </View>

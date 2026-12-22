@@ -16,7 +16,7 @@ import { parseEventMap, reconcileEvents } from './write-sync';
 export const CALENDAR_ENABLED_KEY = 'calendar.enabled';
 /** '1' quando você ligou a escrita das tarefas na agenda (desligada por padrão). */
 export const CALENDAR_WRITE_ENABLED_KEY = 'calendar.write.enabled';
-/** Id do calendário "Dívida" no aparelho. */
+/** Id do calendário "Prumo" no aparelho. */
 export const OWN_CALENDAR_ID_KEY = 'calendar.write.calendarId';
 /** Mapa tarefa -> evento (JSON). */
 export const EVENT_MAP_KEY = 'calendar.write.map';
@@ -161,7 +161,7 @@ export async function connectCalendarWrite(): Promise<boolean> {
 }
 
 /**
- * Desliga a escrita. Os eventos que já estão no calendário "Dívida" ficam lá
+ * Desliga a escrita. Os eventos que já estão no calendário "Prumo" ficam lá
  * (apague o calendário no Google Agenda se não os quiser).
  */
 export async function disconnectCalendarWrite(): Promise<void> {

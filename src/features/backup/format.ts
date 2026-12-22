@@ -862,7 +862,7 @@ export function validateBackup(input: unknown): ValidationResult {
     return { ok: false, errors: [`O backup deveria ser um objeto JSON, veio ${describe(input)}.`] };
   }
   if (input.app !== BACKUP_APP_ID) {
-    return { ok: false, errors: ['Este arquivo não é um backup do Dívida.'] };
+    return { ok: false, errors: ['Este arquivo não é um backup do Prumo.'] };
   }
   const version = input.formatVersion;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
@@ -872,7 +872,7 @@ export function validateBackup(input: unknown): ValidationResult {
     return {
       ok: false,
       errors: [
-        `Este backup foi feito numa versão mais nova do Dívida (formato ${version}). ` +
+        `Este backup foi feito numa versão mais nova do Prumo (formato ${version}). ` +
           'Atualize o app antes de importar.',
       ],
     };

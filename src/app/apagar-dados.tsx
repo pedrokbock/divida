@@ -88,7 +88,7 @@ export default function WipeDataScreen() {
       if (failed.length > 0) {
         Alert.alert(
           'Apagou quase tudo',
-          `Não deu pra ${failed.map((s) => STEP_LABELS[s]).join(', ')}. Tente de novo; se continuar, use Ajustes do Android > Apps > Dívida > Armazenamento > Limpar dados.`,
+          `Não deu pra ${failed.map((s) => STEP_LABELS[s]).join(', ')}. Tente de novo; se continuar, use Ajustes do Android > Apps > Prumo > Armazenamento > Limpar dados.`,
         );
         refresh();
         return;

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Dívida",
+    "name": "Prumo",
     "slug": "divida",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -51,17 +51,26 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "O Dívida lê sua agenda pra mostrar os eventos do dia e os eventos de foco, e escreve as tarefas com prazo num calendário só dele (Dívida), se você ligar."
+          "calendarPermission": "O Prumo lê sua agenda pra mostrar os eventos do dia e os eventos de foco, e escreve as tarefas com prazo num calendário só dele (Prumo), se você ligar."
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "O Dívida usa o microfone pra você ditar a tarefa.",
+          "microphonePermission": "O Prumo usa o microfone pra você ditar a tarefa.",
           "androidSpeechServicePackages": [
             "com.google.android.googlequicksearchbox",
             "com.google.android.tts"
           ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false
+          }
         }
       ]
     ],

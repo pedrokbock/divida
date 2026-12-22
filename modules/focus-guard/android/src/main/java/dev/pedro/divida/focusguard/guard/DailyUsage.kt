@@ -28,7 +28,7 @@ object DailyUsage {
 
   /**
    * Soma pura (JVM). [launchable] mapeia pacote -> nome; só esses apps entram
-   * (o resto é serviço de sistema sem ícone, ou o próprio Dívida, já removido
+   * (o resto é serviço de sistema sem ícone, ou o próprio Prumo, já removido
    * de quem monta o mapa). [now] limita o fim das consultas: o futuro não conta.
    * Só entram apps com tempo maior que zero, do maior pro menor.
    */

@@ -250,7 +250,7 @@ class FocusGuardService : Service() {
     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       val channel = NotificationChannel(CHANNEL_ID, "Proteção do foco", NotificationManager.IMPORTANCE_LOW)
-      channel.description = "Notificação fixa enquanto o Dívida vigia os vídeos curtos"
+      channel.description = "Notificação fixa enquanto o Prumo vigia os vídeos curtos"
       channel.setShowBadge(false)
       manager.createNotificationChannel(channel)
     }
@@ -260,7 +260,7 @@ class FocusGuardService : Service() {
     }
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.focus_guard_ic_shield)
-      .setContentTitle("Dívida protegendo seu foco")
+      .setContentTitle("Prumo protegendo seu foco")
       .setOngoing(true)
       .setSilent(true)
       .setShowWhen(false)

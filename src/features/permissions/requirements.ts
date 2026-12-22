@@ -111,5 +111,5 @@ export function parseFeatureParam(raw: string | string[] | undefined): Feature |
 
 /** Texto do contexto no topo do guia: por que a permissão está sendo pedida agora. */
 export function requestContext(feature: Feature | null): string | null {
-  return feature ? `Pra ligar ${FEATURE_LABEL[feature]}, o Dívida precisa de:` : null;
+  return feature ? `Pra ligar ${FEATURE_LABEL[feature]}, o Prumo precisa de:` : null;
 }

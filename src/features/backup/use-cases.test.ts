@@ -335,7 +335,7 @@ describe('importBackupFromFile', () => {
     mockPicked['file:///cache/foto.json'] = '{"app":"outro"}';
     pick.mockResolvedValue(asset('file:///cache/foto.json'));
     const r = await importBackupFromFile();
-    expect(r && !r.ok && r.error).toBe('Este arquivo não é um backup do Dívida.');
+    expect(r && !r.ok && r.error).toBe('Este arquivo não é um backup do Prumo.');
     expect(write).not.toHaveBeenCalled();
   });
 

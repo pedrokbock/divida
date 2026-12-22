@@ -45,7 +45,7 @@ object GuardAlerts {
     OffCause.PERMISSION_OVERLAY ->
       "A permissão de sobrepor a outros apps foi desligada: a tela de bloqueio não abre."
     OffCause.PERMISSION_ACCESSIBILITY ->
-      "A Acessibilidade do Dívida foi desligada: Reels e Shorts não estão bloqueados."
+      "A Acessibilidade do Prumo foi desligada: Reels e Shorts não estão bloqueados."
     else -> "O bloqueio de vídeos curtos está desligado. Toque para ver o que falta."
   }
 

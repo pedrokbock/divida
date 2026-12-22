@@ -243,7 +243,7 @@ export default function PermissionsGuide() {
       ) : null}
 
       <AppText variant="caption" color="textMuted" style={styles.center}>
-        Ao voltar pro Dívida, o passo é marcado sozinho. Os nomes dos menus podem mudar um pouco
+        Ao voltar pro Prumo, o passo é marcado sozinho. Os nomes dos menus podem mudar um pouco
         conforme a versão do sistema. Nada sai do seu celular.
       </AppText>
     </Screen>

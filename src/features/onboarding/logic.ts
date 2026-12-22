@@ -36,7 +36,7 @@ const STEPS: Record<OnboardingStepId, OnboardingStep> = {
     id: 'blocking',
     title: 'Deixe o bloqueio funcionar',
     message:
-      'Para saber qual app está aberto e mostrar a tela de bloqueio por cima dele, o Dívida precisa de acesso ao uso e de sobreposição. Para travar só os vídeos curtos, também da acessibilidade. Tudo fica no seu celular.',
+      'Para saber qual app está aberto e mostrar a tela de bloqueio por cima dele, o Prumo precisa de acesso ao uso e de sobreposição. Para travar só os vídeos curtos, também da acessibilidade. Tudo fica no seu celular.',
     feature: 'blockShortVideo',
     askLabel: 'Ativar o bloqueio',
   },
@@ -44,7 +44,7 @@ const STEPS: Record<OnboardingStepId, OnboardingStep> = {
     id: 'reminders',
     title: 'Avisos antes de vencer',
     message:
-      'Com as notificações ligadas, o Dívida avisa quando uma tarefa está perto de vencer, antes de virar dívida.',
+      'Com as notificações ligadas, o Prumo avisa quando uma tarefa está perto de vencer, antes de virar dívida.',
     feature: 'reminders',
     askLabel: 'Ativar avisos',
   },

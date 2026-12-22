@@ -49,7 +49,7 @@ data class BlockCopy(
     const val RESOLVE_ARCHIVE = "arquivar"
 
     /**
-     * Deep link que abre o Dívida direto na rota de resolução da tarefa:
+     * Deep link que abre o Prumo direto na rota de resolução da tarefa:
      * `divida://resolver/<taskId>?acao=concluir|arquivar` (docs/tela-de-bloqueio.md).
      * O Kotlin não abre o banco: só emite o link com o id que veio no snapshot.
      * Id vazio = sem link (a tela não mostra os botões).
@@ -120,7 +120,7 @@ data class BlockCopy(
             free,
           ).joinToString(" "),
           tasks = emptyList(),
-          primaryLabel = "Abrir o Dívida",
+          primaryLabel = "Abrir o Prumo",
           secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
           secondaryLeavesApp = !content,
           footer = "O limite está no contrato: aumentar ou tirar espera a trava e 24h.",
@@ -137,10 +137,10 @@ data class BlockCopy(
           body = listOfNotNull("Uma regra do seu Controle de uso deixa isto sempre bloqueado.", free)
             .joinToString(" "),
           tasks = emptyList(),
-          primaryLabel = "Abrir o Dívida",
+          primaryLabel = "Abrir o Prumo",
           secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
           secondaryLeavesApp = !content,
-          footer = "Pra mudar, abra o Controle de uso no Dívida.",
+          footer = "Pra mudar, abra o Controle de uso no Prumo.",
           kind = Kind.RULE,
         )
       }
@@ -151,7 +151,7 @@ data class BlockCopy(
         title = "Primeiro, a promessa.",
         body = listOfNotNull("Você tem $count.", "Resolva e o app libera.", free).joinToString(" "),
         tasks = lines,
-        primaryLabel = "Resolver no Dívida",
+        primaryLabel = "Resolver no Prumo",
         secondaryLabel = if (content) "Voltar pro feed" else "Sair do app",
         secondaryLeavesApp = !content,
         footer = "Libera quando você concluir ou arquivar com justificativa.",

@@ -24,11 +24,11 @@ import dev.pedro.divida.focusguard.theme.DividaTheme
  * vêm de [BlockCopy], que é testado na JVM.
  *
  * Saídas:
- * - Com dívida: cada tarefa tem "Concluir" e "Arquivar", que abrem o Dívida direto
+ * - Com dívida: cada tarefa tem "Concluir" e "Arquivar", que abrem o Prumo direto
  *   na rota de resolução por deep link `divida://resolver/<taskId>?acao=concluir`
  *   ou `?acao=arquivar` (contrato em docs/tela-de-bloqueio.md). A rota é do JS: o
  *   Kotlin nunca abre o banco, só emite o link com o id que veio no snapshot.
- *   "Resolver no Dívida" abre o app na tela inicial dele.
+ *   "Resolver no Prumo" abre o app na tela inicial dele.
  * - Sem dívida (bloqueio de controle): mostra quanto a pessoa já usou o app hoje,
  *   lido direto do UsageStats; sem "Acesso ao uso" a linha some (não inventa número).
  * - Reels e Shorts: "Voltar pro feed" (e o voltar do Android) só fecha esta
@@ -131,7 +131,7 @@ class BlockActivity : Activity() {
     }.start()
   }
 
-  /** Abre o Dívida na rota de resolução (deep link `divida://resolver/<id>?acao=...`). */
+  /** Abre o Prumo na rota de resolução (deep link `divida://resolver/<id>?acao=...`). */
   private fun resolve(link: String) {
     try {
       val view = Intent(Intent.ACTION_VIEW, Uri.parse(link))
@@ -293,7 +293,7 @@ class BlockActivity : Activity() {
     val conclude = task.concludeLink
     val archive = task.archiveLink
     if (conclude != null && archive != null) {
-      // Resolução na hora: cada botão abre o Dívida direto na rota da tarefa.
+      // Resolução na hora: cada botão abre o Prumo direto na rota da tarefa.
       val row = LinearLayout(this@BlockActivity).apply { orientation = LinearLayout.HORIZONTAL }
       row.addView(ui.button(this@BlockActivity, "Concluir", NativeUi.ButtonStyle.PRIMARY) { resolve(conclude) },
         LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))

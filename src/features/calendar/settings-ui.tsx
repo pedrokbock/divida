@@ -1,5 +1,5 @@
 // Ajustes > Agenda: liga e desliga a leitura da agenda do celular e, em separado,
-// a escrita das tarefas num calendário "Dívida". Fica fora do
+// a escrita das tarefas num calendário "Prumo". Fica fora do
 // index da agenda porque recompila o snapshot (importa tarefas), e o snapshot
 // importa a agenda.
 import { useCallback, useEffect, useState } from 'react';
@@ -20,7 +20,7 @@ import {
 function noPermissionAlert(): void {
   Alert.alert(
     'Sem acesso à agenda',
-    'O Android não deu a permissão. Dá pra liberar em Configurações > Apps > Dívida > Permissões > Agenda.',
+    'O Android não deu a permissão. Dá pra liberar em Configurações > Apps > Prumo > Permissões > Agenda.',
     [
       { text: 'Agora não', style: 'cancel' },
       { text: 'Abrir configurações', onPress: () => void Linking.openSettings() },
@@ -113,8 +113,8 @@ function CalendarWriteSetting() {
       label="Escrever as tarefas na agenda"
       hint={
         on
-          ? 'As tarefas com prazo viram eventos no calendário "Dívida" (liga e desliga no Google Agenda). Concluída ganha ✓; arquivada ou apagada some. Apagar o calendário no Google Agenda não apaga as tarefas: elas continuam aqui, e os eventos voltam na próxima mudança.'
-          : 'Cria um calendário "Dívida" no celular e põe nele as tarefas com prazo (o fim do evento é o prazo). O app nunca escreve nos seus outros calendários. Desligar não apaga os eventos que já foram escritos.'
+          ? 'As tarefas com prazo viram eventos no calendário "Prumo" (liga e desliga no Google Agenda). Concluída ganha ✓; arquivada ou apagada some. Apagar o calendário no Google Agenda não apaga as tarefas: elas continuam aqui, e os eventos voltam na próxima mudança.'
+          : 'Cria um calendário "Prumo" no celular e põe nele as tarefas com prazo (o fim do evento é o prazo). O app nunca escreve nos seus outros calendários. Desligar não apaga os eventos que já foram escritos.'
       }
       value={on}
       onChange={(v) => void change(v)}

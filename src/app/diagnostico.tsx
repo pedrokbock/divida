@@ -219,7 +219,7 @@ export default function DiagnosticsScreen() {
 
       <Section
         title="Teste do app da frente"
-        hint="Com o Acesso ao uso concedido, deve mostrar o pacote do próprio Dívida (ele está na frente agora)."
+        hint="Com o Acesso ao uso concedido, deve mostrar o pacote do próprio Prumo (ele está na frente agora)."
       >
         <Card style={styles.card}>
           <Button
@@ -402,7 +402,7 @@ function DeviceInfo({ now }: { now: number }) {
     device.ok
       ? `${device.info.manufacturer} ${device.info.model}, Android ${device.info.release} (API ${device.info.sdk})`
       : `Aparelho: indisponível (${device.error})`,
-    `Dívida ${Constants.expoConfig?.version ?? '?'}`,
+    `Prumo ${Constants.expoConfig?.version ?? '?'}`,
     `Módulo nativo: ${guardNative.isAvailable() ? 'presente' : 'ausente'}`,
     `Fuso: ${timezone} (${formatUtcOffset(offset)})`,
     `Relógio na última leitura: ${formatEventTime(now, now)}`,

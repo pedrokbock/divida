@@ -1,4 +1,4 @@
-// Lembra qual visão da aba Bloqueio estava aberta (Limites, Recursos, Dívida): a aba
+// Lembra qual visão da aba Bloqueio estava aberta (Limites, Recursos, Prumo): a aba
 // é desmontada ao trocar de aba, e a pessoa volta onde estava.
 export type BlockView = 'limits' | 'features' | 'debt';
 

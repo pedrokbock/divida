@@ -7,7 +7,7 @@ import { useTheme } from '@/hooks/use-theme';
 /**
  * Ilustração própria do caminho dos menus: uma pilha de "telas" do Android, da
  * primeira à última, cada uma um nível dentro da anterior. A última mostra o
- * item do Dívida com a chave. Só View e Text, sem imagem.
+ * item do Prumo com a chave. Só View e Text, sem imagem.
  */
 export function PathIllustration({ trail, granted }: { trail: string[]; granted: boolean }) {
   const theme = useTheme();

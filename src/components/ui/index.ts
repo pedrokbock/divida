@@ -1,4 +1,4 @@
-// Biblioteca de componentes base do Dívida (design system Grafite 2).
+// Biblioteca de componentes base do Prumo (design system Grafite 2).
 // Documentação: docs/design-system.md
 export { Button, type ButtonProps, type ButtonVariant } from './button';
 export { Card, type CardProps, type CardTone } from './card';

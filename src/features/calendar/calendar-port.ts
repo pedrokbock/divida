@@ -38,11 +38,11 @@ export interface CalendarPort {
   listEvents(from: number, to: number): Promise<CalendarEvent[]>;
 
   /**
-   * Dá pra escrever? Só escreve no calendário "Dívida", que o app cria; nunca
+   * Dá pra escrever? Só escreve no calendário "Prumo", que o app cria; nunca
    * nos calendários do usuário. Sem escrita, os três métodos abaixo rejeitam.
    */
   readonly writable: boolean;
-  /** Cria o evento (e o calendário "Dívida", se ainda não existe). Devolve o id. */
+  /** Cria o evento (e o calendário "Prumo", se ainda não existe). Devolve o id. */
   createEvent(spec: WrittenEventSpec): Promise<string>;
   /** Atualiza o evento. false se ele não existe mais (quem chama cria outro). */
   updateEvent(id: string, spec: WrittenEventSpec): Promise<boolean>;
@@ -83,7 +83,7 @@ export class FakeCalendar implements CalendarPort {
   readonly calls: { from: number; to: number }[] = [];
 
   readonly writable = true;
-  /** Eventos escritos pelo app (o calendário "Dívida" de mentira), por id. */
+  /** Eventos escritos pelo app (o calendário "Prumo" de mentira), por id. */
   readonly written = new Map<string, WrittenEventSpec>();
   /** Se definido, a próxima escrita rejeita com este erro (simula permissão perdida). */
   failWriteNext: Error | null = null;

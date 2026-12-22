@@ -108,7 +108,7 @@ export async function importBackup(text: string): Promise<Result<string>> {
 /** Tipo MIME do arquivo de backup. */
 export const BACKUP_MIME_TYPE = 'application/json';
 
-/** Arquivo maior que isso não é backup do Dívida (evita travar lendo um vídeo por engano). */
+/** Arquivo maior que isso não é backup do Prumo (evita travar lendo um vídeo por engano). */
 export const MAX_BACKUP_FILE_BYTES = 20 * 1024 * 1024;
 
 /** Como o backup saiu: como arquivo, como texto, ou não saiu. */
@@ -124,7 +124,7 @@ export async function shareBackup(backup: ExportedBackup): Promise<ShareOutcome>
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(backup.fileUri, {
           mimeType: BACKUP_MIME_TYPE,
-          dialogTitle: 'Guardar o backup do Dívida',
+          dialogTitle: 'Guardar o backup do Prumo',
         });
         return 'file';
       }
@@ -162,7 +162,7 @@ export async function importBackupFromFile(): Promise<Result<string> | null> {
     const asset = picked.assets[0];
     if (!asset) return null;
     if (asset.size !== undefined && asset.size > MAX_BACKUP_FILE_BYTES) {
-      return { ok: false, error: 'O arquivo é grande demais pra ser um backup do Dívida.' };
+      return { ok: false, error: 'O arquivo é grande demais pra ser um backup do Prumo.' };
     }
     text = await new File(asset.uri).text();
   } catch (e) {

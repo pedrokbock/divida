@@ -54,12 +54,12 @@ describe('mapDeviceEvents', () => {
 describe('calendário próprio', () => {
   const cals = [
     { id: '1', title: 'Pessoal', ownerAccount: 'pedro@gmail.com' },
-    { id: '2', title: 'Dívida', ownerAccount: 'divida' },
-    { id: '3', title: 'Dívida (cópia)', ownerAccount: null },
+    { id: '2', title: 'Prumo', ownerAccount: 'divida' },
+    { id: '3', title: 'Prumo (cópia)', ownerAccount: null },
     { id: '4', title: 'Escondido', isVisible: false },
   ];
 
-  it('não lê o Dívida, pelo id guardado nem pela conta local', () => {
+  it('não lê o Prumo, pelo id guardado nem pela conta local', () => {
     expect(readableCalendars(cals, '3').map((c) => c.id)).toEqual(['1']);
     expect(readableCalendars(cals, null).map((c) => c.id)).toEqual(['1', '3']);
   });

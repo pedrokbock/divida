@@ -2,8 +2,8 @@
 // propostas de 19/12/2026): o Google Agenda já sincroniza com o calendário do
 // aparelho, então não precisa de login, servidor nem token.
 //
-// Leitura: todos os calendários visíveis, menos o "Dívida". Escrita: só no
-// calendário "Dívida", criado na primeira escrita como conta local do aparelho
+// Leitura: todos os calendários visíveis, menos o "Prumo". Escrita: só no
+// calendário "Prumo", criado na primeira escrita como conta local do aparelho
 // (ADR 0016). Nunca escreve nos calendários do usuário.
 import * as Calendar from 'expo-calendar';
 
@@ -16,11 +16,11 @@ import {
   readableCalendars,
 } from './device-mapping';
 
-/** Cor do calendário "Dívida" (o acento do app). */
+/** Cor do calendário "Prumo" (o acento do app). */
 const OWN_CALENDAR_COLOR = '#D4F35B';
 
 export interface DeviceCalendarOptions {
-  /** Id do calendário "Dívida" guardado antes (null se ainda não existe). */
+  /** Id do calendário "Prumo" guardado antes (null se ainda não existe). */
   ownCalendarId: string | null;
   /** Guarda o id quando o calendário é criado ou reencontrado. */
   saveOwnCalendarId: (id: string) => Promise<void>;
@@ -44,7 +44,7 @@ export class DeviceCalendar implements CalendarPort {
     return mapDeviceEvents(raw).filter((e) => e.start < to && e.end > from);
   }
 
-  /** O calendário "Dívida": o guardado, um já existente da conta local, ou um novo. */
+  /** O calendário "Prumo": o guardado, um já existente da conta local, ou um novo. */
   private async ensureOwnCalendar(): Promise<Calendar.ExpoCalendar> {
     const calendars = await Calendar.getCalendars();
     const found = calendars.find((c) => isOwnCalendar(c, this.options.ownCalendarId));

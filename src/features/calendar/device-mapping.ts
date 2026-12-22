@@ -44,10 +44,10 @@ export function mapDeviceEvents(raw: readonly RawDeviceEvent[]): CalendarEvent[]
 }
 
 /** Nome do calendário que o app cria (e também o dono da conta local). */
-export const OWN_CALENDAR_TITLE = 'Dívida';
+export const OWN_CALENDAR_TITLE = 'Prumo';
 export const OWN_CALENDAR_OWNER = 'divida';
 
-/** O pedaço do calendário do expo-calendar que interessa pra reconhecer o "Dívida". */
+/** O pedaço do calendário do expo-calendar que interessa pra reconhecer o "Prumo". */
 export interface RawDeviceCalendar {
   id: string;
   title?: string | null;
@@ -64,7 +64,7 @@ export function isOwnCalendar(c: RawDeviceCalendar, ownId: string | null): boole
   return (ownId !== null && c.id === ownId) || c.ownerAccount === OWN_CALENDAR_OWNER;
 }
 
-/** Calendários de onde se lê: visíveis e que não são o "Dívida". */
+/** Calendários de onde se lê: visíveis e que não são o "Prumo". */
 export function readableCalendars<T extends RawDeviceCalendar>(
   calendars: readonly T[],
   ownId: string | null,

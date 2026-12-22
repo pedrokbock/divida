@@ -197,8 +197,8 @@ export function LimitsView(props: LimitsViewProps) {
       {usage === null && limits.length > 0 ? (
         <Card variant="tonal" tone="warning">
           <AppText variant="caption">
-            Sem o &ldquo;Acesso ao uso&rdquo; o Dívida não consegue medir o tempo, então o limite
-            não bloqueia nem mostra o que sobrou.
+            Sem o &ldquo;Acesso ao uso&rdquo; o Prumo não consegue medir o tempo, então o limite não
+            bloqueia nem mostra o que sobrou.
           </AppText>
           <Button
             label="Ver permissões"

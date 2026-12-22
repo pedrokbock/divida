@@ -16,7 +16,7 @@ export type PermissionStatus = {
   batteryOptimizationIgnored: boolean;
   /** POST_NOTIFICATIONS (Android 13+): notificação fixa do serviço. */
   notifications: boolean;
-  /** Serviço de Accessibility do Dívida ligado (Reels e Shorts). */
+  /** Serviço de Accessibility do Prumo ligado (Reels e Shorts). */
   accessibility: boolean;
 };
 
@@ -61,7 +61,7 @@ export type DailyAppUsage = {
 };
 
 /**
- * Uso do dia de todos os apps com ícone na gaveta (sem o Dívida e sem a tela
+ * Uso do dia de todos os apps com ícone na gaveta (sem o Prumo e sem a tela
  * inicial), numa consulta só. Só apps com tempo maior que zero, do maior pro menor.
  */
 export type DailyUsage = {

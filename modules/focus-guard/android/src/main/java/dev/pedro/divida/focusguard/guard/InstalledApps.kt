@@ -67,7 +67,7 @@ object InstalledApps {
   }
 
   /**
-   * Pacote -> nome dos apps com ícone na gaveta, sem o Dívida e sem a tela
+   * Pacote -> nome dos apps com ícone na gaveta, sem o Prumo e sem a tela
    * inicial (aba Uso: some serviço de sistema sem ícone). Sem ícones: rápido.
    */
   fun launchableLabels(context: Context): Map<String, String> {
